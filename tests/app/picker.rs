@@ -127,6 +127,28 @@ fn a_path_fzf_prints_from_the_home_directory_starts_there() {
 }
 
 #[test]
+fn a_path_fzf_prints_from_the_home_directory_with_more_slashes_stays_under_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    directory_in(scratch.path(), "acme-web");
+    let printing = script("echo '~//acme-web'");
+    let picker = Picker::Fuzzy {
+        fzf: printing,
+        list: listing(""),
+        here_first: true,
+        required: false,
+        home: Some(scratch.path().to_path_buf()),
+        typed_paths: true,
+    };
+    let mut screen = Screen::picking(placed_agent(), picker);
+
+    screen.press('n');
+
+    let shown = screen.wait_for_all(&["acme-web 1", "acme agent in acme-web"]);
+    assert!(shown.contains("acme-web 1"), "{shown}");
+    assert!(shown.contains("acme agent in acme-web"), "{shown}");
+}
+
+#[test]
 fn a_picker_that_cannot_start_is_named_and_starts_nothing() {
     let picker = vec!["acme-nopicker".to_string()];
     let mut screen = Screen::picking(placed_agent(), Picker::Command(picker));

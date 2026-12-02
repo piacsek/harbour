@@ -170,6 +170,20 @@ fn places_reads_a_projects_folder_reached_through_a_symlink() {
 }
 
 #[test]
+fn places_reads_past_a_newer_file_whose_name_ends_with_a_colon() {
+    let scratch = tempfile::tempdir().unwrap();
+    let here = folder(scratch.path(), "acme-home");
+    let web = folder(scratch.path(), "acme-web");
+    let projects = folder(scratch.path(), "projects");
+    transcript(&projects, "-acme-web", "web", &cwd_line(&web), 60);
+    std::fs::write(projects.join("-acme-web/acme:"), "").unwrap();
+
+    let listed = places_in(&here, NO_ZOXIDE, Some(&projects), "");
+
+    assert_eq!(listed, format!("{}\n", web.display()));
+}
+
+#[test]
 fn places_reads_the_newest_transcript_of_a_projects_folder() {
     let scratch = tempfile::tempdir().unwrap();
     let here = folder(scratch.path(), "acme-home");

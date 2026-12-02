@@ -160,7 +160,7 @@ after the Clawd glyph: `tests/tabs.rs`, `tests/app/side_border.rs`, `tests/e2e/c
   prints the line without its number unless given `--accept-nth=..` (a user's `--accept-nth`);
   `tests/fixtures/old-finder/fzf` exits 2 on any `--accept-nth`, as an fzf older than 0.60.
   `tests/fixtures/fzf/fzf`, the directory picker's stand-in, prints its arguments and its list
-  on stderr and sleeps; `tests/fixtures/home-fzf/fzf` prints each argument on a line of its own,
+  on stderr, then `acme fzf listed all`, and sleeps; `tests/fixtures/home-fzf/fzf` prints each argument on a line of its own,
   then reads one key from `/dev/tty` and prints `~/acme-web` only when it was ctrl-o and it was
   given `--bind=ctrl-o:print-query`.
 

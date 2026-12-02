@@ -95,6 +95,9 @@ In this order unless a retro says otherwise.
 - Make `picker::a_slow_list_holds_up_neither_harbour_nor_the_picker` wait for what cannot race:
   under the gates' load its picker reads `x`, exits and the session starts before the screen
   shows `acme picker read x` ([phase 53](plans/phase-53-previous-session.md), #249).
+- Make `gates_lock::poll::gates_waiting_for_the_lock_check_it_again_after_the_poll` hold under
+  load: it failed two ships of [phase 57](plans/phase-57-picker-places.md) with a 1 s wait polled
+  every 0.2 s, and passed alone and on the rerun.
 - Keep a session's reader thread reading after an interrupted read: it stops on any read error,
   `Interrupted` included, and marks the session drained, so a signal handler without
   `SA_RESTART` would freeze a pane on its last screen (phase 54 review, `src/session.rs`).

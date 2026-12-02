@@ -288,7 +288,7 @@ fn fzf_lists_where_claude_code_ran_then_the_subdirectories() {
 
     server.send_keys(&["n"]);
 
-    let screen = server.wait_for_screen("acme-api/crates");
+    let screen = server.wait_for_screen_all(&["acme fzf lists:", "/acme-web", "acme-api/crates"]);
     assert!(
         in_order(
             &screen,
@@ -315,7 +315,8 @@ fn fzf_lists_what_the_picker_list_prints_in_place_of_the_places() {
 
     server.send_keys(&["n"]);
 
-    let screen = server.wait_for_screen("/acme/jumped");
+    let screen =
+        server.wait_for_screen_all(&["acme fzf lists:", "/acme/jumped", "acme fzf listed all"]);
     assert!(
         in_order(&screen, &["acme fzf lists:", "/acme/jumped"]),
         "{screen}"

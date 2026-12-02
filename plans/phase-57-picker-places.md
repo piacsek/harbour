@@ -12,7 +12,7 @@ zoxide it lists one directory, and a directory never visited cannot be picked at
   process group and ends with it.
 - **The list command is `Picker::Fuzzy`'s `list`**, `zoxide query --list` from `dir_picker` in
   `src/tui.rs`; `--demo` gives its own made-up script and no harbour directory.
-- **fzf 0.74 takes `--bind=enter:accept-or-print-query`** and prints the query, alone on its
+- **Superseded by review round 5, which moved the typed path to ctrl-o:** **fzf 0.74 takes `--bind=enter:accept-or-print-query`** and prints the query, alone on its
   line and exit 0, when nothing matches, `--no-print-query` included (checked in a scratch
   tmux). `fzf --bind=enter:<unknown> --version` exits 2 with `unknown action`, and with a known
   action prints the version and exits 0, so the same probe as `READING_FROM`'s
@@ -133,7 +133,10 @@ The only new text is fzf's one-line header, which fzf fits to the popup, so no w
   forbids; the shell fix is a few lines. 500 folders took 8.1 s before round 1; 500 folders of
   10 transcripts each take about 0.16 s now.
 - A typed path that is not a directory is refused as `Not a directory: <path>`, the existing
-  refusal.
+  refusal; `~/` followed by more slashes stays under the home directory (review round 7).
+- A projects folder reached through a symlink is followed (`find -H`, review round 6), and
+  only `ls` lines that start with the projects path are read as folder headers (review round 7).
+- Seven review rounds; the last found no must or should.
 - `HARBOUR_DIR_PICKER`, a non-fzf `picker` and `--demo` behave as before; `~/` is read only for
   the fzf picker.
 - No new subcommand: the Claude Code directories are read by the shell script `picker::places`
@@ -159,3 +162,8 @@ The only new text is fzf's one-line header, which fzf fits to the popup, so no w
 - `design` One key for both the fzf filter and a typed path kept breaking: four review rounds
   each found a state where Enter did the wrong one, so the owner moved the typed path to a key
   of its own, ctrl-o → code
+- `review-loop` Round 7 found no must or should; its nits (two e2e tests asserting text they
+  never waited for, `~//` leaving the home directory, an `ls` line ending in `:` read as a
+  folder header) were fixed in the closing ship → code
+- `ci` `gates_lock::poll::gates_waiting_for_the_lock_check_it_again_after_the_poll` failed two
+  ships under load (a 1 s wait polled every 0.2 s) and passed alone and on the rerun → backlog

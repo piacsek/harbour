@@ -52,7 +52,9 @@ if command -v "$zoxide" >/dev/null 2>&1; then "$zoxide" query --list; fi
 if [ -n "$projects" ]; then
   find -H "$projects" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null |
     QUOTING_STYLE=literal xargs -0 ls -t -- /dev/null 2>/dev/null |
-    awk '/:$/ { folder = substr($0, 1, length($0) - 1); found = 0; next }
+    folders="$projects/" awk 'index($0, ENVIRON["folders"]) == 1 && /:$/ {
+        folder = substr($0, 1, length($0) - 1); found = 0; next
+      }
       folder != "" && !found && /\.jsonl$/ { found = 1; print folder "/" $0 }' |
     tr '\n' '\0' |
     QUOTING_STYLE=literal xargs -0 ls -t -- /dev/null 2>/dev/null |
@@ -233,7 +235,13 @@ impl Pick {
             return Some(Picked::Line(line.to_vec()));
         }
         let chosen = match (&self.home, line.strip_prefix(b"~/")) {
-            (Some(home), Some(rest)) => home.join(OsStr::from_bytes(rest)),
+            (Some(home), Some(rest)) => {
+                let below = rest
+                    .iter()
+                    .position(|byte| *byte != b'/')
+                    .unwrap_or(rest.len());
+                home.join(OsStr::from_bytes(&rest[below..]))
+            }
             _ => self.from.join(OsStr::from_bytes(line)),
         };
         Some(Picked::Chosen(chosen.canonicalize().unwrap_or(chosen)))
