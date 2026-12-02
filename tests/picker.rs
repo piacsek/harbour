@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-use harbour::picker::{is_listing, listing, places};
+use harbour::picker::{TYPED, is_listing, listing, places};
 
 #[test]
 fn a_failed_list_names_the_list_and_the_error() {
@@ -225,6 +225,41 @@ fn places_with_an_unreadable_projects_folder_lists_no_claude_code_directory() {
     assert_eq!(listed, "");
 }
 
+#[test]
+fn a_query_holding_a_slash_is_taken_as_a_path() {
+    assert_eq!(typed("acme/web"), "accept-or-print-query\n");
+}
+
+#[test]
+fn a_query_starting_with_a_tilde_is_taken_as_a_path() {
+    assert_eq!(typed("~/acme"), "accept-or-print-query\n");
+}
+
+#[test]
+fn a_bare_word_waits_for_a_match() {
+    assert_eq!(typed("acme"), "accept\n");
+}
+
+#[test]
+fn a_query_with_a_space_is_an_fzf_search() {
+    assert_eq!(typed("acme/ api"), "accept\n");
+}
+
+#[test]
+fn a_query_starting_with_a_quote_is_an_exact_fzf_search() {
+    assert_eq!(typed("'src/"), "accept\n");
+}
+
+#[test]
+fn a_query_starting_with_a_caret_is_an_anchored_fzf_search() {
+    assert_eq!(typed("^src/"), "accept\n");
+}
+
+#[test]
+fn a_query_starting_with_a_bang_is_an_inverse_fzf_search() {
+    assert_eq!(typed("!acme/web"), "accept\n");
+}
+
 const NO_ZOXIDE: &str = "acme-nozoxide";
 const ZOXIDE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/zoxide.sh");
 
@@ -265,4 +300,12 @@ fn transcript(projects: &Path, project: &str, name: &str, lines: &str, age: u64)
         .unwrap()
         .set_modified(then)
         .unwrap();
+}
+
+fn typed(query: &str) -> String {
+    let output = Command::new("/bin/sh")
+        .args(["-c", TYPED, "harbour-typed", query])
+        .output()
+        .unwrap();
+    String::from_utf8(output.stdout).unwrap()
 }

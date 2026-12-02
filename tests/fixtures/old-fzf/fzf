@@ -1,10 +1,10 @@
 #!/bin/sh
 for arg; do
 	case $arg in
-	--bind=*accept-or-print-query*)
-		echo "unknown action: accept-or-print-query" >&2
+	--bind=*:transform:*)
+		echo "unknown action: transform" >&2
 		exit 2
 		;;
 	esac
 done
-exec "${0%/*}/../fzf/fzf" "$@"
+exec "${0%/*}/../arg-lines-fzf/fzf" "$@"

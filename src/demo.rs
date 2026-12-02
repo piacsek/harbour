@@ -38,6 +38,7 @@ pub fn picker() -> Picker {
         here_first: false,
         required: false,
         home: None,
+        typed_paths: false,
     }
 }
 

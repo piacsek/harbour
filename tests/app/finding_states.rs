@@ -268,6 +268,7 @@ fn a_missing_fzf_says_it_could_not_start() {
             here_first: true,
             required: false,
             home: None,
+            typed_paths: true,
         }),
     );
     screen.press('n');

@@ -345,6 +345,7 @@ fn dir_picker(config: &Config) -> Picker {
             home: std::env::var_os("HOME")
                 .map(std::path::PathBuf::from)
                 .filter(|home| home.is_absolute()),
+            typed_paths: true,
         },
     }
 }

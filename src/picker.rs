@@ -40,9 +40,15 @@ for argument do
   [ "$n" -gt 0 ] && set -- "$@" "$argument"
   n=$((n - 1))
 done
-shell='--with-shell=sh -c'
-typed='--bind=enter:transform:case {q} in */*|"~"*) echo accept-or-print-query ;; *) echo accept ;; esac'
-if "$1" "$shell" "$typed" --version </dev/null >/dev/null 2>&1; then set -- "$@" "$shell" "$typed"; fi
+typed="${out%/*}/typed"
+[ -x "$typed" ] || typed=
+case $typed in
+"" | *"'"* | *\\*) ;;
+*)
+  bind="--bind=enter:transform:'$typed' {q}"
+  if "$1" "$bind" --version </dev/null >/dev/null 2>&1; then set -- "$@" "$bind"; fi
+  ;;
+esac
 "$@" <"$listed" >"$out""#;
 
 const PLACES: &str = r#"zoxide=$1 projects=$2
@@ -73,6 +79,14 @@ pub fn places(zoxide: &str, projects: Option<&Path>) -> Vec<String> {
         .to_vec()
 }
 
+pub const TYPED: &str = r#"#!/bin/sh
+case $1 in
+*' '* | "'"* | '^'* | '!'*) echo accept ;;
+*/* | '~'*) echo accept-or-print-query ;;
+*) echo accept ;;
+esac
+"#;
+
 pub enum Picker {
     Command(Vec<String>),
     Fuzzy {
@@ -81,6 +95,7 @@ pub enum Picker {
         here_first: bool,
         required: bool,
         home: Option<PathBuf>,
+        typed_paths: bool,
     },
     Listed {
         fzf: Vec<String>,
@@ -170,6 +185,14 @@ impl Pick {
         }
         if let Picker::Listed { lines, .. } = picker {
             fs::write(scratch.path().join("listed"), lines).map_err(listing)?;
+        }
+        if let Picker::Fuzzy {
+            typed_paths: true, ..
+        } = picker
+        {
+            let typed = scratch.path().join("typed");
+            fs::write(&typed, TYPED)?;
+            fs::set_permissions(&typed, fs::Permissions::from_mode(0o700))?;
         }
         let wrapped = picker.command(from, &output);
         let session = Session::start(transport, Role::Picker, &wrapped, from, rows, cols)?;
