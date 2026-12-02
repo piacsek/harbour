@@ -17,6 +17,7 @@ const SEAMS: &[&str] = &[
     "with_changelog",
     "with_program",
     "with_writing",
+    "places",
 ];
 
 const KINDS: &[&str] = &["fn", "struct", "enum", "const", "static", "trait", "type"];

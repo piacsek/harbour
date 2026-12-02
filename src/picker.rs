@@ -39,6 +39,30 @@ for argument do
 done
 "$@" <"$listed" >"$out""#;
 
+const PLACES: &str = r#"zoxide=$1 projects=$2
+if command -v "$zoxide" >/dev/null 2>&1; then "$zoxide" query --list; fi
+if [ -n "$projects" ]; then
+  ls -t -- "$projects" 2>/dev/null | while IFS= read -r name; do
+    folder="$projects/$name"
+    [ -d "$folder" ] || continue
+    newest=$(ls -t -- "$folder" 2>/dev/null | awk '/\.jsonl$/ && !found { print; found = 1 }')
+    [ -n "$newest" ] || continue
+    cwd=$(head -c 65536 -- "$folder/$newest" 2>/dev/null | sed -n 's/.*"cwd":"\([^"\\]*\)".*/\1/p' | sed -n 1p)
+    if [ -n "$cwd" ] && [ -d "$cwd" ]; then printf '%s\n' "$cwd"; fi
+  done
+fi
+here=${PWD%/}
+for sub in */; do
+  if [ -d "$sub" ]; then printf '%s\n' "$here/${sub%/}"; fi
+done"#;
+
+pub fn places(zoxide: &str, projects: Option<&Path>) -> Vec<String> {
+    let projects = projects.and_then(Path::to_str).unwrap_or_default();
+    ["/bin/sh", "-c", PLACES, "harbour-places", zoxide, projects]
+        .map(String::from)
+        .to_vec()
+}
+
 pub enum Picker {
     Command(Vec<String>),
     Fuzzy {
