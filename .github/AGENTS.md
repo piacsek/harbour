@@ -65,20 +65,20 @@ speed-up, when its pipeline went from about 3 min 20 s to 37 s:
   `continue-on-error: true` and the action's `fail_ci_if_error` stays `false`, so a Codecov
   outage or a missing secret never turns a shard red. Slow jobs are
   in GitHub's own Insights → Actions performance metrics, which needs nothing here.
-- **The README's test speed chart is drawn on every push to `main`.** On a push, each shard
+- **The test speed chart is drawn on every push to `main`.** On a push, each shard
   also keeps its `junit.xml` as the artifact `junit-<shard>` for a day. The `test-speed` job
   (`needs: shard`, only on a push and only when both legs succeeded, `contents: read`) runs
   `python3 scripts/test-speed.py` over both into `site/test-speed.svg` and uploads `site/` with
   `actions/upload-pages-artifact`; the `test-speed-deploy` job (`needs: test-speed`) deploys it
   with `actions/deploy-pages` to GitHub Pages (`concurrency: pages` without cancelling), which
-  serves it at `https://piacsek.github.io/harbour/test-speed.svg`, the image the README ends
-  with. Upload and deploy are two jobs, as GitHub's Pages starter workflow has them: run in one
+  serves it at `https://piacsek.github.io/harbour/test-speed.svg`, which the README's
+  `## Test health` links to. Upload and deploy are two jobs, as GitHub's Pages starter workflow has them: run in one
   job, `deploy-pages` listed the run's artifacts right after the upload, found the two
   `junit-*` but not `github-pages`, and failed (run 45328992619). Only the deploy job holds
   `pages: write` and `id-token: write`, and it checks out and runs nothing of the repository.
   Like the Codecov upload, both have `continue-on-error: true`, so a Pages outage, a failed
-  deploy or Pages not set up yet (see Owner steps) never turns the run on `main` red; the README
-  keeps the last chart deployed, or shows a broken image before the first. Neither is a
+  deploy or Pages not set up yet (see Owner steps) never turns the run on `main` red; Pages
+  keeps the last chart deployed, and the README's link leads nowhere before the first. Neither is a
   required check, so no merge waits on them.
 - **Every job has a `timeout-minutes`**, a few times its normal run and at least 5, so a hung tmux or
   Neovim test cannot hold a runner for GitHub's 6-hour default.
@@ -600,7 +600,7 @@ Steps only the owner takes, by hand, outside this repository:
 - For Codecov Test Analytics: install the Codecov GitHub app on this repository and set the
   `CODECOV_TOKEN` secret to its upload token. Until then the upload step logs an error and the
   shards stay green.
-- For the README's test speed chart: under Settings → Pages, set Source to GitHub Actions
+- For the test speed chart: under Settings → Pages, set Source to GitHub Actions
   before merging the pull request that adds the `test-speed` job; that creates the
   `github-pages` environment `test-speed-deploy` deploys to. Until then that job fails, without
-  failing the run, on every push to `main`, and the README's last image is broken.
+  failing the run, on every push to `main`, and the README's link to it leads nowhere.
