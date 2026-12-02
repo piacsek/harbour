@@ -105,6 +105,50 @@ fn a_relative_path_is_read_from_the_directory_of_harbour() {
 }
 
 #[test]
+fn a_path_fzf_prints_from_the_home_directory_starts_there() {
+    let scratch = tempfile::tempdir().unwrap();
+    directory_in(scratch.path(), "acme-web");
+    let printing = script("echo '~/acme-web'");
+    let picker = Picker::Fuzzy {
+        fzf: printing,
+        list: listing(""),
+        here_first: true,
+        required: false,
+        home: Some(scratch.path().to_path_buf()),
+        typed_paths: true,
+    };
+    let mut screen = Screen::picking(placed_agent(), picker);
+
+    screen.press('n');
+
+    let shown = screen.wait_for_all(&["acme-web 1", "acme agent in acme-web"]);
+    assert!(shown.contains("acme-web 1"), "{shown}");
+    assert!(shown.contains("acme agent in acme-web"), "{shown}");
+}
+
+#[test]
+fn a_path_fzf_prints_from_the_home_directory_with_more_slashes_stays_under_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    directory_in(scratch.path(), "acme-web");
+    let printing = script("echo '~//acme-web'");
+    let picker = Picker::Fuzzy {
+        fzf: printing,
+        list: listing(""),
+        here_first: true,
+        required: false,
+        home: Some(scratch.path().to_path_buf()),
+        typed_paths: true,
+    };
+    let mut screen = Screen::picking(placed_agent(), picker);
+
+    screen.press('n');
+
+    let shown = screen.wait_for_all(&["acme-web 1", "acme agent in acme-web"]);
+    assert!(shown.contains("acme-web 1"), "{shown}");
+    assert!(shown.contains("acme agent in acme-web"), "{shown}");
+}
+
+#[test]
 fn a_picker_that_cannot_start_is_named_and_starts_nothing() {
     let picker = vec!["acme-nopicker".to_string()];
     let mut screen = Screen::picking(placed_agent(), Picker::Command(picker));
@@ -148,6 +192,20 @@ fn fzf_lists_the_directory_of_harbour_first_then_zoxide_without_it() {
     closed(&mut screen);
     let listed = std::fs::read_to_string(scratch.path().join("listed")).unwrap();
     assert_eq!(listed, format!("{here}\n/acme/api\n/acme/web\n"));
+}
+
+#[test]
+fn fzf_lists_each_directory_once() {
+    let scratch = tempfile::tempdir().unwrap();
+    let ranked = "/acme/api\n/acme/web\n\n/acme/api\n/acme/web\n";
+    let fzf = recording_fzf(scratch.path());
+    let mut screen = Screen::picking(placed_agent(), fuzzy(fzf, listing(ranked)));
+
+    screen.press('n');
+
+    closed(&mut screen);
+    let listed = std::fs::read_to_string(scratch.path().join("listed")).unwrap();
+    assert_eq!(listed, format!("{}\n/acme/api\n/acme/web\n", here()));
 }
 
 #[test]
@@ -261,6 +319,26 @@ fn a_slow_list_holds_up_neither_harbour_nor_the_picker() {
 }
 
 #[test]
+fn the_list_reaches_fzf_a_line_at_a_time() {
+    let scratch = tempfile::tempdir().unwrap();
+    let stall = (10 * deadline()).as_secs();
+    let ended = scratch.path().join("ended");
+    let slow = script(&format!(
+        "printf '/acme/early\\n'; sleep {stall}; touch '{}'; printf '/acme/late\\n'",
+        ended.display()
+    ));
+    let reading =
+        script("read -r here; read -r early; echo \"acme picker got $early\" >&2; exec sleep 600");
+    let mut screen = Screen::picking(placed_agent(), fuzzy(reading, slow));
+
+    screen.press('n');
+
+    let shown = screen.wait_for("acme picker got /acme/early");
+    assert!(shown.contains("acme picker got /acme/early"), "{shown}");
+    assert!(!ended.exists());
+}
+
+#[test]
 fn a_confirmed_directory_that_cannot_start_leaves_the_focus_on_the_sidebar() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
@@ -353,7 +431,49 @@ fn fzf_is_given_the_options_that_fix_what_it_prints() {
     assert_eq!(command[fzf + 2], "--no-print-query");
     assert_eq!(command[fzf + 3], "--no-read0");
     assert_eq!(command[fzf + 4], "--no-print0");
-    assert_eq!(command[fzf - 1], "5");
+    assert_eq!(command[fzf - 1], "7");
+}
+
+#[test]
+fn fzf_prints_the_typed_path_on_ctrl_o_and_says_so_in_its_header() {
+    let scratch = tempfile::tempdir().unwrap();
+    let picker = fuzzy(vec!["fzf".to_string()], listing(""));
+
+    let command = picker.command(scratch.path(), &scratch.path().join("picked"));
+
+    assert!(command.contains(&"--bind=ctrl-o:print-query".into()));
+    assert!(command.contains(&"--header=ctrl-o: open the typed path".into()));
+    assert!(
+        !command
+            .iter()
+            .any(|argument| argument.as_bytes().starts_with(b"--bind=enter"))
+    );
+}
+
+#[test]
+fn fzf_without_typed_paths_gets_neither_the_key_nor_its_header() {
+    let scratch = tempfile::tempdir().unwrap();
+    let picker = Picker::Fuzzy {
+        fzf: vec!["fzf".to_string()],
+        list: listing(""),
+        here_first: false,
+        required: false,
+        home: None,
+        typed_paths: false,
+    };
+
+    let command = picker.command(scratch.path(), &scratch.path().join("picked"));
+
+    assert!(
+        !command
+            .iter()
+            .any(|argument| argument.as_bytes().starts_with(b"--bind"))
+    );
+    assert!(
+        !command
+            .iter()
+            .any(|argument| argument.as_bytes().starts_with(b"--header"))
+    );
 }
 
 #[test]
@@ -451,6 +571,8 @@ fn fuzzy(fzf: Vec<String>, list: Vec<String>) -> Picker {
         list,
         here_first: true,
         required: false,
+        home: None,
+        typed_paths: true,
     }
 }
 

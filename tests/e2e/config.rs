@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use harbour::icons::ClaudeIcon;
 use harbour::keymap;
+use harbour::picker;
 use harbour::tabs;
 use harbour::tui::{DIR_PICKER, SESSION_COMMAND};
 
@@ -9,6 +10,7 @@ use crate::{
     AGENT, ARGS_AGENT, FAKE_FZF, PICKER, Server, focused_corner, in_order, pane_corner, tools,
 };
 
+const HOME_FZF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/home-fzf/fzf");
 const FIXTURE_EDITOR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/editor.sh");
 const MOVED_AGENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/moved-agent.sh");
 const RESUMABLE_AGENT: &str = concat!(
@@ -263,6 +265,83 @@ fn an_fzf_picker_from_the_file_runs_over_the_list_with_its_arguments() {
         screen.contains("acme fzf args: --height=40% --no-expect"),
         "{screen}"
     );
+}
+
+#[test]
+#[ignore]
+fn fzf_lists_where_claude_code_ran_then_the_subdirectories() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), &format!("picker = [\"{FAKE_FZF}/fzf\"]\n"));
+    let web = home.path().join("acme-web");
+    std::fs::create_dir_all(&web).unwrap();
+    std::fs::create_dir_all(home.path().join("acme-api/crates")).unwrap();
+    let project = home.path().join(".claude/projects/-acme-web");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("acme.jsonl"),
+        format!("{{\"type\":\"user\",\"cwd\":\"{}\"}}\n", web.display()),
+    )
+    .unwrap();
+    let server = Server::start("config-places", 200, 20);
+    server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
+    server.wait_for_screen("press n to start one");
+
+    server.send_keys(&["n"]);
+
+    let screen = server.wait_for_screen_all(&["acme fzf lists:", "/acme-web", "acme-api/crates"]);
+    assert!(
+        in_order(
+            &screen,
+            &["acme fzf lists:", "/acme-web", "acme-api/crates"]
+        ),
+        "{screen}"
+    );
+}
+
+#[test]
+#[ignore]
+fn fzf_lists_what_the_picker_list_prints_in_place_of_the_places() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        &format!(
+            "picker = [\"{FAKE_FZF}/fzf\"]\npicker_list = [\"/bin/sh\", \"-c\", \"printf '/acme/jumped\\\\n'\"]\n"
+        ),
+    );
+    std::fs::create_dir_all(home.path().join("acme-api/crates")).unwrap();
+    let server = Server::start("config-picker-list", 200, 20);
+    server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
+    server.wait_for_screen("press n to start one");
+
+    server.send_keys(&["n"]);
+
+    let screen =
+        server.wait_for_screen_all(&["acme fzf lists:", "/acme/jumped", "acme fzf listed all"]);
+    assert!(
+        in_order(&screen, &["acme fzf lists:", "/acme/jumped"]),
+        "{screen}"
+    );
+    assert!(!screen.contains("acme-api/crates"), "{screen}");
+}
+
+#[test]
+#[ignore]
+fn a_typed_path_from_the_home_directory_starts_a_session_there() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), &format!("picker = [\"{HOME_FZF}\"]\n"));
+    std::fs::create_dir_all(home.path().join("acme-web")).unwrap();
+    let server = Server::start("config-typed-home", 160, 20);
+    server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
+    server.wait_for_screen("press n to start one");
+
+    server.send_keys(&["n"]);
+    let header = format!("acme fzf arg: {}", picker::TYPED_PATH[1]);
+    let waiting = server.wait_for_screen_all(&[&header, "acme fzf waits for a key"]);
+    assert!(waiting.contains(&header), "{waiting}");
+    server.send_keys(&["C-o"]);
+
+    let screen = server.wait_for_screen("acme-web 1");
+    assert!(screen.contains("acme-web 1"), "{screen}");
 }
 
 #[test]

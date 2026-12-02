@@ -20,6 +20,11 @@ const FZF_PRINTS_ONE_LINE: [&str; 4] = [
     "--no-print0",
 ];
 
+pub const TYPED_PATH: [&str; 2] = [
+    "--bind=ctrl-o:print-query",
+    "--header=ctrl-o: open the typed path",
+];
+
 const READING_FROM: &str = r#"out=$1; shift
 if "$1" --accept-nth=.. --version </dev/null >/dev/null 2>&1; then set -- "$@" --accept-nth=..; fi
 "$@" <"${out%/*}/listed" >"$out""#;
@@ -30,7 +35,10 @@ mkfifo "$listed" || exit 126
 (
   shift "$n"
   [ -z "$here" ] || printf '%s\n' "$here"
-  "$@" </dev/null 2>/dev/null | grep -vxF -e "$here" -e ''
+  streaming=
+  case $(awk -W version </dev/null 2>&1) in mawk*) streaming='-W interactive' ;; esac
+  { printf '%s\n' "$here"; "$@" </dev/null 2>/dev/null; } |
+    awk $streaming 'NR == 1 { seen[$0] = 1; next } $0 != "" && !seen[$0]++ { print; fflush() }'
 ) >"$listed" &
 for argument do
   shift
@@ -39,6 +47,39 @@ for argument do
 done
 "$@" <"$listed" >"$out""#;
 
+const PLACES: &str = r#"zoxide=$1 projects=$2
+if command -v "$zoxide" >/dev/null 2>&1; then "$zoxide" query --list; fi
+if [ -n "$projects" ]; then
+  find -H "$projects" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null |
+    QUOTING_STYLE=literal xargs -0 ls -t -- /dev/null 2>/dev/null |
+    folders="$projects/" awk 'index($0, ENVIRON["folders"]) == 1 && /:$/ {
+        folder = substr($0, 1, length($0) - 1); found = 0; next
+      }
+      folder != "" && !found && /\.jsonl$/ { found = 1; print folder "/" $0 }' |
+    tr '\n' '\0' |
+    QUOTING_STYLE=literal xargs -0 ls -t -- /dev/null 2>/dev/null |
+    awk '$0 != "/dev/null" { file = $0; read = 0
+      while (read < 65536 && (getline line < file) > 0) {
+        read += length(line) + 1
+        if (match(line, /"cwd":"[^"\\]*"/)) { print substr(line, RSTART + 7, RLENGTH - 8); break }
+      }
+      close(file) }' |
+    while IFS= read -r cwd; do
+      if [ -d "$cwd" ]; then printf '%s\n' "$cwd"; fi
+    done
+fi
+here=${PWD%/}
+for sub in */; do
+  if [ -d "$sub" ]; then printf '%s\n' "$here/${sub%/}"; fi
+done"#;
+
+pub fn places(zoxide: &str, projects: Option<&Path>) -> Vec<String> {
+    let projects = projects.and_then(Path::to_str).unwrap_or_default();
+    ["/bin/sh", "-c", PLACES, "harbour-places", zoxide, projects]
+        .map(String::from)
+        .to_vec()
+}
+
 pub enum Picker {
     Command(Vec<String>),
     Fuzzy {
@@ -46,6 +87,8 @@ pub enum Picker {
         list: Vec<String>,
         here_first: bool,
         required: bool,
+        home: Option<PathBuf>,
+        typed_paths: bool,
     },
     Listed {
         fzf: Vec<String>,
@@ -68,6 +111,7 @@ impl Picker {
                 fzf,
                 list,
                 here_first,
+                typed_paths,
                 ..
             } => {
                 let here = if *here_first {
@@ -77,6 +121,9 @@ impl Picker {
                 };
                 let mut command = fzf.clone();
                 command.extend(FZF_PRINTS_ONE_LINE.map(String::from));
+                if *typed_paths {
+                    command.extend(TYPED_PATH.map(String::from));
+                }
                 let before = [here, command.len().to_string().into()];
                 command.extend(list.iter().cloned());
                 wrapping(LISTING_INTO, output, &before, &command)
@@ -97,6 +144,7 @@ pub struct Pick {
     failing: &'static [u32],
     output: PathBuf,
     from: PathBuf,
+    home: Option<PathBuf>,
     listed: bool,
     _scratch: TempDir,
 }
@@ -146,6 +194,10 @@ impl Pick {
             },
             output,
             from: from.to_path_buf(),
+            home: match picker {
+                Picker::Fuzzy { home, .. } => home.clone(),
+                Picker::Command(_) | Picker::Listed { .. } => None,
+            },
             listed: matches!(picker, Picker::Listed { .. }),
             _scratch: scratch,
         }))
@@ -182,7 +234,16 @@ impl Pick {
         if self.listed {
             return Some(Picked::Line(line.to_vec()));
         }
-        let chosen = self.from.join(OsStr::from_bytes(line));
+        let chosen = match (&self.home, line.strip_prefix(b"~/")) {
+            (Some(home), Some(rest)) => {
+                let below = rest
+                    .iter()
+                    .position(|byte| *byte != b'/')
+                    .unwrap_or(rest.len());
+                home.join(OsStr::from_bytes(&rest[below..]))
+            }
+            _ => self.from.join(OsStr::from_bytes(line)),
+        };
         Some(Picked::Chosen(chosen.canonicalize().unwrap_or(chosen)))
     }
 }

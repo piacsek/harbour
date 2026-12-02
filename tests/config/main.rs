@@ -88,6 +88,8 @@ fn without_a_file_every_setting_is_its_default() {
     assert_eq!(config.editor().source, Source::Default);
     assert_eq!(config.picker().value, words(&["fzf"]));
     assert_eq!(config.picker().source, Source::Default);
+    assert_eq!(config.picker_list().value, None);
+    assert_eq!(config.picker_list().source, Source::Default);
     assert_eq!(config.session_command().value, words(&["claude"]));
     assert_eq!(config.session_command().source, Source::Default);
     assert_eq!(config.sidebar_width().value, None);
@@ -110,6 +112,23 @@ fn an_empty_file_keeps_every_default() {
     assert_eq!(config.session_command().source, Source::Default);
     assert_eq!(config.sidebar_width().source, Source::Default);
     assert_eq!(config.accent().source, Source::Default);
+}
+
+#[test]
+fn the_file_sets_the_picker_list_with_its_arguments() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "picker_list = [\"sh\", \"-c\", \"acme-jump -s\"]\n",
+    );
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(
+        config.picker_list().value,
+        Some(words(&["sh", "-c", "acme-jump -s"]))
+    );
+    assert_eq!(config.picker_list().source, Source::File);
 }
 
 #[test]

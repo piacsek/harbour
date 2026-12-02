@@ -68,6 +68,7 @@ pub struct Config {
     editor: Setting<Vec<OsString>>,
     editor_dir: Setting<EditorDir>,
     picker: Setting<Vec<String>>,
+    picker_list: Setting<Option<Vec<String>>>,
     session_command: Setting<Vec<String>>,
     sidebar_width: Setting<Option<u16>>,
     accent: Setting<Color>,
@@ -86,6 +87,7 @@ struct Written {
     editor: Option<Spanned<Value>>,
     editor_dir: Option<Spanned<Value>>,
     picker: Option<Spanned<Value>>,
+    picker_list: Option<Spanned<Value>>,
     session_command: Option<Spanned<Value>>,
     sidebar_width: Option<Spanned<Value>>,
     accent: Option<Spanned<Value>>,
@@ -154,6 +156,7 @@ impl Config {
             .collect();
         let editor = reader.program("editor", written.editor)?;
         let picker = reader.program("picker", written.picker)?;
+        let picker_list = reader.program("picker_list", written.picker_list)?;
         let session_command = reader.program("session_command", written.session_command)?;
         let written_prefix = reader.prefix(written.prefix)?;
         let prefix = match set_text(PREFIX_VARIABLE) {
@@ -192,6 +195,10 @@ impl Config {
             picker: set_text(DIR_PICKER).unwrap_or_else(|| {
                 picker.map_or_else(|| default(vec!["fzf".to_string()]), from_file)
             }),
+            picker_list: match picker_list {
+                Some(command) => from_file(Some(command)),
+                None => default(None),
+            },
             session_command: set_text(SESSION_COMMAND).unwrap_or_else(|| {
                 session_command.map_or_else(|| default(vec!["claude".to_string()]), from_file)
             }),
@@ -235,6 +242,10 @@ impl Config {
 
     pub fn picker(&self) -> &Setting<Vec<String>> {
         &self.picker
+    }
+
+    pub fn picker_list(&self) -> &Setting<Option<Vec<String>>> {
+        &self.picker_list
     }
 
     pub fn session_command(&self) -> &Setting<Vec<String>> {
