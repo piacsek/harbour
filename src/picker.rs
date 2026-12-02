@@ -54,9 +54,8 @@ esac
 const PLACES: &str = r#"zoxide=$1 projects=$2
 if command -v "$zoxide" >/dev/null 2>&1; then "$zoxide" query --list; fi
 if [ -n "$projects" ]; then
-  QUOTING_STYLE=literal ls -t -- /dev/null "$projects"/*/ 2>/dev/null |
-    awk '/:$/ { folder = substr($0, 1, length($0) - 1); found = 0; next }
-      folder != "" && !found && /\.jsonl$/ { found = 1; print folder $0 }' |
+  QUOTING_STYLE=literal ls -t -- "$projects"/*/*.jsonl 2>/dev/null |
+    awk '{ folder = $0; sub(/\/[^\/]*$/, "", folder) } !seen[folder]++' |
     awk '{ file = $0; read = 0
       while (read < 65536 && (getline line < file) > 0) {
         read += length(line) + 1
@@ -81,11 +80,22 @@ pub fn places(zoxide: &str, projects: Option<&Path>) -> Vec<String> {
 
 pub const TYPED: &str = r#"#!/bin/sh
 case $1 in
-*' '*) echo accept ;;
-/* | '~/'* | ./* | ../*) echo accept-or-print-query ;;
-*) echo accept ;;
+*' '*) echo accept; exit ;;
+'~/'*) [ -n "$HOME" ] && path=$HOME/${1#'~/'} || path= ;;
+/* | ./* | ../*) path=$1 ;;
+*) echo accept; exit ;;
 esac
+if [ -n "$path" ] && [ -d "$path" ]; then echo print-query; else echo accept-or-print-query; fi
 "#;
+
+pub fn offer_typed(directory: &Path) {
+    let typed = directory.join("typed");
+    let offered = fs::write(&typed, TYPED)
+        .and_then(|()| fs::set_permissions(&typed, fs::Permissions::from_mode(0o600)));
+    if offered.is_err() {
+        let _ = fs::remove_file(&typed);
+    }
+}
 
 pub enum Picker {
     Command(Vec<String>),
@@ -190,9 +200,7 @@ impl Pick {
             typed_paths: true, ..
         } = picker
         {
-            let typed = scratch.path().join("typed");
-            fs::write(&typed, TYPED)?;
-            fs::set_permissions(&typed, fs::Permissions::from_mode(0o600))?;
+            offer_typed(scratch.path());
         }
         let wrapped = picker.command(from, &output);
         let session = Session::start(transport, Role::Picker, &wrapped, from, rows, cols)?;

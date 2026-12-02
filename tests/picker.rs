@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-use harbour::picker::{TYPED, is_listing, listing, places};
+use harbour::picker::{TYPED, is_listing, listing, offer_typed, places};
 
 #[test]
 fn a_failed_list_names_the_list_and_the_error() {
@@ -100,6 +100,29 @@ fn places_lists_where_claude_code_ran_newest_first_before_the_subdirectories() {
             docs.display()
         )
     );
+}
+
+#[test]
+fn places_orders_the_projects_folders_by_their_newest_transcript_not_their_own_age() {
+    let scratch = tempfile::tempdir().unwrap();
+    let here = folder(scratch.path(), "acme-home");
+    let web = folder(scratch.path(), "acme-web");
+    let api = folder(scratch.path(), "acme-api");
+    let projects = folder(scratch.path(), "projects");
+    transcript(&projects, "-acme-api", "api", &cwd_line(&api), 7200);
+    transcript(&projects, "-acme-web", "web", &cwd_line(&web), 60);
+    std::fs::File::open(projects.join("-acme-web"))
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(86400))
+        .unwrap();
+    std::fs::File::open(projects.join("-acme-api"))
+        .unwrap()
+        .set_modified(SystemTime::now())
+        .unwrap();
+
+    let listed = places_in(&here, NO_ZOXIDE, Some(&projects), "");
+
+    assert_eq!(listed, format!("{}\n{}\n", web.display(), api.display()));
 }
 
 #[test]
@@ -226,6 +249,17 @@ fn places_with_an_unreadable_projects_folder_lists_no_claude_code_directory() {
 }
 
 #[test]
+fn a_typed_script_that_cannot_be_written_leaves_nothing_at_its_path() {
+    let scratch = tempfile::tempdir().unwrap();
+    let typed = scratch.path().join("typed");
+    std::os::unix::fs::symlink(scratch.path(), &typed).unwrap();
+
+    offer_typed(scratch.path());
+
+    assert!(std::fs::symlink_metadata(&typed).is_err());
+}
+
+#[test]
 fn an_absolute_query_is_taken_as_a_path() {
     assert_eq!(typed("/acme/web"), "accept-or-print-query\n");
 }
@@ -268,6 +302,86 @@ fn a_query_with_a_space_is_an_fzf_search() {
 #[test]
 fn a_query_starting_with_a_quote_is_an_exact_fzf_search() {
     assert_eq!(typed("'/src"), "accept\n");
+}
+
+#[test]
+fn an_absolute_query_naming_a_directory_opens_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let web = folder(scratch.path(), "acme-web");
+
+    let answer = typed_in(scratch.path(), scratch.path(), &web.display().to_string());
+
+    assert_eq!(answer, "print-query\n");
+}
+
+#[test]
+fn a_query_from_the_home_directory_naming_a_directory_opens_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let home = folder(scratch.path(), "acme-home");
+    folder(&home, "acme-web");
+
+    let answer = typed_in(scratch.path(), &home, "~/acme-web");
+
+    assert_eq!(answer, "print-query\n");
+}
+
+#[test]
+fn a_query_from_here_naming_a_directory_opens_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let here = folder(scratch.path(), "acme-here");
+    folder(&here, "acme-web");
+
+    let answer = typed_in(&here, scratch.path(), "./acme-web");
+
+    assert_eq!(answer, "print-query\n");
+}
+
+#[test]
+fn a_query_from_the_parent_naming_a_directory_opens_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let here = folder(scratch.path(), "acme-here");
+    folder(scratch.path(), "acme-web");
+
+    let answer = typed_in(&here, scratch.path(), "../acme-web");
+
+    assert_eq!(answer, "print-query\n");
+}
+
+#[test]
+fn a_query_naming_a_file_still_takes_a_match_first() {
+    let scratch = tempfile::tempdir().unwrap();
+    let file = scratch.path().join("acme.txt");
+    std::fs::write(&file, "acme").unwrap();
+
+    let answer = typed_in(scratch.path(), scratch.path(), &file.display().to_string());
+
+    assert_eq!(answer, "accept-or-print-query\n");
+}
+
+#[test]
+fn a_query_from_the_home_directory_without_a_home_takes_a_match_first() {
+    let scratch = tempfile::tempdir().unwrap();
+    let output = Command::new("/bin/sh")
+        .args(["-c", TYPED, "harbour-typed", "~/"])
+        .current_dir(scratch.path())
+        .env_remove("HOME")
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "accept-or-print-query\n"
+    );
+}
+
+#[test]
+fn a_query_with_a_space_naming_a_directory_is_still_an_fzf_search() {
+    let scratch = tempfile::tempdir().unwrap();
+    folder(scratch.path(), "acme web");
+
+    let answer = typed_in(scratch.path(), scratch.path(), "./acme web");
+
+    assert_eq!(answer, "accept\n");
 }
 
 #[test]
@@ -337,6 +451,16 @@ fn transcript(projects: &Path, project: &str, name: &str, lines: &str, age: u64)
 fn typed(query: &str) -> String {
     let output = Command::new("/bin/sh")
         .args(["-c", TYPED, "harbour-typed", query])
+        .output()
+        .unwrap();
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn typed_in(here: &Path, home: &Path, query: &str) -> String {
+    let output = Command::new("/bin/sh")
+        .args(["-c", TYPED, "harbour-typed", query])
+        .current_dir(here)
+        .env("HOME", home)
         .output()
         .unwrap();
     String::from_utf8(output.stdout).unwrap()

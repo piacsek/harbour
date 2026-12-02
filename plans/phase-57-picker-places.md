@@ -36,8 +36,9 @@ zoxide it lists one directory, and a directory never visited cannot be picked at
   directory, a relative path is read from harbour's directory.
 - The default list is a shell script (`picker::places`), run by the popup's shell as the list
   command is today: it ends with the popup, holds nothing up, and needs no new subcommand.
-- Claude Code's directories, bounded: the projects folders newest first (`ls -t`, a folder's
-  time moves when a conversation starts in it), and for each the `cwd` of its newest transcript,
+- Claude Code's directories, bounded: the projects folders ordered by their newest transcript
+  (one `ls -t` over every folder's transcripts; review round 4, since a folder's own time moves
+  only when a file is added or removed in it), and for each the `cwd` of that transcript,
   read line by line until the first line holding one or until about 64 KiB have been read
   (whole lines, so a longer first line is still read whole). One directory a folder, since the
   folder is named after it.
@@ -68,6 +69,8 @@ What the user sees for each outside state:
 | `picker_list` fails, cannot start or prints nothing | harbour's directory alone | as listed |
 | `picker_list` prints a line that is not a directory | listed | `Not a directory: <path>` |
 | typed text starting with `/`, `~/`, `./` or `../`, with no space, matches nothing, fzf 0.45 or later | | the text as a path: `~/` from home, relative from harbour's directory |
+| that typed text names an existing directory and fuzzy-matches a listed path | | the typed directory (`print-query`), not the match |
+| `typed` cannot be written or made private (a full disk) | | removed; fzf opens without the bind, Enter as today |
 | a bare word, a word holding a `/` (`harbour/src`) or an fzf search (`/acme/ api`, `'/src`) matches nothing (the list still loading, say) | | nothing happens, as today |
 | typed text matches nothing, fzf older than 0.45 (no `transform`) | | nothing happens, as today (fzf exits 1) |
 | the private directory's path holds `'`, `\` or `{` | | no typed path: Enter as today |
@@ -100,7 +103,8 @@ The plan draws no new text in the interface, so no width table is needed.
 ## Outcome
 
 - **`n` lists useful places without zoxide.** After harbour's directory: zoxide's list when it
-  is on `PATH`, the directories Claude Code ran in (one a projects folder, newest folder first),
+  is on `PATH`, the directories Claude Code ran in (one a projects folder, ordered by its newest
+  transcript),
   then the subdirectories one level below harbour's directory, hidden ones left out, each line
   once. All of it is written by the popup's own shell, so the popup opens as fast as before.
 - **`picker_list`** (file only) replaces everything after harbour's directory; `harbour config`
@@ -109,8 +113,12 @@ The plan draws no new text in the interface, so no width table is needed.
   `transform` and `accept-or-print-query` arrived together: Enter is bound to
   `transform:sh '<private dir>/typed' {q}`, a `#!/bin/sh` script harbour writes into the pick's
   private directory (0600, run through `sh`, so `noexec` and any user shell are fine; review
-  round 3), probed with `--version` exactly as passed. It answers `accept-or-print-query` for
-  text starting with `/`, `~/`, `./` or `../` with no space (review round 3), and plain `accept`
+  round 3), probed with `--version` exactly as passed. For text starting with `/`, `~/`, `./`
+  or `../` with no space (review round 3) it answers `print-query` when the text names a
+  directory (`~/` from `HOME`, a relative one from fzf's directory, harbour's; review round 4),
+  so a typed directory wins over a listed path it fuzzy-matches, else `accept-or-print-query`;
+  `print-query` exits 0, as an accept does, and prints the text alone. A `typed` harbour cannot
+  write is removed and fzf opens without the bind (review round 4). It answers plain `accept`
   for anything else, so a word typed before the list loads, `harbour/src` included, or an fzf
   search keeps today's Enter. A script, not `--with-shell=sh -c` and an
   inline `case` (review round 1), since `--with-shell` changed the shell of every fzf child, a
@@ -119,15 +127,16 @@ The plan draws no new text in the interface, so no width table is needed.
 - **The list streams under mawk** (review round 1): mawk holds a pipe's input until its end, so
   the dedup `awk` gets `-W interactive` when `awk -W version` names mawk.
 - **The Claude Code scan forks a fixed number of processes** (review round 1): one `ls -t` over
-  every projects folder (`QUOTING_STYLE=literal`, so GNU ls never quotes a path; review round
-  3) and one `awk` reading every newest transcript, in place of about 7
-  processes a folder; 500 folders took 8.1 s before and under 0.25 s after.
+  every projects folder's transcripts (`QUOTING_STYLE=literal`, so GNU ls never quotes a path;
+  review round 3; transcripts rather than folders since review round 4), one `awk` keeping each
+  folder's newest and one reading those, in place of about 7 processes a folder; 500 folders
+  took 8.1 s before and about 0.1 s after (500 folders of 5 transcripts each).
 - A typed path that is not a directory is refused as `Not a directory: <path>`, the existing
   refusal.
 - `HARBOUR_DIR_PICKER`, a non-fzf `picker` and `--demo` behave as before; `~/` is read only for
   the fzf picker.
 - No new subcommand: the Claude Code directories are read by the shell script `picker::places`
-  in the popup: one `ls -t` over the projects folders and one `awk` that reads each newest
+  in the popup: one `ls -t` over the transcripts and one `awk` that reads each newest
   transcript line by line until a `cwd` or about 64 KiB.
 
 ## Hurdles
@@ -140,3 +149,6 @@ The plan draws no new text in the interface, so no width table is needed.
   run by whatever shell fzf uses → code
 - `test-seam` The first ordering tests stayed green with `ls -t` swapped for `ls`, since the
   invented names sorted the same way by name as by age; names now sort against their ages → code
+- `review-loop` Round 4 found a typed directory losing to a listed path it fuzzy-matched, since
+  `accept-or-print-query` takes a match first; a hand check with a typed path that matches a
+  listed one would have shown it → code

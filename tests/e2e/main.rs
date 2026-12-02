@@ -41,8 +41,8 @@ const RAW_AGENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/raw
 const WORKING: &str = "#[fg=yellow]● 1#[default]\n";
 const PICKER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/picker.sh");
 const FAKE_FZF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/fzf");
-const TOOLS: [&str; 12] = [
-    "awk", "cat", "dd", "grep", "head", "ls", "mkdir", "mkfifo", "sed", "sleep", "stty", "tr",
+const TOOLS: [&str; 10] = [
+    "awk", "cat", "dd", "grep", "ls", "mkdir", "mkfifo", "sleep", "stty", "tr",
 ];
 const REGISTERED_AGENT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
