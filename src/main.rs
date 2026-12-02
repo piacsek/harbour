@@ -35,10 +35,9 @@ n runs fzf over the directory harbour was opened in, zoxide's list, the
 directories Claude Code ran in, newest first, and the subdirectories, or over
 what picker_list prints in place of all but the first (a list: the program,
 then its arguments; read from the file only). With fzf 0.45 or later, Enter
-on text that matches nothing opens it as a path when it holds a / or starts
-with ~, has no space and does not start with ', ^ or !: ~/ is the home
-directory, a relative path starts where harbour was opened. HARBOUR_DIR_PICKER
-names another picker.
+on text that matches nothing opens it as a path when it starts with /, ~/, ./
+or ../ and has no space: ~/ is the home directory, a relative path starts
+where harbour was opened. HARBOUR_DIR_PICKER names another picker.
 x ends a running session after asking and keeps its card, marked exited; X
 ends it the same way and removes the card. On a card that ended, both remove it.
 A card that has not run for tidy_after (\"6h\" by default, or \"off\";

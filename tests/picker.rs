@@ -226,13 +226,23 @@ fn places_with_an_unreadable_projects_folder_lists_no_claude_code_directory() {
 }
 
 #[test]
-fn a_query_holding_a_slash_is_taken_as_a_path() {
-    assert_eq!(typed("acme/web"), "accept-or-print-query\n");
+fn an_absolute_query_is_taken_as_a_path() {
+    assert_eq!(typed("/acme/web"), "accept-or-print-query\n");
 }
 
 #[test]
-fn a_query_starting_with_a_tilde_is_taken_as_a_path() {
+fn a_query_from_the_home_directory_is_taken_as_a_path() {
     assert_eq!(typed("~/acme"), "accept-or-print-query\n");
+}
+
+#[test]
+fn a_query_from_here_is_taken_as_a_path() {
+    assert_eq!(typed("./acme"), "accept-or-print-query\n");
+}
+
+#[test]
+fn a_query_from_the_parent_is_taken_as_a_path() {
+    assert_eq!(typed("../acme"), "accept-or-print-query\n");
 }
 
 #[test]
@@ -241,23 +251,45 @@ fn a_bare_word_waits_for_a_match() {
 }
 
 #[test]
+fn a_query_holding_a_slash_inside_waits_for_a_match() {
+    assert_eq!(typed("harbour/src"), "accept\n");
+}
+
+#[test]
+fn a_bare_tilde_waits_for_a_match() {
+    assert_eq!(typed("~acme"), "accept\n");
+}
+
+#[test]
 fn a_query_with_a_space_is_an_fzf_search() {
-    assert_eq!(typed("acme/ api"), "accept\n");
+    assert_eq!(typed("/acme/ api"), "accept\n");
 }
 
 #[test]
 fn a_query_starting_with_a_quote_is_an_exact_fzf_search() {
-    assert_eq!(typed("'src/"), "accept\n");
+    assert_eq!(typed("'/src"), "accept\n");
 }
 
 #[test]
-fn a_query_starting_with_a_caret_is_an_anchored_fzf_search() {
-    assert_eq!(typed("^src/"), "accept\n");
-}
+fn places_reads_a_projects_folder_whose_path_holds_a_space_whatever_the_quoting_style() {
+    let scratch = tempfile::tempdir().unwrap();
+    let here = folder(scratch.path(), "acme-home");
+    let web = folder(scratch.path(), "acme web");
+    let projects = folder(scratch.path(), "acme projects");
+    transcript(&projects, "-acme-web", "web", &cwd_line(&web), 60);
+    let command = places(NO_ZOXIDE, Some(&projects));
 
-#[test]
-fn a_query_starting_with_a_bang_is_an_inverse_fzf_search() {
-    assert_eq!(typed("!acme/web"), "accept\n");
+    let output = Command::new(&command[0])
+        .args(&command[1..])
+        .current_dir(&here)
+        .env("QUOTING_STYLE", "shell-escape")
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        format!("{}\n", web.display())
+    );
 }
 
 const NO_ZOXIDE: &str = "acme-nozoxide";

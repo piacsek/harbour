@@ -67,11 +67,13 @@ What the user sees for each outside state:
 | `picker_list` set | harbour's directory, then its lines, no duplicate, no zoxide, Claude or subdirectories | as listed |
 | `picker_list` fails, cannot start or prints nothing | harbour's directory alone | as listed |
 | `picker_list` prints a line that is not a directory | listed | `Not a directory: <path>` |
-| typed text holding a `/` or starting with `~`, with no space and not starting with `'`, `^` or `!`, matches nothing, fzf 0.45 or later | | the text as a path: `~/` from home, relative from harbour's directory |
-| a bare word or an fzf search (`acme/ api`, `'src/`) matches nothing (the list still loading, say) | | nothing happens, as today |
+| typed text starting with `/`, `~/`, `./` or `../`, with no space, matches nothing, fzf 0.45 or later | | the text as a path: `~/` from home, relative from harbour's directory |
+| a bare word, a word holding a `/` (`harbour/src`) or an fzf search (`/acme/ api`, `'/src`) matches nothing (the list still loading, say) | | nothing happens, as today |
 | typed text matches nothing, fzf older than 0.45 (no `transform`) | | nothing happens, as today (fzf exits 1) |
-| the private directory's path holds `'` or `\` | | no typed path: Enter as today |
-| the user's `$SHELL` is fish, zsh or bash | | the same: fzf runs `'<script>' <quoted query>`, which every shell reads alike |
+| the private directory's path holds `'`, `\` or `{` | | no typed path: Enter as today |
+| the temporary directory is mounted `noexec` | | as on any other: the script runs through `sh` |
+| the user's `$SHELL` is fish, zsh, bash, pwsh or nushell | | the same: fzf runs `sh '<script>' <quoted query>`, a bare command every shell runs |
+| GNU ls with `QUOTING_STYLE` set, a projects path with a space | listed as without it | |
 | typed path is not an existing directory | | `Not a directory: <path>`, nothing starts |
 | `HOME` unset | | `~/x` is read as a relative path, so `Not a directory` |
 | `HARBOUR_DIR_PICKER` or a non-fzf `picker` | that picker alone, as today | as today |
@@ -105,18 +107,20 @@ The plan draws no new text in the interface, so no width table is needed.
   prints `picker_list = built in  (default)` without it.
 - **Enter on a typed path that matches nothing opens it** with fzf 0.45 or later, where
   `transform` and `accept-or-print-query` arrived together: Enter is bound to
-  `transform:'<private dir>/typed' {q}`, a `#!/bin/sh` script harbour writes into the pick's
-  private directory (0700), probed with `--version` exactly as passed. It answers
-  `accept-or-print-query` for text holding a `/` or starting with `~`, with no space and not
-  starting with `'`, `^` or `!`, and plain `accept` for anything else, so a word typed before the
-  list loads, or an fzf search, keeps today's Enter. A script, not `--with-shell=sh -c` and an
+  `transform:sh '<private dir>/typed' {q}`, a `#!/bin/sh` script harbour writes into the pick's
+  private directory (0600, run through `sh`, so `noexec` and any user shell are fine; review
+  round 3), probed with `--version` exactly as passed. It answers `accept-or-print-query` for
+  text starting with `/`, `~/`, `./` or `../` with no space (review round 3), and plain `accept`
+  for anything else, so a word typed before the list loads, `harbour/src` included, or an fzf
+  search keeps today's Enter. A script, not `--with-shell=sh -c` and an
   inline `case` (review round 1), since `--with-shell` changed the shell of every fzf child, a
   user's preview included (review round 2); fzf quotes `{q}` for the user's shell, fish too.
   `~/` is read from `HOME`, a relative path from harbour's directory.
 - **The list streams under mawk** (review round 1): mawk holds a pipe's input until its end, so
   the dedup `awk` gets `-W interactive` when `awk -W version` names mawk.
 - **The Claude Code scan forks a fixed number of processes** (review round 1): one `ls -t` over
-  every projects folder and one `awk` reading every newest transcript, in place of about 7
+  every projects folder (`QUOTING_STYLE=literal`, so GNU ls never quotes a path; review round
+  3) and one `awk` reading every newest transcript, in place of about 7
   processes a folder; 500 folders took 8.1 s before and under 0.25 s after.
 - A typed path that is not a directory is refused as `Not a directory: <path>`, the existing
   refusal.

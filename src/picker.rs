@@ -41,11 +41,11 @@ for argument do
   n=$((n - 1))
 done
 typed="${out%/*}/typed"
-[ -x "$typed" ] || typed=
+[ -f "$typed" ] || typed=
 case $typed in
-"" | *"'"* | *\\*) ;;
+"" | *"'"* | *\\* | *"{"*) ;;
 *)
-  bind="--bind=enter:transform:'$typed' {q}"
+  bind="--bind=enter:transform:sh '$typed' {q}"
   if "$1" "$bind" --version </dev/null >/dev/null 2>&1; then set -- "$@" "$bind"; fi
   ;;
 esac
@@ -54,7 +54,7 @@ esac
 const PLACES: &str = r#"zoxide=$1 projects=$2
 if command -v "$zoxide" >/dev/null 2>&1; then "$zoxide" query --list; fi
 if [ -n "$projects" ]; then
-  ls -t -- /dev/null "$projects"/*/ 2>/dev/null |
+  QUOTING_STYLE=literal ls -t -- /dev/null "$projects"/*/ 2>/dev/null |
     awk '/:$/ { folder = substr($0, 1, length($0) - 1); found = 0; next }
       folder != "" && !found && /\.jsonl$/ { found = 1; print folder $0 }' |
     awk '{ file = $0; read = 0
@@ -81,8 +81,8 @@ pub fn places(zoxide: &str, projects: Option<&Path>) -> Vec<String> {
 
 pub const TYPED: &str = r#"#!/bin/sh
 case $1 in
-*' '* | "'"* | '^'* | '!'*) echo accept ;;
-*/* | '~'*) echo accept-or-print-query ;;
+*' '*) echo accept ;;
+/* | '~/'* | ./* | ../*) echo accept-or-print-query ;;
 *) echo accept ;;
 esac
 "#;
@@ -192,7 +192,7 @@ impl Pick {
         {
             let typed = scratch.path().join("typed");
             fs::write(&typed, TYPED)?;
-            fs::set_permissions(&typed, fs::Permissions::from_mode(0o700))?;
+            fs::set_permissions(&typed, fs::Permissions::from_mode(0o600))?;
         }
         let wrapped = picker.command(from, &output);
         let session = Session::start(transport, Role::Picker, &wrapped, from, rows, cols)?;

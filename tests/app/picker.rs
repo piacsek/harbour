@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 
 use harbour::app::App;
-use harbour::picker::{Picker, TYPED};
+use harbour::picker::{Pick, Picker, TYPED};
+use harbour::session::Transport;
 
 use crate::{Screen, directory, home, needs_a_terminal, reading_agent, script, starts_focused};
 
@@ -420,21 +421,36 @@ fn fzf_is_given_the_options_that_fix_what_it_prints() {
 }
 
 #[test]
-fn fzf_runs_a_private_script_of_harbour_on_enter_to_tell_a_typed_path() {
+fn fzf_runs_a_private_script_of_harbour_through_sh_on_enter_to_tell_a_typed_path() {
     let picker = fuzzy(vec![ARGUING_FZF.to_string()], listing(""));
     let mut screen = Screen::wide(App::new(placed_agent()).with_picker(picker));
 
     screen.press('n');
 
     let shown = screen.wait_for("acme fzf lists:");
-    let bind = "acme fzf arg: --bind=enter:transform:'";
+    let bind = "acme fzf arg: --bind=enter:transform:sh '";
     let start = shown.find(bind).expect(&shown) + bind.len();
     let length = shown[start..].find("' {q} ").expect(&shown);
     let typed = Path::new(&shown[start..start + length]);
     assert_eq!(std::fs::read_to_string(typed).unwrap(), TYPED);
     let mode = std::fs::metadata(typed).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o700);
+    assert_eq!(mode & 0o777, 0o600);
     assert!(!shown.contains("--with-shell"), "{shown}");
+}
+
+#[test]
+fn a_private_directory_holding_a_brace_gets_no_typed_path_bind() {
+    let scratch = tempfile::tempdir().unwrap();
+    let temporary = directory_in(scratch.path(), "acme{q}");
+    let picker = fuzzy(vec![ARGUING_FZF.to_string()], listing(""));
+
+    let pick = Pick::open(&picker, &home(), &temporary, 40, 200, Transport::Pipes)
+        .unwrap()
+        .unwrap();
+
+    let printed = printed_by(&pick, "acme fzf lists:");
+    assert!(printed.contains("acme fzf arg: --no-print0"), "{printed}");
+    assert!(!printed.contains("transform"), "{printed}");
 }
 
 #[test]
@@ -592,4 +608,20 @@ fn directory_in(scratch: &Path, name: &str) -> PathBuf {
     let directory = scratch.join(name);
     std::fs::create_dir(&directory).unwrap();
     directory
+}
+
+fn printed_by(pick: &Pick, text: &str) -> String {
+    let patience = 5 * deadline();
+    let until = Instant::now() + patience;
+    loop {
+        let printed = pick.session().text();
+        if printed.contains(text) {
+            return printed;
+        }
+        assert!(
+            Instant::now() < until,
+            "waited {patience:?} for {text:?}, last text:\n{printed}"
+        );
+        sleep(Duration::from_millis(20));
+    }
 }
