@@ -37,6 +37,7 @@ pub fn picker() -> Picker {
         list: script(PLACES),
         here_first: false,
         required: false,
+        home: None,
     }
 }
 

@@ -37,6 +37,15 @@ impl Config {
                 &listed(&self.picker.value),
                 &self.picker.source,
             ),
+            line(
+                "picker_list",
+                &self
+                    .picker_list
+                    .value
+                    .as_deref()
+                    .map_or("built in".to_string(), listed),
+                &self.picker_list.source,
+            ),
             self.line_of(
                 SESSION_COMMAND,
                 "session_command",

@@ -30,13 +30,16 @@ mkfifo "$listed" || exit 126
 (
   shift "$n"
   [ -z "$here" ] || printf '%s\n' "$here"
-  "$@" </dev/null 2>/dev/null | grep -vxF -e "$here" -e ''
+  { printf '%s\n' "$here"; "$@" </dev/null 2>/dev/null; } |
+    awk 'NR == 1 { seen[$0] = 1; next } $0 != "" && !seen[$0]++ { print; fflush() }'
 ) >"$listed" &
 for argument do
   shift
   [ "$n" -gt 0 ] && set -- "$@" "$argument"
   n=$((n - 1))
 done
+typed=--bind=enter:accept-or-print-query
+if "$1" "$typed" --version </dev/null >/dev/null 2>&1; then set -- "$@" "$typed"; fi
 "$@" <"$listed" >"$out""#;
 
 const PLACES: &str = r#"zoxide=$1 projects=$2
@@ -70,6 +73,7 @@ pub enum Picker {
         list: Vec<String>,
         here_first: bool,
         required: bool,
+        home: Option<PathBuf>,
     },
     Listed {
         fzf: Vec<String>,
@@ -121,6 +125,7 @@ pub struct Pick {
     failing: &'static [u32],
     output: PathBuf,
     from: PathBuf,
+    home: Option<PathBuf>,
     listed: bool,
     _scratch: TempDir,
 }
@@ -170,6 +175,10 @@ impl Pick {
             },
             output,
             from: from.to_path_buf(),
+            home: match picker {
+                Picker::Fuzzy { home, .. } => home.clone(),
+                Picker::Command(_) | Picker::Listed { .. } => None,
+            },
             listed: matches!(picker, Picker::Listed { .. }),
             _scratch: scratch,
         }))
@@ -206,7 +215,10 @@ impl Pick {
         if self.listed {
             return Some(Picked::Line(line.to_vec()));
         }
-        let chosen = self.from.join(OsStr::from_bytes(line));
+        let chosen = match (&self.home, line.strip_prefix(b"~/")) {
+            (Some(home), Some(rest)) => home.join(OsStr::from_bytes(rest)),
+            _ => self.from.join(OsStr::from_bytes(line)),
+        };
         Some(Picked::Chosen(chosen.canonicalize().unwrap_or(chosen)))
     }
 }

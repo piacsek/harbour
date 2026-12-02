@@ -267,6 +267,7 @@ fn a_missing_fzf_says_it_could_not_start() {
             list: vec!["true".to_string()],
             here_first: true,
             required: false,
+            home: None,
         }),
     );
     screen.press('n');

@@ -31,7 +31,7 @@ use crate::handoff::{self, Listener};
 use crate::input::Input;
 use crate::log::{self, Log};
 use crate::memory::Memory;
-use crate::picker::Picker;
+use crate::picker::{self, Picker};
 use crate::registry;
 use crate::session;
 use crate::summary::{self, Summary};
@@ -335,9 +335,16 @@ fn dir_picker(config: &Config) -> Picker {
         Source::File if !fzf => Picker::Command(picker.value.clone()),
         source => Picker::Fuzzy {
             fzf: picker.value.clone(),
-            list: ["zoxide", "query", "--list"].map(String::from).to_vec(),
+            list: config
+                .picker_list()
+                .value
+                .clone()
+                .unwrap_or_else(|| picker::places("zoxide", claude_projects().as_deref())),
             here_first: true,
             required: *source == Source::File,
+            home: std::env::var_os("HOME")
+                .map(std::path::PathBuf::from)
+                .filter(|home| home.is_absolute()),
         },
     }
 }

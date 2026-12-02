@@ -84,6 +84,20 @@ fn a_program_given_as_a_string_is_the_wrong_type() {
 }
 
 #[test]
+fn a_picker_list_that_is_not_a_list_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let path = write_config(home.path(), "picker_list = \"acme-jump\"\n");
+
+    assert_eq!(
+        refusal(home.path()),
+        format!(
+            "{}:1: picker_list: expected a list of strings: the program, then its arguments",
+            path.display()
+        )
+    );
+}
+
+#[test]
 fn a_list_holding_a_number_is_the_wrong_type() {
     let home = tempfile::tempdir().unwrap();
     let path = write_config(home.path(), "picker = [\"fzf\", 3]\n");

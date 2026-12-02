@@ -267,6 +267,62 @@ fn an_fzf_picker_from_the_file_runs_over_the_list_with_its_arguments() {
 
 #[test]
 #[ignore]
+fn fzf_lists_where_claude_code_ran_then_the_subdirectories() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), &format!("picker = [\"{FAKE_FZF}/fzf\"]\n"));
+    let web = home.path().join("acme-web");
+    std::fs::create_dir_all(&web).unwrap();
+    std::fs::create_dir_all(home.path().join("acme-api/crates")).unwrap();
+    let project = home.path().join(".claude/projects/-acme-web");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("acme.jsonl"),
+        format!("{{\"type\":\"user\",\"cwd\":\"{}\"}}\n", web.display()),
+    )
+    .unwrap();
+    let server = Server::start("config-places", 200, 20);
+    server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
+    server.wait_for_screen("press n to start one");
+
+    server.send_keys(&["n"]);
+
+    let screen = server.wait_for_screen("acme-api/crates");
+    assert!(
+        in_order(
+            &screen,
+            &["acme fzf lists:", "/acme-web", "acme-api/crates"]
+        ),
+        "{screen}"
+    );
+}
+
+#[test]
+#[ignore]
+fn fzf_lists_what_the_picker_list_prints_in_place_of_the_places() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        &format!(
+            "picker = [\"{FAKE_FZF}/fzf\"]\npicker_list = [\"/bin/sh\", \"-c\", \"printf '/acme/jumped\\\\n'\"]\n"
+        ),
+    );
+    std::fs::create_dir_all(home.path().join("acme-api/crates")).unwrap();
+    let server = Server::start("config-picker-list", 200, 20);
+    server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
+    server.wait_for_screen("press n to start one");
+
+    server.send_keys(&["n"]);
+
+    let screen = server.wait_for_screen("/acme/jumped");
+    assert!(
+        in_order(&screen, &["acme fzf lists:", "/acme/jumped"]),
+        "{screen}"
+    );
+    assert!(!screen.contains("acme-api/crates"), "{screen}");
+}
+
+#[test]
+#[ignore]
 fn an_fzf_picker_from_the_file_that_cannot_start_is_refused() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "picker = [\"/opt/acme/bin/fzf\"]\n");

@@ -1,4 +1,7 @@
 #!/bin/sh
+case " $* " in
+*' --version '*) exit 0 ;;
+esac
 echo "acme fzf args: $*" >&2
 echo 'acme fzf lists:' >&2
 cat >&2

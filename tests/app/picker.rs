@@ -7,11 +7,15 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 
+use harbour::app::App;
 use harbour::picker::Picker;
 
 use crate::{Screen, directory, home, needs_a_terminal, reading_agent, script, starts_focused};
 
 use crate::deadline;
+
+const ARGUING_FZF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/fzf/fzf");
+const OLD_FZF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/old-fzf/fzf");
 
 #[test]
 fn a_directory_the_picker_prints_starts_a_session_there_named_after_it() {
@@ -105,6 +109,27 @@ fn a_relative_path_is_read_from_the_directory_of_harbour() {
 }
 
 #[test]
+fn a_path_fzf_prints_from_the_home_directory_starts_there() {
+    let scratch = tempfile::tempdir().unwrap();
+    directory_in(scratch.path(), "acme-web");
+    let printing = script("echo '~/acme-web'");
+    let picker = Picker::Fuzzy {
+        fzf: printing,
+        list: listing(""),
+        here_first: true,
+        required: false,
+        home: Some(scratch.path().to_path_buf()),
+    };
+    let mut screen = Screen::picking(placed_agent(), picker);
+
+    screen.press('n');
+
+    let shown = screen.wait_for_all(&["acme-web 1", "acme agent in acme-web"]);
+    assert!(shown.contains("acme-web 1"), "{shown}");
+    assert!(shown.contains("acme agent in acme-web"), "{shown}");
+}
+
+#[test]
 fn a_picker_that_cannot_start_is_named_and_starts_nothing() {
     let picker = vec!["acme-nopicker".to_string()];
     let mut screen = Screen::picking(placed_agent(), Picker::Command(picker));
@@ -148,6 +173,20 @@ fn fzf_lists_the_directory_of_harbour_first_then_zoxide_without_it() {
     closed(&mut screen);
     let listed = std::fs::read_to_string(scratch.path().join("listed")).unwrap();
     assert_eq!(listed, format!("{here}\n/acme/api\n/acme/web\n"));
+}
+
+#[test]
+fn fzf_lists_each_directory_once() {
+    let scratch = tempfile::tempdir().unwrap();
+    let ranked = "/acme/api\n/acme/web\n\n/acme/api\n/acme/web\n";
+    let fzf = recording_fzf(scratch.path());
+    let mut screen = Screen::picking(placed_agent(), fuzzy(fzf, listing(ranked)));
+
+    screen.press('n');
+
+    closed(&mut screen);
+    let listed = std::fs::read_to_string(scratch.path().join("listed")).unwrap();
+    assert_eq!(listed, format!("{}\n/acme/api\n/acme/web\n", here()));
 }
 
 #[test]
@@ -357,6 +396,32 @@ fn fzf_is_given_the_options_that_fix_what_it_prints() {
 }
 
 #[test]
+fn fzf_is_given_accept_or_print_query_when_it_takes_it() {
+    let picker = fuzzy(vec![ARGUING_FZF.to_string()], listing(""));
+    let mut screen = Screen::wide(App::new(placed_agent()).with_picker(picker));
+
+    screen.press('n');
+
+    let shown = screen.wait_for("acme fzf lists:");
+    assert!(
+        shown.contains("--no-print0 --bind=enter:accept-or-print-query"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn an_fzf_without_accept_or_print_query_is_not_given_it() {
+    let picker = fuzzy(vec![OLD_FZF.to_string()], listing(""));
+    let mut screen = Screen::wide(App::new(placed_agent()).with_picker(picker));
+
+    screen.press('n');
+
+    let shown = screen.wait_for("acme fzf lists:");
+    assert!(shown.contains("--no-print0"), "{shown}");
+    assert!(!shown.contains("accept-or-print-query"), "{shown}");
+}
+
+#[test]
 fn fzf_exiting_with_an_error_is_named_and_starts_nothing() {
     let picker = fuzzy(script("echo 'acme fzf' >&2; exit 2"), listing(""));
     let mut screen = Screen::picking(placed_agent(), picker);
@@ -451,6 +516,7 @@ fn fuzzy(fzf: Vec<String>, list: Vec<String>) -> Picker {
         list,
         here_first: true,
         required: false,
+        home: None,
     }
 }
 
