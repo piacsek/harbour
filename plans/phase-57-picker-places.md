@@ -76,6 +76,7 @@ What the user sees for each outside state:
 | the user's `FZF_DEFAULT_OPTS` has its own `--header` | | harbour's header replaces it (a command-line option wins) |
 | the user's `FZF_DEFAULT_OPTS` binds ctrl-o | | harbour's bind replaces it in this picker |
 | more transcripts than one command line holds | as with fewer | |
+| the Claude projects folder is a symlink | as when it is not (`find -H`) | |
 | GNU ls with `QUOTING_STYLE` set, a projects path with a space | listed as without it | |
 | typed path is not an existing directory | | `Not a directory: <path>`, nothing starts |
 | `HOME` unset | | `~/x` is read as a relative path, so `Not a directory` |
@@ -97,7 +98,7 @@ The only new text is fzf's one-line header, which fzf fits to the popup, so no w
 4. A picked `~/` read from the home directory, for fzf only (`tests/app/picker.rs`).
 5. `picker_list` read from the file, refused like any program, shown by `harbour config`
    (`tests/config/`).
-6. The interface lists the default places and `picker_list`'s lines (`tests/e2e/picker.rs`).
+6. The interface lists the default places and `picker_list`'s lines (`tests/e2e/config.rs`).
 7. `harbour --help` (`tests/cli.rs`), `src/AGENTS.md`, `tests/AGENTS.md`, the fragment.
 
 ## Outcome

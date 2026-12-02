@@ -50,7 +50,7 @@ done
 const PLACES: &str = r#"zoxide=$1 projects=$2
 if command -v "$zoxide" >/dev/null 2>&1; then "$zoxide" query --list; fi
 if [ -n "$projects" ]; then
-  find "$projects" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null |
+  find -H "$projects" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null |
     QUOTING_STYLE=literal xargs -0 ls -t -- /dev/null 2>/dev/null |
     awk '/:$/ { folder = substr($0, 1, length($0) - 1); found = 0; next }
       folder != "" && !found && /\.jsonl$/ { found = 1; print folder "/" $0 }' |

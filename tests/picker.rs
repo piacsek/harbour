@@ -155,6 +155,21 @@ fn places_lists_more_transcripts_than_one_command_line_holds() {
 }
 
 #[test]
+fn places_reads_a_projects_folder_reached_through_a_symlink() {
+    let scratch = tempfile::tempdir().unwrap();
+    let here = folder(scratch.path(), "acme-home");
+    let web = folder(scratch.path(), "acme-web");
+    let projects = folder(scratch.path(), "acme-projects");
+    transcript(&projects, "-acme-web", "web", &cwd_line(&web), 60);
+    let linked = scratch.path().join("acme-linked");
+    std::os::unix::fs::symlink(&projects, &linked).unwrap();
+
+    let listed = places_in(&here, NO_ZOXIDE, Some(&linked), "");
+
+    assert_eq!(listed, format!("{}\n", web.display()));
+}
+
+#[test]
 fn places_reads_the_newest_transcript_of_a_projects_folder() {
     let scratch = tempfile::tempdir().unwrap();
     let here = folder(scratch.path(), "acme-home");
