@@ -14,31 +14,28 @@ fn the_readme_shows_the_details_screenshot_right_below_the_description() {
     ));
 }
 
-const TEST_SPEED_CHART: &str =
-    "![test suite health report](https://piacsek.github.io/harbour/test-speed.svg)";
+const TEST_HEALTH_LINK: &str =
+    "[Test suite health report](https://piacsek.github.io/harbour/test-speed.svg)";
 
 #[test]
-fn the_readme_embeds_the_screenshot_and_the_test_speed_chart_only() {
-    assert_eq!(README.matches("![").count(), 2);
+fn the_readme_embeds_the_screenshot_only() {
+    assert_eq!(README.matches("![").count(), 1);
 }
 
 #[test]
-fn the_readme_ends_with_the_test_speed_chart_under_development() {
-    let development = README.find("\n## Development\n").unwrap();
-    let chart = README.find(TEST_SPEED_CHART).unwrap();
-
-    assert!(development < chart);
-    assert!(README.ends_with(&format!("\n\n{TEST_SPEED_CHART}\n")));
+fn the_readme_ends_with_a_test_health_section_holding_only_the_link_to_the_chart() {
+    assert!(README.ends_with(&format!("\n## Test health\n\n{TEST_HEALTH_LINK}\n")));
 }
 
 #[test]
-fn the_readme_has_exactly_the_three_user_sections_in_order() {
+fn the_readme_has_exactly_the_four_sections_in_order() {
     let sections = sections();
 
-    assert_eq!(sections.len(), 3, "{sections:?}");
+    assert_eq!(sections.len(), 4, "{sections:?}");
     assert_eq!(sections[0], "## Installation");
     assert_eq!(sections[1], "## Usage");
     assert_eq!(sections[2], "## Development");
+    assert_eq!(sections[3], "## Test health");
 }
 
 #[test]

@@ -76,7 +76,7 @@ new impact. A finding declined for good is added there first.
 ## Documentation rule
 
 `README.md` holds only `# harbour`, the line "Harbour: where shipping begins.", then
-`## Installation`, `## Usage` and `## Development`; `tests/readme.rs` pins it. Every visible change
+`## Installation`, `## Usage`, `## Development` and `## Test health`; `tests/readme.rs` pins it. Every visible change
 to the main interface shows in `docs/details.png`, rerendered by `scripts/screenshots.sh` and
 committed in the same pull request (details: `docs/AGENTS.md`). Never screenshot real data. Do
 not add prose for a feature; the binary's help carries it.

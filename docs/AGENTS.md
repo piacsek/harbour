@@ -6,14 +6,14 @@ The screenshots, and the documentation rule in full. The root `AGENTS.md` keeps 
 ## Documentation rule
 
 `README.md` is minimal and holds only what a user needs, in this order and nothing else: the
-`# harbour` heading, the one line "Harbour: where shipping begins.", then `## Installation`, `## Usage`
-and `## Development`, with no subsection. `tests/readme.rs` fails when that shape changes, when
+`# harbour` heading, the one line "Harbour: where shipping begins.", then `## Installation`, `## Usage`,
+`## Development` and `## Test health`, with no subsection. `tests/readme.rs` fails when that shape changes, when
 the tap, the Nix or the source install line (built from `stable`) goes, when the usage stops showing `--version` and `--help`, or when the key table stops mirroring `KEYS` of `src/help.rs`, the keys the help view shows.
 Feature depth belongs in the `AGENTS.md` of the directory it is about, never in the README or the root `AGENTS.md`.
 **Every visible change to the main interface shows in `docs/details.png`**: a new or changed
 line, glyph, bar, title, column or footer element. The `details` shot of `scripts/screenshots.sh`
 takes it from `harbour --demo`, `README.md` embeds it right below the description, and
-`tests/readme.rs` pins it there as the README's only screenshot; the one other image, the test speed chart that ends `## Development`, is drawn by CI (`.github/AGENTS.md`), never committed. Extend the demo (`src/demo.rs`)
+`tests/readme.rs` pins it there as the README's only image; `## Test health` holds only a link to the test speed chart, drawn by CI (`.github/AGENTS.md`), never committed or embedded. Extend the demo (`src/demo.rs`)
 until the change appears on screen, rerun the script, and commit the image in the same pull
 request; the orchestrator's review reports a missing or stale screenshot as a should. The script also shoots
 `docs/help.png`, the output of `harbour --help`, which the README does not embed. Run `scripts/screenshots.sh` (needs tmux, fzf, `brew install
