@@ -92,4 +92,23 @@ The plan draws no new text in the interface, so no width table is needed.
 
 ## Outcome
 
+- **`n` lists useful places without zoxide.** After harbour's directory: zoxide's list when it
+  is on `PATH`, the directories Claude Code ran in (one a projects folder, newest folder first),
+  then the subdirectories one level below harbour's directory, hidden ones left out, each line
+  once. All of it is written by the popup's own shell, so the popup opens as fast as before.
+- **`picker_list`** (file only) replaces everything after harbour's directory; `harbour config`
+  prints `picker_list = built in  (default)` without it.
+- **Enter on text that matches nothing opens it as a path** when fzf takes
+  `--bind=enter:accept-or-print-query` (probed with `--version`, as `--accept-nth` is): `~/`
+  from `HOME`, relative from harbour's directory; anything else as fzf's no match today. A typed
+  path that is not a directory is refused as `Not a directory: <path>`, the existing refusal.
+- `HARBOUR_DIR_PICKER`, a non-fzf `picker` and `--demo` behave as before; `~/` is read only for
+  the fzf picker.
+- No new subcommand: the Claude Code directories are read by the shell script `picker::places`
+  in the popup, bounded to one `ls` of each projects folder and the first 64 KiB of its newest
+  transcript.
+
 ## Hurdles
+
+- `test-seam` The first ordering tests stayed green with `ls -t` swapped for `ls`, since the
+  invented names sorted the same way by name as by age; names now sort against their ages → code
