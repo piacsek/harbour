@@ -76,6 +76,35 @@ fn the_chart_is_one_svg_document() {
 }
 
 #[test]
+fn a_background_spanning_the_chart_comes_first_and_darkens_with_the_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let report = junit(dir.path(), "app.xml", &[("harbour", "a::b", "0.5")]);
+
+    let output = test_speed(&[&report]);
+
+    let svg = stdout(&output);
+    let (light, dark) = svg
+        .split_once("@media (prefers-color-scheme: dark) {")
+        .unwrap();
+    let dark = &dark[..=dark.find("\n}").unwrap()];
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(svg.contains(" width=\"760\" height=\"108\" "), "{svg}");
+    assert_eq!(
+        svg.lines().nth(1),
+        Some("<rect class=\"background\" x=\"0\" y=\"0\" width=\"760\" height=\"108\"/>"),
+        "{svg}"
+    );
+    assert!(
+        light.contains("\n.background { fill: #ffffff; }\n"),
+        "{svg}"
+    );
+    assert!(
+        dark.contains("\n  .background { fill: #0d1117; }\n"),
+        "{svg}"
+    );
+}
+
+#[test]
 fn a_report_without_tests_draws_nothing_and_fails() {
     let dir = tempfile::tempdir().unwrap();
     let report = junit(dir.path(), "empty.xml", &[]);

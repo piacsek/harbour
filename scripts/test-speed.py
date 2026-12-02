@@ -13,10 +13,12 @@ text { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill
 .title { font-size: 15px; font-weight: 600; }
 .note { fill: #59636e; }
 rect { fill: #0969da; }
+.background { fill: #ffffff; }
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3; }
   .note { fill: #9198a1; }
   rect { fill: #4493f8; }
+  .background { fill: #0d1117; }
 }
 </style>"""
 
@@ -45,6 +47,7 @@ def chart(found):
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" '
         f'viewBox="0 0 {WIDTH} {height}" role="img" aria-label="Test suite health report: the slowest tests">',
+        f'<rect class="background" x="0" y="0" width="{WIDTH}" height="{height}"/>',
         STYLE,
         f'<text class="title" x="{MARGIN}" y="24">Test suite health report: the slowest tests</text>',
     ]
