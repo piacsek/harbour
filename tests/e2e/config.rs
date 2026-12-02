@@ -9,6 +9,7 @@ use crate::{
     AGENT, ARGS_AGENT, FAKE_FZF, PICKER, Server, focused_corner, in_order, pane_corner, tools,
 };
 
+const HOME_FZF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/home-fzf/fzf");
 const FIXTURE_EDITOR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/editor.sh");
 const MOVED_AGENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/moved-agent.sh");
 const RESUMABLE_AGENT: &str = concat!(
@@ -319,6 +320,22 @@ fn fzf_lists_what_the_picker_list_prints_in_place_of_the_places() {
         "{screen}"
     );
     assert!(!screen.contains("acme-api/crates"), "{screen}");
+}
+
+#[test]
+#[ignore]
+fn a_typed_path_from_the_home_directory_starts_a_session_there() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), &format!("picker = [\"{HOME_FZF}\"]\n"));
+    std::fs::create_dir_all(home.path().join("acme-web")).unwrap();
+    let server = Server::start("config-typed-home", 160, 20);
+    server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
+    server.wait_for_screen("press n to start one");
+
+    server.send_keys(&["n"]);
+
+    let screen = server.wait_for_screen("acme-web 1");
+    assert!(screen.contains("acme-web 1"), "{screen}");
 }
 
 #[test]

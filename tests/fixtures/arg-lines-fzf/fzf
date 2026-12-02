@@ -1,0 +1,9 @@
+#!/bin/sh
+case " $* " in
+*' --version '*) exit 0 ;;
+esac
+for arg; do
+	printf 'acme fzf arg: %s\n' "$arg" >&2
+done
+echo 'acme fzf lists:' >&2
+exec sleep 600

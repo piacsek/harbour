@@ -1,0 +1,5 @@
+#!/bin/sh
+case " $* " in
+*' --version '*) exit 0 ;;
+esac
+echo '~/acme-web'

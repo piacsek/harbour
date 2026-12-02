@@ -14,7 +14,10 @@ use crate::{Screen, directory, home, needs_a_terminal, reading_agent, script, st
 
 use crate::deadline;
 
-const ARGUING_FZF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/fzf/fzf");
+const ARGUING_FZF: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/arg-lines-fzf/fzf"
+);
 const OLD_FZF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/old-fzf/fzf");
 
 #[test]
@@ -300,6 +303,26 @@ fn a_slow_list_holds_up_neither_harbour_nor_the_picker() {
 }
 
 #[test]
+fn the_list_reaches_fzf_a_line_at_a_time() {
+    let scratch = tempfile::tempdir().unwrap();
+    let stall = (10 * deadline()).as_secs();
+    let ended = scratch.path().join("ended");
+    let slow = script(&format!(
+        "printf '/acme/early\\n'; sleep {stall}; touch '{}'; printf '/acme/late\\n'",
+        ended.display()
+    ));
+    let reading =
+        script("read -r here; read -r early; echo \"acme picker got $early\" >&2; exec sleep 600");
+    let mut screen = Screen::picking(placed_agent(), fuzzy(reading, slow));
+
+    screen.press('n');
+
+    let shown = screen.wait_for("acme picker got /acme/early");
+    assert!(shown.contains("acme picker got /acme/early"), "{shown}");
+    assert!(!ended.exists());
+}
+
+#[test]
 fn a_confirmed_directory_that_cannot_start_leaves_the_focus_on_the_sidebar() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
@@ -396,7 +419,7 @@ fn fzf_is_given_the_options_that_fix_what_it_prints() {
 }
 
 #[test]
-fn fzf_is_given_accept_or_print_query_when_it_takes_it() {
+fn fzf_takes_a_typed_path_only_when_it_holds_a_slash_or_starts_with_a_tilde() {
     let picker = fuzzy(vec![ARGUING_FZF.to_string()], listing(""));
     let mut screen = Screen::wide(App::new(placed_agent()).with_picker(picker));
 
@@ -404,7 +427,13 @@ fn fzf_is_given_accept_or_print_query_when_it_takes_it() {
 
     let shown = screen.wait_for("acme fzf lists:");
     assert!(
-        shown.contains("--no-print0 --bind=enter:accept-or-print-query"),
+        shown.contains("acme fzf arg: --with-shell=sh -c "),
+        "{shown}"
+    );
+    assert!(
+        shown.contains(
+            "acme fzf arg: --bind=enter:transform:case {q} in */*|\"~\"*) echo accept-or-print-query ;; *) echo accept ;; esac"
+        ),
         "{shown}"
     );
 }

@@ -30,29 +30,36 @@ mkfifo "$listed" || exit 126
 (
   shift "$n"
   [ -z "$here" ] || printf '%s\n' "$here"
+  streaming=
+  case $(awk -W version </dev/null 2>&1) in mawk*) streaming='-W interactive' ;; esac
   { printf '%s\n' "$here"; "$@" </dev/null 2>/dev/null; } |
-    awk 'NR == 1 { seen[$0] = 1; next } $0 != "" && !seen[$0]++ { print; fflush() }'
+    awk $streaming 'NR == 1 { seen[$0] = 1; next } $0 != "" && !seen[$0]++ { print; fflush() }'
 ) >"$listed" &
 for argument do
   shift
   [ "$n" -gt 0 ] && set -- "$@" "$argument"
   n=$((n - 1))
 done
-typed=--bind=enter:accept-or-print-query
-if "$1" "$typed" --version </dev/null >/dev/null 2>&1; then set -- "$@" "$typed"; fi
+shell='--with-shell=sh -c'
+typed='--bind=enter:transform:case {q} in */*|"~"*) echo accept-or-print-query ;; *) echo accept ;; esac'
+if "$1" "$shell" "$typed" --version </dev/null >/dev/null 2>&1; then set -- "$@" "$shell" "$typed"; fi
 "$@" <"$listed" >"$out""#;
 
 const PLACES: &str = r#"zoxide=$1 projects=$2
 if command -v "$zoxide" >/dev/null 2>&1; then "$zoxide" query --list; fi
 if [ -n "$projects" ]; then
-  ls -t -- "$projects" 2>/dev/null | while IFS= read -r name; do
-    folder="$projects/$name"
-    [ -d "$folder" ] || continue
-    newest=$(ls -t -- "$folder" 2>/dev/null | awk '/\.jsonl$/ && !found { print; found = 1 }')
-    [ -n "$newest" ] || continue
-    cwd=$(head -c 65536 -- "$folder/$newest" 2>/dev/null | sed -n 's/.*"cwd":"\([^"\\]*\)".*/\1/p' | sed -n 1p)
-    if [ -n "$cwd" ] && [ -d "$cwd" ]; then printf '%s\n' "$cwd"; fi
-  done
+  ls -t -- /dev/null "$projects"/*/ 2>/dev/null |
+    awk '/:$/ { folder = substr($0, 1, length($0) - 1); found = 0; next }
+      folder != "" && !found && /\.jsonl$/ { found = 1; print folder $0 }' |
+    awk '{ file = $0; read = 0
+      while (read < 65536 && (getline line < file) > 0) {
+        read += length(line) + 1
+        if (match(line, /"cwd":"[^"\\]*"/)) { print substr(line, RSTART + 7, RLENGTH - 8); break }
+      }
+      close(file) }' |
+    while IFS= read -r cwd; do
+      if [ -d "$cwd" ]; then printf '%s\n' "$cwd"; fi
+    done
 fi
 here=${PWD%/}
 for sub in */; do

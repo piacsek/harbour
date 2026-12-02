@@ -65,8 +65,9 @@ What the user sees for each outside state:
 | `picker_list` set | harbour's directory, then its lines, no duplicate, no zoxide, Claude or subdirectories | as listed |
 | `picker_list` fails, cannot start or prints nothing | harbour's directory alone | as listed |
 | `picker_list` prints a line that is not a directory | listed | `Not a directory: <path>` |
-| typed text matches nothing, fzf takes `accept-or-print-query` | | the text as a path: `~/` from home, relative from harbour's directory |
-| typed text matches nothing, fzf too old for it | | nothing happens, as today (fzf exits 1) |
+| typed text holding a `/` or starting with `~` matches nothing, fzf takes the bind | | the text as a path: `~/` from home, relative from harbour's directory |
+| a bare word matches nothing (the list still loading, say) | | nothing happens, as today |
+| typed text matches nothing, fzf without `transform`, `accept-or-print-query` or `--with-shell` | | nothing happens, as today (fzf exits 1) |
 | typed path is not an existing directory | | `Not a directory: <path>`, nothing starts |
 | `HOME` unset | | `~/x` is read as a relative path, so `Not a directory` |
 | `HARBOUR_DIR_PICKER` or a non-fzf `picker` | that picker alone, as today | as today |
@@ -98,9 +99,16 @@ The plan draws no new text in the interface, so no width table is needed.
   once. All of it is written by the popup's own shell, so the popup opens as fast as before.
 - **`picker_list`** (file only) replaces everything after harbour's directory; `harbour config`
   prints `picker_list = built in  (default)` without it.
-- **Enter on text that matches nothing opens it as a path** when fzf takes
-  `--bind=enter:accept-or-print-query` (probed with `--version`, as `--accept-nth` is): `~/`
-  from `HOME`, relative from harbour's directory; anything else as fzf's no match today. A typed
+- **Enter on a typed path that matches nothing opens it** when fzf takes `--with-shell=sh -c`
+  and an Enter bound to `transform` (probed with `--version`, as `--accept-nth` is): text holding
+  a `/` or starting with `~` gets `accept-or-print-query`, anything else plain `accept`, so a
+  word typed before the list loads never opens as a path (review round 1). `~/` is read from
+  `HOME`, a relative path from harbour's directory.
+- **The list streams under mawk** (review round 1): mawk holds a pipe's input until its end, so
+  the dedup `awk` gets `-W interactive` when `awk -W version` names mawk.
+- **The Claude Code scan forks a fixed number of processes** (review round 1): one `ls -t` over
+  every projects folder and one `awk` reading every newest transcript, in place of about 7
+  processes a folder; 500 folders took 8.1 s before and under 0.25 s after. A typed
   path that is not a directory is refused as `Not a directory: <path>`, the existing refusal.
 - `HARBOUR_DIR_PICKER`, a non-fzf `picker` and `--demo` behave as before; `~/` is read only for
   the fzf picker.
@@ -110,5 +118,8 @@ The plan draws no new text in the interface, so no width table is needed.
 
 ## Hurdles
 
+- `review-loop` Round 1 found the list held back by mawk on Linux, Enter on a half-typed word
+  opening it as a path, and an 8 s scan of 500 projects folders; a mawk on `PATH` and a timed
+  run of 500 made-up folders would have shown the first and last before review → code
 - `test-seam` The first ordering tests stayed green with `ls -t` swapped for `ls`, since the
   invented names sorted the same way by name as by age; names now sort against their ages → code

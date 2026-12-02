@@ -213,6 +213,11 @@ fn places_with_an_unreadable_projects_folder_lists_no_claude_code_directory() {
     let projects = folder(scratch.path(), "projects");
     transcript(&projects, "-acme-web", "web", &cwd_line(&web), 60);
     std::fs::set_permissions(&projects, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read_dir(&projects).is_ok() {
+        std::fs::set_permissions(&projects, std::fs::Permissions::from_mode(0o700)).unwrap();
+        eprintln!("skipped: this user reads a folder with no permissions, as root does");
+        return;
+    }
 
     let listed = places_in(&here, NO_ZOXIDE, Some(&projects), "");
 
