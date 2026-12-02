@@ -20,6 +20,11 @@ const FZF_PRINTS_ONE_LINE: [&str; 4] = [
     "--no-print0",
 ];
 
+pub const TYPED_PATH: [&str; 2] = [
+    "--bind=ctrl-o:print-query",
+    "--header=ctrl-o: open the typed path",
+];
+
 const READING_FROM: &str = r#"out=$1; shift
 if "$1" --accept-nth=.. --version </dev/null >/dev/null 2>&1; then set -- "$@" --accept-nth=..; fi
 "$@" <"${out%/*}/listed" >"$out""#;
@@ -40,23 +45,18 @@ for argument do
   [ "$n" -gt 0 ] && set -- "$@" "$argument"
   n=$((n - 1))
 done
-typed="${out%/*}/typed"
-[ -f "$typed" ] || typed=
-case $typed in
-"" | *"'"* | *\\* | *"{"*) ;;
-*)
-  bind="--bind=enter:transform:sh '$typed' {q}"
-  if "$1" "$bind" --version </dev/null >/dev/null 2>&1; then set -- "$@" "$bind"; fi
-  ;;
-esac
 "$@" <"$listed" >"$out""#;
 
 const PLACES: &str = r#"zoxide=$1 projects=$2
 if command -v "$zoxide" >/dev/null 2>&1; then "$zoxide" query --list; fi
 if [ -n "$projects" ]; then
-  QUOTING_STYLE=literal ls -t -- "$projects"/*/*.jsonl 2>/dev/null |
-    awk '{ folder = $0; sub(/\/[^\/]*$/, "", folder) } !seen[folder]++' |
-    awk '{ file = $0; read = 0
+  find "$projects" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null |
+    QUOTING_STYLE=literal xargs -0 ls -t -- /dev/null 2>/dev/null |
+    awk '/:$/ { folder = substr($0, 1, length($0) - 1); found = 0; next }
+      folder != "" && !found && /\.jsonl$/ { found = 1; print folder "/" $0 }' |
+    tr '\n' '\0' |
+    QUOTING_STYLE=literal xargs -0 ls -t -- /dev/null 2>/dev/null |
+    awk '$0 != "/dev/null" { file = $0; read = 0
       while (read < 65536 && (getline line < file) > 0) {
         read += length(line) + 1
         if (match(line, /"cwd":"[^"\\]*"/)) { print substr(line, RSTART + 7, RLENGTH - 8); break }
@@ -76,25 +76,6 @@ pub fn places(zoxide: &str, projects: Option<&Path>) -> Vec<String> {
     ["/bin/sh", "-c", PLACES, "harbour-places", zoxide, projects]
         .map(String::from)
         .to_vec()
-}
-
-pub const TYPED: &str = r#"#!/bin/sh
-case $1 in
-*' '*) echo accept; exit ;;
-'~/'*) [ -n "$HOME" ] && path=$HOME/${1#'~/'} || path= ;;
-/* | ./* | ../*) path=$1 ;;
-*) echo accept; exit ;;
-esac
-if [ -n "$path" ] && [ -d "$path" ]; then echo print-query; else echo accept-or-print-query; fi
-"#;
-
-pub fn offer_typed(directory: &Path) {
-    let typed = directory.join("typed");
-    let offered = fs::write(&typed, TYPED)
-        .and_then(|()| fs::set_permissions(&typed, fs::Permissions::from_mode(0o600)));
-    if offered.is_err() {
-        let _ = fs::remove_file(&typed);
-    }
 }
 
 pub enum Picker {
@@ -128,6 +109,7 @@ impl Picker {
                 fzf,
                 list,
                 here_first,
+                typed_paths,
                 ..
             } => {
                 let here = if *here_first {
@@ -137,6 +119,9 @@ impl Picker {
                 };
                 let mut command = fzf.clone();
                 command.extend(FZF_PRINTS_ONE_LINE.map(String::from));
+                if *typed_paths {
+                    command.extend(TYPED_PATH.map(String::from));
+                }
                 let before = [here, command.len().to_string().into()];
                 command.extend(list.iter().cloned());
                 wrapping(LISTING_INTO, output, &before, &command)
@@ -195,12 +180,6 @@ impl Pick {
         }
         if let Picker::Listed { lines, .. } = picker {
             fs::write(scratch.path().join("listed"), lines).map_err(listing)?;
-        }
-        if let Picker::Fuzzy {
-            typed_paths: true, ..
-        } = picker
-        {
-            offer_typed(scratch.path());
         }
         let wrapped = picker.command(from, &output);
         let session = Session::start(transport, Role::Picker, &wrapped, from, rows, cols)?;

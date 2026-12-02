@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use harbour::icons::ClaudeIcon;
 use harbour::keymap;
+use harbour::picker;
 use harbour::tabs;
 use harbour::tui::{DIR_PICKER, SESSION_COMMAND};
 
@@ -333,6 +334,10 @@ fn a_typed_path_from_the_home_directory_starts_a_session_there() {
     server.wait_for_screen("press n to start one");
 
     server.send_keys(&["n"]);
+    let header = format!("acme fzf arg: {}", picker::TYPED_PATH[1]);
+    let waiting = server.wait_for_screen_all(&[&header, "acme fzf waits for a key"]);
+    assert!(waiting.contains(&header), "{waiting}");
+    server.send_keys(&["C-o"]);
 
     let screen = server.wait_for_screen("acme-web 1");
     assert!(screen.contains("acme-web 1"), "{screen}");

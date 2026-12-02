@@ -7,19 +7,11 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 
-use harbour::app::App;
-use harbour::picker::{Pick, Picker, TYPED};
-use harbour::session::Transport;
+use harbour::picker::Picker;
 
 use crate::{Screen, directory, home, needs_a_terminal, reading_agent, script, starts_focused};
 
 use crate::deadline;
-
-const ARGUING_FZF: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/arg-lines-fzf/fzf"
-);
-const OLD_FZF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/old-fzf/fzf");
 
 #[test]
 fn a_directory_the_picker_prints_starts_a_session_there_named_after_it() {
@@ -417,52 +409,49 @@ fn fzf_is_given_the_options_that_fix_what_it_prints() {
     assert_eq!(command[fzf + 2], "--no-print-query");
     assert_eq!(command[fzf + 3], "--no-read0");
     assert_eq!(command[fzf + 4], "--no-print0");
-    assert_eq!(command[fzf - 1], "5");
+    assert_eq!(command[fzf - 1], "7");
 }
 
 #[test]
-fn fzf_runs_a_private_script_of_harbour_through_sh_on_enter_to_tell_a_typed_path() {
-    let picker = fuzzy(vec![ARGUING_FZF.to_string()], listing(""));
-    let mut screen = Screen::wide(App::new(placed_agent()).with_picker(picker));
-
-    screen.press('n');
-
-    let shown = screen.wait_for("acme fzf lists:");
-    let bind = "acme fzf arg: --bind=enter:transform:sh '";
-    let start = shown.find(bind).expect(&shown) + bind.len();
-    let length = shown[start..].find("' {q} ").expect(&shown);
-    let typed = Path::new(&shown[start..start + length]);
-    assert_eq!(std::fs::read_to_string(typed).unwrap(), TYPED);
-    let mode = std::fs::metadata(typed).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600);
-    assert!(!shown.contains("--with-shell"), "{shown}");
-}
-
-#[test]
-fn a_private_directory_holding_a_brace_gets_no_typed_path_bind() {
+fn fzf_prints_the_typed_path_on_ctrl_o_and_says_so_in_its_header() {
     let scratch = tempfile::tempdir().unwrap();
-    let temporary = directory_in(scratch.path(), "acme{q}");
-    let picker = fuzzy(vec![ARGUING_FZF.to_string()], listing(""));
+    let picker = fuzzy(vec!["fzf".to_string()], listing(""));
 
-    let pick = Pick::open(&picker, &home(), &temporary, 40, 200, Transport::Pipes)
-        .unwrap()
-        .unwrap();
+    let command = picker.command(scratch.path(), &scratch.path().join("picked"));
 
-    let printed = printed_by(&pick, "acme fzf lists:");
-    assert!(printed.contains("acme fzf arg: --no-print0"), "{printed}");
-    assert!(!printed.contains("transform"), "{printed}");
+    assert!(command.contains(&"--bind=ctrl-o:print-query".into()));
+    assert!(command.contains(&"--header=ctrl-o: open the typed path".into()));
+    assert!(
+        !command
+            .iter()
+            .any(|argument| argument.as_bytes().starts_with(b"--bind=enter"))
+    );
 }
 
 #[test]
-fn an_fzf_without_transform_is_not_given_the_typed_path_bind() {
-    let picker = fuzzy(vec![OLD_FZF.to_string()], listing(""));
-    let mut screen = Screen::wide(App::new(placed_agent()).with_picker(picker));
+fn fzf_without_typed_paths_gets_neither_the_key_nor_its_header() {
+    let scratch = tempfile::tempdir().unwrap();
+    let picker = Picker::Fuzzy {
+        fzf: vec!["fzf".to_string()],
+        list: listing(""),
+        here_first: false,
+        required: false,
+        home: None,
+        typed_paths: false,
+    };
 
-    screen.press('n');
+    let command = picker.command(scratch.path(), &scratch.path().join("picked"));
 
-    let shown = screen.wait_for("acme fzf lists:");
-    assert!(shown.contains("acme fzf arg: --no-print0 "), "{shown}");
-    assert!(!shown.contains("transform"), "{shown}");
+    assert!(
+        !command
+            .iter()
+            .any(|argument| argument.as_bytes().starts_with(b"--bind"))
+    );
+    assert!(
+        !command
+            .iter()
+            .any(|argument| argument.as_bytes().starts_with(b"--header"))
+    );
 }
 
 #[test]
@@ -608,20 +597,4 @@ fn directory_in(scratch: &Path, name: &str) -> PathBuf {
     let directory = scratch.join(name);
     std::fs::create_dir(&directory).unwrap();
     directory
-}
-
-fn printed_by(pick: &Pick, text: &str) -> String {
-    let patience = 5 * deadline();
-    let until = Instant::now() + patience;
-    loop {
-        let printed = pick.session().text();
-        if printed.contains(text) {
-            return printed;
-        }
-        assert!(
-            Instant::now() < until,
-            "waited {patience:?} for {text:?}, last text:\n{printed}"
-        );
-        sleep(Duration::from_millis(20));
-    }
 }

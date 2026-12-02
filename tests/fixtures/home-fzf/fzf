@@ -1,5 +1,10 @@
 #!/bin/sh
+for arg; do
+	printf 'acme fzf arg: %s\n' "$arg" >&2
+done
+echo 'acme fzf waits for a key' >&2
+stty raw -echo </dev/tty
+key=$(dd bs=1 count=1 </dev/tty 2>/dev/null)
 case " $* " in
-*' --version '*) exit 0 ;;
+*' --bind=ctrl-o:print-query '*) [ "$key" = "$(printf '\017')" ] && echo '~/acme-web' ;;
 esac
-echo '~/acme-web'

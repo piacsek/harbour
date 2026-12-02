@@ -31,14 +31,16 @@ zoxide it lists one directory, and a directory never visited cannot be picked at
   only; the subdirectories one level below harbour's directory, hidden ones left out.
 - The owner's: `picker_list` (a program, then its arguments) replaces all but harbour's
   directory; `HARBOUR_DIR_PICKER` and a `picker` that is not fzf behave as today.
-- The owner's: when the typed text matches nothing, Enter takes it as a path through fzf's
-  `accept-or-print-query`, only when the installed fzf takes it; a leading `~/` is the home
-  directory, a relative path is read from harbour's directory.
+- The owner's: a typed path is opened by a key of its own, ctrl-o (`print-query`), never by
+  Enter, which stays fzf's accept of the highlighted line (review round 5, replacing the Enter
+  bind of rounds 1 to 4); fzf's header names the key; a leading `~/` is the home directory, a
+  relative path is read from harbour's directory.
 - The default list is a shell script (`picker::places`), run by the popup's shell as the list
   command is today: it ends with the popup, holds nothing up, and needs no new subcommand.
 - Claude Code's directories, bounded: the projects folders ordered by their newest transcript
-  (one `ls -t` over every folder's transcripts; review round 4, since a folder's own time moves
-  only when a file is added or removed in it), and for each the `cwd` of that transcript,
+  (review round 4, since a folder's own time moves only when a file is added or removed in it),
+  found with `find` and `xargs` so no command line holds every transcript (review round 5),
+  and for each the `cwd` of that transcript,
   read line by line until the first line holding one or until about 64 KiB have been read
   (whole lines, so a longer first line is still read whole). One directory a folder, since the
   folder is named after it.
@@ -53,7 +55,7 @@ zoxide it lists one directory, and a directory never visited cannot be picked at
 
 What the user sees for each outside state:
 
-| State | What the list shows | What Enter does |
+| State | What the list shows | What Enter or ctrl-o does |
 | --- | --- | --- |
 | zoxide not installed | harbour's directory, Claude Code's, the subdirectories | as listed |
 | zoxide installed | harbour's directory, zoxide's list, then the rest, no duplicate | as listed |
@@ -68,32 +70,30 @@ What the user sees for each outside state:
 | `picker_list` set | harbour's directory, then its lines, no duplicate, no zoxide, Claude or subdirectories | as listed |
 | `picker_list` fails, cannot start or prints nothing | harbour's directory alone | as listed |
 | `picker_list` prints a line that is not a directory | listed | `Not a directory: <path>` |
-| typed text starting with `/`, `~/`, `./` or `../`, with no space, matches nothing, fzf 0.45 or later | | the text as a path: `~/` from home, relative from harbour's directory |
-| that typed text names an existing directory and fuzzy-matches a listed path | | the typed directory (`print-query`), not the match |
-| `typed` cannot be written or made private (a full disk) | | removed; fzf opens without the bind, Enter as today |
-| a bare word, a word holding a `/` (`harbour/src`) or an fzf search (`/acme/ api`, `'/src`) matches nothing (the list still loading, say) | | nothing happens, as today |
-| typed text matches nothing, fzf older than 0.45 (no `transform`) | | nothing happens, as today (fzf exits 1) |
-| the private directory's path holds `'`, `\` or `{` | | no typed path: Enter as today |
-| the temporary directory is mounted `noexec` | | as on any other: the script runs through `sh` |
-| the user's `$SHELL` is fish, zsh, bash, pwsh or nushell | | the same: fzf runs `sh '<script>' <quoted query>`, a bare command every shell runs |
+| text typed, then Enter | | the highlighted line, as fzf always does; nothing when nothing matches |
+| text typed, then ctrl-o | | the text as a path: `~/` from home, relative from harbour's directory, even when it matches a listed path |
+| ctrl-o with nothing typed | | nothing starts |
+| the user's `FZF_DEFAULT_OPTS` has its own `--header` | | harbour's header replaces it (a command-line option wins) |
+| the user's `FZF_DEFAULT_OPTS` binds ctrl-o | | harbour's bind replaces it in this picker |
+| more transcripts than one command line holds | as with fewer | |
 | GNU ls with `QUOTING_STYLE` set, a projects path with a space | listed as without it | |
 | typed path is not an existing directory | | `Not a directory: <path>`, nothing starts |
 | `HOME` unset | | `~/x` is read as a relative path, so `Not a directory` |
 | `HARBOUR_DIR_PICKER` or a non-fzf `picker` | that picker alone, as today | as today |
-| `--demo` | the made-up directories, as today | as listed; no typed path, so the demo never starts in a real directory |
+| `--demo` | the made-up directories, as today | as listed; no ctrl-o and no header, so the demo never starts in a real directory |
 
 Shared or changed in between: every read happens when `n` opens the popup; a folder that goes
 between the list and Enter is refused as `Not a directory`. Two harbours read, never write.
 
-The plan draws no new text in the interface, so no width table is needed.
+The only new text is fzf's one-line header, which fzf fits to the popup, so no width table is needed.
 
 ## Tasks
 
 1. `picker::places`, the default list script: zoxide, Claude Code's directories, the
    subdirectories, and every state of the table above (`tests/picker.rs`).
 2. The popup's shell drops duplicates (`tests/app/picker.rs`).
-3. fzf given `--bind=enter:accept-or-print-query` when it takes it (`tests/app/picker.rs`, a
-   fixture fzf that refuses it), the e2e fake fzf answering `--version`.
+3. fzf given `--bind=ctrl-o:print-query` and its header, never an Enter bind
+   (`tests/app/picker.rs`), and ctrl-o through tmux (`tests/e2e/config.rs`).
 4. A picked `~/` read from the home directory, for fzf only (`tests/app/picker.rs`).
 5. `picker_list` read from the file, refused like any program, shown by `harbour config`
    (`tests/config/`).
@@ -109,34 +109,34 @@ The plan draws no new text in the interface, so no width table is needed.
   once. All of it is written by the popup's own shell, so the popup opens as fast as before.
 - **`picker_list`** (file only) replaces everything after harbour's directory; `harbour config`
   prints `picker_list = built in  (default)` without it.
-- **Enter on a typed path that matches nothing opens it** with fzf 0.45 or later, where
-  `transform` and `accept-or-print-query` arrived together: Enter is bound to
-  `transform:sh '<private dir>/typed' {q}`, a `#!/bin/sh` script harbour writes into the pick's
-  private directory (0600, run through `sh`, so `noexec` and any user shell are fine; review
-  round 3), probed with `--version` exactly as passed. For text starting with `/`, `~/`, `./`
-  or `../` with no space (review round 3) it answers `print-query` when the text names a
-  directory (`~/` from `HOME`, a relative one from fzf's directory, harbour's; review round 4),
-  so a typed directory wins over a listed path it fuzzy-matches, else `accept-or-print-query`;
-  `print-query` exits 0, as an accept does, and prints the text alone. A `typed` harbour cannot
-  write is removed and fzf opens without the bind (review round 4). It answers plain `accept`
-  for anything else, so a word typed before the list loads, `harbour/src` included, or an fzf
-  search keeps today's Enter. A script, not `--with-shell=sh -c` and an
-  inline `case` (review round 1), since `--with-shell` changed the shell of every fzf child, a
-  user's preview included (review round 2); fzf quotes `{q}` for the user's shell, fish too.
-  `~/` is read from `HOME`, a relative path from harbour's directory.
+- **ctrl-o opens the typed text as a path** (review round 5): fzf gets
+  `--bind=ctrl-o:print-query` and `--header=ctrl-o: open the typed path`; Enter is fzf's own
+  accept again. `print-query` has been in fzf since 0.12.2, so no probe; it prints the text
+  alone and exits 0, which harbour reads as any picked line. ctrl-o is in none of fzf's default
+  bindings. The header and the bind replace a user's own from `FZF_DEFAULT_OPTS`, since a
+  command-line option wins. Rounds 1 to 4 tried to make Enter tell a typed path from a search
+  (an inline `case`, `--with-shell`, a private script fzf ran through `sh`, a path-shape rule,
+  a directory check); every round found another hole, so the owner moved it to its own key and
+  all of that was deleted. `~/` is read from `HOME`, a relative path from harbour's directory.
 - **The list streams under mawk** (review round 1): mawk holds a pipe's input until its end, so
   the dedup `awk` gets `-W interactive` when `awk -W version` names mawk.
-- **The Claude Code scan forks a fixed number of processes** (review round 1): one `ls -t` over
-  every projects folder's transcripts (`QUOTING_STYLE=literal`, so GNU ls never quotes a path;
-  review round 3; transcripts rather than folders since review round 4), one `awk` keeping each
-  folder's newest and one reading those, in place of about 7 processes a folder; 500 folders
-  took 8.1 s before and about 0.1 s after (500 folders of 5 transcripts each).
+- **The Claude Code scan forks a fixed number of processes** (review round 1): `find` names the
+  projects folders, `xargs` hands them to `ls -t`, which lists each folder whole by age, an `awk`
+  keeps each folder's newest transcript, `xargs` hands those to `ls -t` again to order the
+  folders by it (review round 4), and one `awk` reads each; `QUOTING_STYLE=literal` keeps GNU ls
+  from quoting a path (review round 3). Round 4's single `ls -t` over every transcript failed
+  with `E2BIG` past about 7,000 transcripts and the section vanished; with `xargs` no command
+  line holds every transcript (review round 5), and past about 7,000 folders the order holds
+  only within each batch. Kept in shell rather than Rust: in Rust the scan would need a thread
+  of its own handing a file to the popup's shell, or a hidden subcommand, which the usage rule
+  forbids; the shell fix is a few lines. 500 folders took 8.1 s before round 1; 500 folders of
+  10 transcripts each take about 0.16 s now.
 - A typed path that is not a directory is refused as `Not a directory: <path>`, the existing
   refusal.
 - `HARBOUR_DIR_PICKER`, a non-fzf `picker` and `--demo` behave as before; `~/` is read only for
   the fzf picker.
 - No new subcommand: the Claude Code directories are read by the shell script `picker::places`
-  in the popup: one `ls -t` over the transcripts and one `awk` that reads each newest
+  in the popup: two `ls -t` through `xargs` and one `awk` that reads each newest
   transcript line by line until a `cwd` or about 64 KiB.
 
 ## Hurdles
@@ -152,3 +152,9 @@ The plan draws no new text in the interface, so no width table is needed.
 - `review-loop` Round 4 found a typed directory losing to a listed path it fuzzy-matched, since
   `accept-or-print-query` takes a match first; a hand check with a typed path that matches a
   listed one would have shown it → code
+- `design` The Claude Code scan needed three rounds for one class each (GNU `ls` quoting,
+  folder time against transcript time, `E2BIG` on a glob of every transcript); a test with more
+  transcripts than one command line holds now guards the last → code
+- `design` One key for both the fzf filter and a typed path kept breaking: four review rounds
+  each found a state where Enter did the wrong one, so the owner moved the typed path to a key
+  of its own, ctrl-o → code
