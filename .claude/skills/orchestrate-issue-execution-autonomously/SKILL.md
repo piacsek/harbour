@@ -132,9 +132,9 @@ the owner, with its reason). Every message to the owner opens with the lanes tab
 status report is only that table: one row per issue of the run in lane order, columns
 `Lane | Issue | PR | State`; the issue as `#N` and a name of two to four words, the PR as `#N`
 or `none`, the state in at most four words (`queued`, `building`, `review round N`,
-`waiting on #N`, `merged vX.Y.Z`, `merged` when no release, `parked: <why>`). The owner reads it at a glance; more goes below it only when
-asked. When the queue is empty or everything left is parked, print the table, then the three
-lists in full, then the tree of what is still open.
+`waiting on #N`, `merged vX.Y.Z`, `merged` when no release, `parked: <why>`). The owner reads
+it at a glance; more goes below it only when asked. When the queue is empty or everything left
+is parked, print the table, then the three lists in full, then the tree of what is still open.
 
 ## What goes wrong
 
