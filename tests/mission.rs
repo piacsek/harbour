@@ -457,12 +457,30 @@ fn the_sidebars_order_keeps_the_first_nine() {
 
 #[test]
 fn the_sidebar_mark_says_sidebar_order() {
-    assert_eq!(text(&sidebar_mark(15)), " sidebar order ");
+    assert_eq!(text(&sidebar_mark(&Line::default(), 15)), " sidebar order ");
 }
 
 #[test]
 fn a_sidebar_mark_wider_than_the_room_is_left_out() {
-    assert_eq!(text(&sidebar_mark(14)), "");
+    assert_eq!(text(&sidebar_mark(&Line::default(), 14)), "");
+}
+
+#[test]
+fn the_sidebar_mark_fits_beside_the_title() {
+    let shown = title(false, Color::Cyan, Counts::default(), 40);
+
+    assert_eq!(text(&sidebar_mark(&shown, 40)), " sidebar order ");
+}
+
+#[test]
+fn a_sidebar_mark_that_would_cover_the_counts_is_left_out() {
+    let twelve = Counts {
+        working: 12,
+        ..Counts::default()
+    };
+    let shown = title(false, Color::Cyan, twelve, 18);
+
+    assert_eq!(text(&sidebar_mark(&shown, 18)), "");
 }
 
 fn text(line: &Line) -> String {

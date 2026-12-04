@@ -139,13 +139,13 @@ impl App {
             height: 1.min(area.height),
             ..area
         };
+        let titled = title(self.nerd_font, self.accent, counts, room);
         let mark = if self.mission_sidebar_order {
-            sidebar_mark(room)
+            sidebar_mark(&titled, room)
         } else {
             Line::default()
         };
-        let titled = room - mark.width();
-        frame.render_widget(title(self.nerd_font, self.accent, counts, titled), top);
+        frame.render_widget(titled, top);
         frame.render_widget(mark.right_aligned(), top);
         let bottom = Rect {
             y: area.bottom().saturating_sub(1),

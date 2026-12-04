@@ -151,9 +151,9 @@ pub fn footer(room: usize) -> Line<'static> {
     Line::styled(shown, Modifier::DIM)
 }
 
-pub fn sidebar_mark(room: usize) -> Line<'static> {
+pub fn sidebar_mark(title: &Line, room: usize) -> Line<'static> {
     let mark = format!(" {SIDEBAR_ORDER} ");
-    if columns(&mark) > room {
+    if title.width() + columns(&mark) > room {
         return Line::default();
     }
     Line::from(mark)

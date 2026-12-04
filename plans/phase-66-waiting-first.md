@@ -28,7 +28,7 @@ could sit on any tile, or on none past the ninth (#285).
 - Mine: waiting sessions with no `statusUpdatedAt` come after those with one, in the sidebar's
   order.
 - Mine: ` sidebar order ` sits at the right end of the title row, left out whole when it does not
-  fit; the title is fitted to what is left.
+  fit beside the title as drawn, so it never covers the counts.
 - Mine: the footer gains `s order`, last, so it is the first hint dropped.
 - Mine: the order `s` picks lasts while harbour runs, across leaving and opening Mission Control;
   it is not a setting.
@@ -47,8 +47,8 @@ could sit on any tile, or on none past the ninth (#285).
 | any | sidebar order | the sidebar's order, the first nine |
 | the selected session starts or stops waiting | either | the selection stays on its session; on the first tile once it is past the ninth |
 
-Narrow title row: ` sidebar order ` needs 15 columns; under that it is left out and the title
-takes the row as before. A CJK title only appears in tile labels, which this phase leaves as they
+Narrow title row: ` sidebar order ` needs 15 columns beside the drawn title; without them it is
+left out and the title takes the row as before. A CJK title only appears in tile labels, which this phase leaves as they
 are.
 
 ## Tasks
@@ -74,6 +74,10 @@ are.
   once the code they cover was broken. `tests/app/mission_order.rs` went red before each wiring:
   the waiting tile first, a digit by its shown number, the selection kept, `s` and its mark;
   `s` pressed twice went red with the toggle broken to switch on only.
+- Review round 1 found one should, fixed: on 15 to about 25 columns the mark covered the counts
+  (` ●1 sidebar order ` at 18 columns with 12 working); it now shows only beside the title as
+  drawn (`tests/mission.rs` red first). Its two nits were fixed: the live tile numbers became a
+  known limit, and the `tests/AGENTS.md` entry names the order and the mark.
 
 ## Hurdles
 

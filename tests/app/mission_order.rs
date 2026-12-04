@@ -5,6 +5,7 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
 use harbour::mission::sidebar_mark;
 use harbour::state::State;
+use ratatui::text::Line;
 
 use crate::mission::{label, mission, text};
 use crate::{Screen, in_order, needs_a_terminal, script};
@@ -80,7 +81,10 @@ fn s_switches_to_the_sidebars_order_and_says_so_on_the_title_row() {
 
     let shown = screen.draw();
     let top = shown.lines().next().unwrap_or_default();
-    assert!(top.contains(&text(&sidebar_mark(120))), "{shown}");
+    assert!(
+        top.contains(&text(&sidebar_mark(&Line::default(), 120))),
+        "{shown}"
+    );
     assert!(
         shown.contains(&label(1, State::Unknown, "acme-home 1")),
         "{shown}"
@@ -104,7 +108,10 @@ fn s_again_puts_the_waiting_sessions_first() {
 
     let shown = screen.draw();
     let top = shown.lines().next().unwrap_or_default();
-    assert!(!top.contains(&text(&sidebar_mark(120))), "{shown}");
+    assert!(
+        !top.contains(&text(&sidebar_mark(&Line::default(), 120))),
+        "{shown}"
+    );
     assert!(
         shown.contains(&label(1, State::Blocked, "acme-home 3")),
         "{shown}"
