@@ -9,6 +9,8 @@ use harbour::tui::SESSION_COMMAND;
 use super::{AGENT, Server, in_order};
 use crate::sidebar_name;
 
+const CODEX_AGENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-agent.sh");
+
 const RESUMABLE_AGENT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/resumable-agent.sh"
@@ -34,6 +36,65 @@ fn the_demo_shows_the_last_prompt_of_its_working_session_once_another_card_is_se
         prompt.contains("fix the flaky retry test in acme/api"),
         "{screen}"
     );
+}
+
+#[test]
+#[ignore]
+fn the_demo_shows_a_codex_card_beside_claude_codes() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("demo-codex", 160, 40);
+    server.run(home.path(), &[], &["--demo"]);
+
+    let screen = server.wait_for_screen("Add a --json flag to acme-cli");
+
+    assert!(
+        screen.contains("● Add a --json flag to acme-cli"),
+        "{screen}"
+    );
+}
+
+#[test]
+#[ignore]
+fn harbour_agent_codex_starts_codex_and_shows_its_rollouts_title() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex");
+    let server = Server::start("codex", 160, 20);
+    server.run(
+        home.path(),
+        &[
+            ("HARBOUR_AGENT", "codex"),
+            (SESSION_COMMAND, CODEX_AGENT),
+            ("CODEX_HOME", &codex.display().to_string()),
+        ],
+        &[],
+    );
+    server.wait_for_screen("press n to start one");
+
+    server.send_keys(&["n"]);
+
+    let screen = server.wait_for_screen("● Fix the flaky login test");
+    assert!(screen.contains("● Fix the flaky login test"), "{screen}");
+}
+
+#[test]
+#[ignore]
+fn under_codex_claude_codes_remembered_sessions_stay_away() {
+    let home = tempfile::tempdir().unwrap();
+    let config = tempfile::tempdir().unwrap();
+    let config_dir = config.path().display().to_string();
+    stopped_pair(home.path(), config.path());
+    let server = Server::start("codex-memory", 160, 20);
+    server.run(
+        home.path(),
+        &[
+            ("CLAUDE_CONFIG_DIR", config_dir.as_str()),
+            ("HARBOUR_AGENT", "codex"),
+        ],
+        &[],
+    );
+
+    let shown = server.wait_for_screen("press n to start one");
+    assert!(!shown.contains("The first one"), "{shown}");
 }
 
 #[test]
@@ -242,11 +303,11 @@ fn the_demo_shows_the_version_on_the_sidebars_bottom_border_under_the_hint_bar()
 #[ignore]
 fn the_demo_shows_a_stopped_session_it_remembers() {
     let home = tempfile::tempdir().unwrap();
-    let server = Server::start("demo-stopped", 160, 36);
+    let server = Server::start("demo-stopped", 160, 42);
 
     server.run(home.path(), &[], &["--demo"]);
 
-    let counted = format!(" {} ● 1 ◉ 1 ○ 2 · 1 ", sidebar_name());
+    let counted = format!(" {} ● 2 ◉ 1 ○ 2 · 1 ", sidebar_name());
     let rows = [
         "○ acme-docs cleanup",
         "stopped",

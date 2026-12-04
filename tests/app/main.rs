@@ -3,6 +3,7 @@ mod asked_keys;
 mod bindings;
 mod cards;
 mod changelog;
+mod codex;
 mod cursor;
 mod directory;
 mod editor;

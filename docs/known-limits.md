@@ -186,3 +186,14 @@ good; a finding on one still counts as must when it shows new impact.
 - **The help tells keys after the prefix from keys pressed alone by the accent colour only**, so
   an accent close to the default foreground (white) or a monochrome terminal shows them alike
   (`plans/phase-58-help-overlay.md`).
+- **A Codex card is tied to its rollout by directory and time only**: Codex has no flag, variable
+  or `session_meta` field harbour could use to name its own session. Any Codex in the card's
+  directory whose rollout is first saved after the card started can be taken as the card's,
+  one started in another terminal included, even one opened before the card that saves its
+  first turn later. Two cards started in one directory before either rollout is written take
+  them in start order, so the one whose `codex` wrote first goes to the card started first.
+  A card moves to a newer rollout of its directory (`/new`, a resume inside its pane) only
+  while it is the only running Codex card there; two cards sharing a directory keep the
+  rollouts they first took (`plans/phase-62-codex-cards.md`).
+- **A Codex card never shows waiting**: Codex's rollout has no approval event harbour reads, so
+  a Codex session asking for approval shows as working; #274 covers it.

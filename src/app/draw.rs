@@ -8,6 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph, Wrap};
 
 use super::{App, FOCUSED_BORDER, HINT, Question, UNFOCUSED_BORDER, remember, user_home};
+use crate::agent::Agent;
 use crate::card::{self, Card, Ended};
 use crate::editor::Changes;
 use crate::footer;
@@ -337,16 +338,18 @@ impl App {
         let program = self.editor.as_ref()?;
         let entry = self.sessions.get(self.selected)?;
         let directory = entry.editor().map(|editor| editor.label.as_str());
+        let agent = entry.agent;
         let [claude, editor] = if self.nerd_font {
             tabs::iconed(
-                self.claude_icon,
+                agent,
+                self.glyph(agent),
                 program.name(),
                 program.is_neovim(),
                 directory,
                 room,
             )
         } else {
-            tabs::strip(program.name(), directory, room)
+            tabs::strip(agent, program.name(), directory, room)
         };
         if claude.is_empty() {
             return None;
@@ -452,4 +455,19 @@ fn asked(question: Question, closing: bool) -> String {
         Changes::Unsaved => "Unsaved changes. ",
     };
     format!("{lead}{what}? y/n")
+}
+
+impl App {
+    pub(super) fn shown_agent(&self) -> Agent {
+        self.sessions
+            .get(self.selected)
+            .map_or(self.agent, |entry| entry.agent)
+    }
+
+    pub(super) fn glyph(&self, agent: Agent) -> &'static str {
+        match agent {
+            Agent::ClaudeCode => self.claude_icon.glyph(),
+            Agent::Codex => self.codex_icon.glyph(),
+        }
+    }
 }

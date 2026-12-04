@@ -1,7 +1,8 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
 use super::{App, Entry, READ_EVERY, user_home};
+use crate::agent::Agent;
 use crate::registry;
 use crate::repo;
 use crate::transcript::Transcript;
@@ -12,13 +13,9 @@ impl App {
             return;
         }
         self.read_at = Some(Instant::now());
-        for entry in &mut self.sessions {
-            read_entry(
-                entry,
-                self.registry.as_deref(),
-                self.transcripts.as_deref(),
-                Reading::Timed,
-            );
+        let mut folders = self.folders();
+        for at in self.by_start() {
+            read_entry(&mut self.sessions[at], &mut folders, Reading::Timed);
         }
         self.regroup();
         self.remember_all();
@@ -26,19 +23,16 @@ impl App {
 
     pub(super) fn settle_exited(&mut self) {
         let mut settling = Vec::new();
-        for entry in &mut self.sessions {
+        let mut folders = self.folders();
+        for at in self.by_start() {
+            let entry = &mut self.sessions[at];
             let exited = entry.exited_at.is_none()
                 && entry
                     .session
                     .as_mut()
                     .is_some_and(|session| session.exit().is_some());
             if exited {
-                read_entry(
-                    entry,
-                    self.registry.as_deref(),
-                    self.transcripts.as_deref(),
-                    Reading::Last,
-                );
+                read_entry(entry, &mut folders, Reading::Last);
                 settling.push(entry.id);
             }
         }
@@ -56,18 +50,47 @@ impl App {
     }
 
     pub(super) fn settle_all(&mut self) {
-        for entry in &mut self.sessions {
+        let mut folders = self.folders();
+        for at in self.by_start() {
+            let entry = &mut self.sessions[at];
             if entry.exited_at.is_none() {
-                read_entry(
-                    entry,
-                    self.registry.as_deref(),
-                    self.transcripts.as_deref(),
-                    Reading::Last,
-                );
+                read_entry(entry, &mut folders, Reading::Last);
             }
         }
         self.regroup();
         self.remember_all();
+    }
+}
+
+pub(super) struct Folders {
+    registry: Option<PathBuf>,
+    transcripts: Option<PathBuf>,
+    rollouts: Option<PathBuf>,
+    followed: Vec<PathBuf>,
+    codex_directories: Vec<PathBuf>,
+}
+
+impl App {
+    pub(super) fn folders(&self) -> Folders {
+        Folders {
+            registry: self.registry.clone(),
+            transcripts: self.transcripts.clone(),
+            rollouts: self.rollouts.clone(),
+            followed: self.sessions.iter().filter_map(rollout_of).collect(),
+            codex_directories: self
+                .sessions
+                .iter()
+                .filter(|entry| entry.agent == Agent::Codex && entry.session.is_some())
+                .filter(|entry| entry.exited_at.is_none())
+                .map(|entry| entry.directory.clone())
+                .collect(),
+        }
+    }
+
+    fn by_start(&self) -> Vec<usize> {
+        let mut order: Vec<usize> = (0..self.sessions.len()).collect();
+        order.sort_by_key(|at| self.sessions[*at].started_at);
+        order
     }
 }
 
@@ -78,20 +101,21 @@ pub(super) enum Reading {
     Last,
 }
 
-pub(super) fn read_entry(
-    entry: &mut Entry,
-    registry: Option<&Path>,
-    transcripts: Option<&Path>,
-    reading: Reading,
-) {
+pub(super) fn read_entry(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
     let Some(session) = entry.session.as_mut() else {
         return;
     };
     if reading != Reading::Last && session.exit().is_some() {
         return;
     }
+    if entry.agent == Agent::Codex {
+        read_rollout(entry, folders, reading);
+        return;
+    }
     let last = entry.record.take();
     let pid = session.pid();
+    let registry = folders.registry.as_deref();
+    let transcripts = folders.transcripts.as_deref();
     entry.record = registry.and_then(|dir| registry::read(dir, pid?, entry.started_at, last));
     follow(entry, reading);
     let id = entry
@@ -114,6 +138,40 @@ pub(super) fn read_entry(
         entry.seen = cwd;
     }
     entry.place = repo::place(&entry.seen, user_home().as_deref());
+}
+
+fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
+    if entry.transcript.is_none()
+        && let Some(sessions) = &folders.rollouts
+    {
+        entry.transcript =
+            Some(Transcript::rollout(sessions, &entry.directory).since(entry.started_at));
+    }
+    let own = rollout_of(entry);
+    if let Some(transcript) = &mut entry.transcript {
+        let others = folders
+            .followed
+            .iter()
+            .filter(|path| Some(*path) != own.as_ref());
+        transcript.skip(others.cloned().collect());
+        let sharing = folders
+            .codex_directories
+            .iter()
+            .filter(|directory| **directory == entry.directory)
+            .count();
+        transcript.alone(sharing <= 1);
+    }
+    follow(entry, reading);
+    entry.record = entry.transcript.as_ref().and_then(Transcript::record);
+    folders.followed.extend(rollout_of(entry));
+    entry.place = repo::place(&entry.seen, user_home().as_deref());
+}
+
+fn rollout_of(entry: &Entry) -> Option<PathBuf> {
+    let transcript = entry.transcript.as_ref()?;
+    (entry.agent == Agent::Codex)
+        .then(|| transcript.path().map(Path::to_path_buf))
+        .flatten()
 }
 
 fn follow(entry: &mut Entry, reading: Reading) {

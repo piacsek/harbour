@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use ratatui::style::Color;
 
+use super::agent::AGENT_VARIABLE;
 use super::{Config, HOUR, PREFIX_VARIABLE, Source, TIDY_VARIABLE};
 use crate::keymap;
 use crate::tui::{DIR_PICKER, SESSION_COMMAND};
@@ -52,6 +53,12 @@ impl Config {
                 &listed(&self.session_command.value),
                 &self.session_command.source,
             ),
+            self.line_of(
+                AGENT_VARIABLE,
+                "agent",
+                &quoted(self.agent.value.program()),
+                &self.agent.source,
+            ),
             line("sidebar_width", &width, &self.sidebar_width.source),
             line(
                 "accent",
@@ -67,6 +74,11 @@ impl Config {
                 "claude_icon",
                 &quoted(self.claude_icon.value.name()),
                 &self.claude_icon.source,
+            ),
+            line(
+                "codex_icon",
+                &quoted(self.codex_icon.value.name()),
+                &self.codex_icon.source,
             ),
             line("hints", &self.hints.value.to_string(), &self.hints.source),
         ]

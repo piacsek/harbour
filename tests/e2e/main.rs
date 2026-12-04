@@ -338,7 +338,7 @@ fn the_demo_shows_a_made_up_session_in_each_state() {
 
     let working = activity(&[(Kind::Subagents, "2"), (Kind::Tasks, "3/7")]);
     let finished = activity(&[(Kind::TasksDone, "4/4")]);
-    let counted = format!(" {} ● 1 ◉ 1 ○ 2 · 1 ", sidebar_name());
+    let counted = format!(" {} ● 2 ◉ 1 ○ 2 · 1 ", sidebar_name());
     let rows = [
         counted.as_str(),
         "● Fix the flaky retry test",
@@ -611,25 +611,18 @@ fn harbour_line(home: &Path, before: &str, env: &[(&str, &str)], args: &[&str]) 
         "&&".to_string(),
         before.to_string(),
         "env".to_string(),
-        "-u".to_string(),
-        "XDG_CONFIG_HOME".to_string(),
-        "-u".to_string(),
-        "XDG_STATE_HOME".to_string(),
-        "-u".to_string(),
-        DIR_PICKER.to_string(),
-        "-u".to_string(),
-        SESSION_COMMAND.to_string(),
-        "-u".to_string(),
-        EDITOR.to_string(),
-        "-u".to_string(),
-        "CLAUDE_CONFIG_DIR".to_string(),
-        "-u".to_string(),
-        "HARBOUR_TIDY_AFTER".to_string(),
+    ];
+    let unset = "XDG_CONFIG_HOME XDG_STATE_HOME CLAUDE_CONFIG_DIR HARBOUR_TIDY_AFTER HARBOUR_AGENT";
+    let variables = [DIR_PICKER, SESSION_COMMAND, EDITOR, "CODEX_HOME"];
+    for unset in unset.split(' ').chain(variables) {
+        words.extend(["-u".to_string(), unset.to_string()]);
+    }
+    words.extend([
         quoted(&format!("HOME={}", home.display())),
         quoted(&format!("TMPDIR={}", scratch_tmp(home).display())),
         quoted(&format!("PATH={}", tools(home))),
         quoted("HARBOUR_LOG=1"),
-    ];
+    ]);
     words.extend(
         env.iter()
             .map(|(key, value)| quoted(&format!("{key}={value}"))),

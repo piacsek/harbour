@@ -6,6 +6,7 @@ use harbour::config::{Config, Refusal, Source};
 use harbour::editor::EditorDir;
 use ratatui::style::Color;
 
+mod agent;
 mod colors;
 mod command;
 mod keys;

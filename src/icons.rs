@@ -28,3 +28,25 @@ impl ClaudeIcon {
         }
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CodexIcon {
+    Console,
+    Openai,
+}
+
+impl CodexIcon {
+    pub fn name(self) -> &'static str {
+        match self {
+            CodexIcon::Console => "console",
+            CodexIcon::Openai => "openai",
+        }
+    }
+
+    pub fn glyph(self) -> &'static str {
+        match self {
+            CodexIcon::Console => "\u{F07B7}",
+            CodexIcon::Openai => "\u{100001} ",
+        }
+    }
+}

@@ -1,4 +1,5 @@
 use crossterm::event::{KeyCode, KeyModifiers};
+use harbour::agent::Agent;
 use harbour::app::App;
 use harbour::editor::Program;
 use harbour::icons::ClaudeIcon;
@@ -150,7 +151,7 @@ fn with_the_clawd_icon_the_claude_code_half_names_claude_after_its_glyph() {
     let top = top(&screen.draw());
 
     let left: String = top.chars().take(60).collect();
-    let clawd = tabs::claude(Some(ClaudeIcon::Clawd));
+    let clawd = tabs::named(Agent::ClaudeCode, Some(ClaudeIcon::Clawd.glyph()));
     assert!(
         focused_title(&left).ends_with(&format!("  {clawd}")),
         "{left}"
@@ -170,7 +171,10 @@ fn swapped_with_the_clawd_icon_the_right_half_names_claude_after_its_glyph() {
     let top = top(&screen.draw());
 
     let right: String = top.chars().skip(60).collect();
-    assert_eq!(focused_title(&right), tabs::claude(Some(ClaudeIcon::Clawd)));
+    assert_eq!(
+        focused_title(&right),
+        tabs::named(Agent::ClaudeCode, Some(ClaudeIcon::Clawd.glyph()))
+    );
 }
 
 #[test]

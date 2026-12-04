@@ -10,7 +10,7 @@ use nix::unistd::Pid;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::agent::Agent;
+use crate::agent::{Agent, claude};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -84,7 +84,9 @@ fn fields(dir: &Path, pid: u32, since: SystemTime) -> Option<Option<Map<String, 
 
 pub fn sessions_dir(config_dir: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
     let agent = Agent::ClaudeCode;
-    agent.home(config_dir, home).map(|dir| agent.registry(&dir))
+    agent
+        .home(config_dir, home)
+        .map(|dir| claude::registry(&dir))
 }
 
 pub fn projects_dir(config_dir: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {

@@ -40,7 +40,7 @@ use crate::editor::{Changes, Editor, EditorDir, Program};
 use crate::facts::Colors;
 use crate::follow::{self, Follow, Mover};
 use crate::handoff::Listener;
-use crate::icons::ClaudeIcon;
+use crate::icons::{ClaudeIcon, CodexIcon};
 use crate::keymap::Keymap;
 use crate::memory::{Memory, Remembered, Reservation};
 use crate::mouse::{self, Gesture, Target};
@@ -84,6 +84,7 @@ pub struct App {
     nerd_font: bool,
     hints: bool,
     claude_icon: ClaudeIcon,
+    codex_icon: CodexIcon,
     sidebar_width: Option<u16>,
     pane_focused: bool,
     zoomed: bool,
@@ -103,6 +104,7 @@ pub struct App {
     cursor: Option<Position>,
     registry: Option<PathBuf>,
     transcripts: Option<PathBuf>,
+    rollouts: Option<PathBuf>,
     naming: bool,
     read_at: Option<Instant>,
     summary: Option<Summary>,
@@ -134,6 +136,7 @@ enum Question {
 
 struct Entry {
     id: usize,
+    agent: Agent,
     name: String,
     given: Option<String>,
     session: Option<Session>,
@@ -236,6 +239,7 @@ impl App {
             nerd_font: false,
             hints: true,
             claude_icon: ClaudeIcon::Sparkle,
+            codex_icon: CodexIcon::Console,
             sidebar_width: None,
             pane_focused: false,
             zoomed: false,
@@ -255,6 +259,7 @@ impl App {
             cursor: None,
             registry: None,
             transcripts: None,
+            rollouts: None,
             naming: false,
             read_at: None,
             summary: None,
@@ -330,6 +335,22 @@ impl App {
         self
     }
 
+    pub fn with_codex_icon(mut self, icon: CodexIcon) -> App {
+        self.codex_icon = icon;
+        self
+    }
+
+    pub fn with_agent(mut self, agent: Agent) -> App {
+        self.agent = agent;
+        self.usage = usage::Usage::new(agent, &self.command);
+        self
+    }
+
+    pub fn with_rollouts(mut self, sessions: PathBuf) -> App {
+        self.rollouts = Some(sessions);
+        self
+    }
+
     pub fn with_editor_dir(mut self, editor_dir: EditorDir) -> App {
         self.editor_dir = editor_dir;
         self
@@ -385,6 +406,7 @@ impl App {
             .with_home(demo::checkout(&registry, "acme-api", "main"))
             .with_registry(registry.clone())
             .with_transcripts(Agent::ClaudeCode.transcripts(&registry))
+            .with_rollouts(demo::rollouts(&registry))
             .with_picker(demo::picker())
             .with_editor(demo::editor())
             .with_usage(demo::usage())
@@ -400,6 +422,11 @@ impl App {
         app.start_in(
             &demo::unknown(),
             &demo::checkout(&registry, "acme-infra", "tidy-dns"),
+        );
+        app.start_as(
+            Agent::Codex,
+            &demo::codex(&registry),
+            &demo::checkout(&registry, "acme-cli", "json-output"),
         );
         app.selected = 0;
         app

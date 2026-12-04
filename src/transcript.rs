@@ -7,7 +7,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Map, Value};
 
-use crate::agent::Agent;
+use crate::agent::{Agent, claude};
+use crate::registry::{Record, Status};
+use crate::rollout;
 
 const TAIL: u64 = 1024 * 1024;
 const SEARCH_EVERY: Duration = Duration::from_secs(5);
@@ -48,6 +50,12 @@ pub struct Transcript {
     done: HashSet<OsString>,
     list: Option<List>,
     writing: Duration,
+    directory: PathBuf,
+    skipped: Vec<PathBuf>,
+    rejected: rollout::Rejected,
+    born: Option<SystemTime>,
+    alone: bool,
+    turn: Option<(Status, SystemTime)>,
 }
 
 #[derive(Default)]
@@ -88,7 +96,47 @@ impl Transcript {
             done: HashSet::new(),
             list: None,
             writing: WRITING,
+            directory: PathBuf::new(),
+            skipped: Vec::new(),
+            rejected: rollout::Rejected::default(),
+            born: None,
+            alone: true,
+            turn: None,
         }
+    }
+
+    pub fn rollout(sessions: &Path, directory: &Path) -> Transcript {
+        Transcript {
+            agent: Agent::Codex,
+            directory: directory.to_path_buf(),
+            ..Transcript::new(sessions, "")
+        }
+    }
+
+    pub fn skip(&mut self, followed: Vec<PathBuf>) {
+        self.skipped = followed;
+    }
+
+    pub fn alone(&mut self, alone: bool) {
+        self.alone = alone;
+    }
+
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    pub fn record(&self) -> Option<Record> {
+        self.path.as_ref()?;
+        if self.agent != Agent::Codex {
+            return None;
+        }
+        Some(Record {
+            status: self.turn.map_or(Status::Idle, |(status, _)| status),
+            waiting_for: None,
+            status_since: self.turn.map(|(_, since)| since),
+            session_id: None,
+            cwd: None,
+        })
     }
 
     pub fn since(mut self, started: SystemTime) -> Transcript {
@@ -113,7 +161,7 @@ impl Transcript {
             .flat_map(|files| files.flatten())
             .filter_map(|file| {
                 let name = file.file_name();
-                let id = Agent::ClaudeCode.transcript_id(name.to_str()?)?;
+                let id = claude::transcript_id(name.to_str()?)?;
                 (plain(id) && file.path().is_file()).then(|| id.to_string())
             })
             .collect();
@@ -160,6 +208,7 @@ impl Transcript {
             self.offset = 0;
             self.partial.clear();
             self.skipping = false;
+            self.forget_rollout();
         }
         let fresh = self.offset == 0;
         let start = if length - self.offset > TAIL {
@@ -187,9 +236,42 @@ impl Transcript {
         self.offset = 0;
         self.partial.clear();
         self.skipping = false;
+        self.forget_rollout();
+    }
+
+    fn follow_rollout(&mut self) {
+        let search = rollout::Search {
+            sessions: &self.projects,
+            directory: &self.directory,
+            skipped: &self.skipped,
+        };
+        let found = match (&self.path, self.born) {
+            (None, _) => search.first(self.since, &mut self.rejected),
+            (Some(_), Some(born)) if self.alone => search.newer(born, &mut self.rejected),
+            _ => None,
+        };
+        let Some((path, born)) = found else {
+            return;
+        };
+        if self.path.is_some() {
+            self.lost();
+        }
+        self.path = Some(path);
+        self.born = Some(born);
+    }
+
+    fn forget_rollout(&mut self) {
+        if self.agent == Agent::Codex {
+            self.facts = Facts::default();
+            self.turn = None;
+        }
     }
 
     fn found(&mut self) -> Option<PathBuf> {
+        if self.agent == Agent::Codex {
+            self.follow_rollout();
+            return self.path.clone();
+        }
         if let Some(path) = &self.path {
             return Some(path.clone());
         }
@@ -203,7 +285,7 @@ impl Transcript {
         if !plain(&self.session_id) {
             return None;
         }
-        let name = self.agent.transcript_file(&self.session_id);
+        let name = claude::transcript_file(&self.session_id);
         self.path = fs::read_dir(&self.projects)
             .ok()?
             .flatten()
@@ -214,7 +296,7 @@ impl Transcript {
 
     fn read_tasks(&mut self) {
         let folder = plain(&self.session_id)
-            .then(|| self.agent.tasks(&self.projects, &self.session_id))
+            .then(|| claude::tasks(&self.projects, &self.session_id))
             .flatten();
         let listing = match folder {
             Some(folder) => listing(&folder, self.writing),
@@ -300,6 +382,14 @@ impl Transcript {
     }
 
     fn learn(&mut self, fields: &Map<String, Value>) {
+        if self.agent == Agent::Codex {
+            if let Some(status) = rollout::learn(&mut self.facts, fields)
+                && self.turn.is_none_or(|(was, _)| was != status)
+            {
+                self.turn = Some((status, SystemTime::now()));
+            }
+            return;
+        }
         let text = |key: &str| {
             fields
                 .get(key)
@@ -356,7 +446,7 @@ fn plain(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-fn shown(text: &str) -> String {
+pub(crate) fn shown(text: &str) -> String {
     let mut end = text.len().min(SHOWN);
     while !text.is_char_boundary(end) {
         end -= 1;
