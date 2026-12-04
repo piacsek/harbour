@@ -144,7 +144,7 @@ fn a_prefixed_key_sent_without_the_prefix_is_caught() {
 
 #[test]
 fn a_prefixed_key_never_sent_is_caught() {
-    assert!(missing(&keys(&[PREFIX, "q"])).contains(&"?".to_string()));
+    assert!(missing(&keys(&[PREFIX, "q"])).contains(&"z".to_string()));
 }
 
 #[test]
@@ -245,24 +245,17 @@ fn keys(sent: &[&str]) -> Vec<String> {
 }
 
 fn prefixed_keys() -> Vec<String> {
-    KEYS.iter()
-        .filter_map(|(keys, _)| keys.strip_prefix("C-/ "))
+    help_keys()
+        .filter_map(|keys| keys.strip_prefix("C-/ "))
         .flat_map(|keys| keys.split(' '))
         .flat_map(|keys| {
             if keys == "C-/" {
                 return vec![PREFIX.to_string()];
             }
-            if let Some(rest) = keys.strip_prefix("C-//") {
-                return std::iter::once(PREFIX.to_string())
-                    .chain(rest.chars().map(String::from))
-                    .collect();
+            match keys.split_once('‥') {
+                Some((first, _)) => vec![first.to_string()],
+                None => keys.chars().map(String::from).collect(),
             }
-            keys.split('/')
-                .flat_map(|word| match word.split_once("..") {
-                    Some((first, _)) => vec![first.to_string()],
-                    None => word.chars().map(String::from).collect(),
-                })
-                .collect()
         })
         .collect()
 }
@@ -299,11 +292,18 @@ fn unprefixed(sent: &[String]) -> Vec<String> {
 }
 
 fn keys_alone() -> Vec<String> {
-    KEYS.iter()
-        .filter(|(keys, _)| !keys.starts_with("C-/ "))
-        .flat_map(|(keys, _)| keys.split([' ', '/']))
+    help_keys()
+        .filter(|keys| !keys.starts_with("C-/ "))
+        .flat_map(str::split_whitespace)
+        .map(|key| if key == "⏎" { "Enter" } else { key })
         .map(String::from)
         .collect()
+}
+
+fn help_keys() -> impl Iterator<Item = &'static str> {
+    KEYS.iter()
+        .flat_map(|(_, rows)| rows.iter())
+        .map(|(_, keys, _)| *keys)
 }
 
 fn missing_alone(sent: &[String]) -> Vec<String> {

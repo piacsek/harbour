@@ -171,7 +171,7 @@ fn e_in_the_sidebar_does_nothing_while_the_session_has_no_editor() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(shows_titled(&shown, "help"), "{shown}");
+    assert!(shows_titled(&shown, "harbour help"), "{shown}");
     assert!(!shown.contains("acme editor in"), "{shown}");
 }
 

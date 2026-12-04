@@ -1,96 +1,170 @@
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::app::App;
-use harbour::help::KEYS;
-use harbour::keymap::{Action, Keymap};
+use harbour::help;
+use harbour::keymap::Keymap;
+use harbour::state;
 use ratatui::style::Color;
 
-use crate::{Screen, directory, raw_agent, reading_agent};
-
-const LAST: &str = "status unknown: not Claude Code, or not written yet";
+use crate::{Screen, directory, raw_agent, reading_agent, shows_titled};
 
 #[test]
-fn question_mark_shows_the_keys_and_the_last_dot() {
+fn question_mark_shows_the_help_box_titled_harbour_help() {
     let mut screen = Screen::new(reading_agent());
 
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(shown.starts_with("┌ help "), "{shown}");
-    assert!(shown.contains("j/k"), "{shown}");
-    assert!(
-        shown.contains("n/x/X      start / end or forget / end & forget, C-/ too"),
-        "{shown}"
-    );
-    assert!(shown.contains(LAST), "{shown}");
+    assert!(shows_titled(&shown, "harbour help"), "{shown}");
 }
 
 #[test]
-fn question_mark_shows_the_editor_keys() {
+fn the_help_box_draws_rounded_corners() {
     let mut screen = Screen::new(reading_agent());
 
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(
-        shown.contains("focus or resume; C-l in Claude Code: editor"),
-        "{shown}"
-    );
-    assert!(
-        shown.contains("C-/ e      show the next editor, one per directory"),
-        "{shown}"
-    );
+    assert!(shown.contains("╭ harbour help "), "{shown}");
 }
 
 #[test]
-fn question_mark_shows_the_zoom_key() {
+fn the_help_box_names_the_prefix_and_how_to_close_it() {
     let mut screen = Screen::new(reading_agent());
 
     screen.prefixed('?');
 
     let shown = screen.draw();
     assert!(
-        shown.contains("C-/ z      zoom the session to the whole screen, or back"),
+        shown.contains(&text(&help::prefix_title(&Keymap::default(), Color::Cyan))),
+        "{shown}"
+    );
+    assert!(
+        shown.contains(&text(&help::footer(&Keymap::default()))),
         "{shown}"
     );
 }
 
 #[test]
-fn question_mark_shows_the_side_by_side_key() {
+fn the_help_box_is_centred_on_the_screen() {
     let mut screen = Screen::new(reading_agent());
 
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(
-        shown.contains("C-/ \\ {}   side by side (120+ columns); swap the halves"),
-        "{shown}"
-    );
+    let (left, right) = box_columns(&shown);
+    assert_eq!(left, 119 - right, "{shown}");
 }
 
 #[test]
-fn question_mark_shows_the_width_keys() {
+fn the_help_box_leaves_the_sidebar_showing_beside_it() {
     let mut screen = Screen::new(reading_agent());
 
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(
-        shown.contains("C-/ -/=    narrow / widen the sidebar by 2 columns"),
-        "{shown}"
-    );
+    assert!(shows_titled(&shown, "sessions"), "{shown}");
 }
 
 #[test]
-fn question_mark_says_how_to_resume_and_forget_a_stopped_session() {
+fn the_whole_help_fits_a_120_by_20_terminal() {
+    let mut screen = Screen::new(reading_agent());
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    assert!(shown.contains("SESSIONS"), "{shown}");
+    assert!(shown.contains(&last()), "{shown}");
+    assert!(shown.lines().last().unwrap().contains('╰'), "{shown}");
+}
+
+#[test]
+fn from_120_columns_the_groups_sit_in_two_columns() {
+    let mut screen = Screen::new(reading_agent());
+    screen.resize(120, 24);
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    let (x, y) = glyph_at(&shown, "SESSIONS");
+    assert_eq!(glyph_at(&shown, "LAYOUT").1, y, "{shown}");
+    assert!(glyph_at(&shown, "LAYOUT").0 > x, "{shown}");
+}
+
+#[test]
+fn below_120_columns_the_groups_stack_in_one_column() {
+    let mut screen = Screen::new(reading_agent());
+    screen.resize(119, 40);
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    let (x, y) = glyph_at(&shown, "SESSIONS");
+    assert_eq!(glyph_at(&shown, "LAYOUT").0, x, "{shown}");
+    assert!(glyph_at(&shown, "LAYOUT").1 > y, "{shown}");
+    assert!(shown.contains(&last()), "{shown}");
+}
+
+#[test]
+fn a_help_taller_than_the_screen_is_clipped_with_its_borders_whole() {
     let mut screen = Screen::new(reading_agent());
     screen.resize(80, 24);
 
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(shown.contains("focus or resume;"), "{shown}");
-    assert!(shown.contains("end or forget"), "{shown}");
-    assert!(shown.contains("○ idle, exited, or stopped"), "{shown}");
+    assert!(shown.lines().next().unwrap().contains('╭'), "{shown}");
+    assert!(shown.lines().last().unwrap().contains('╰'), "{shown}");
+    assert!(shown.contains("SESSIONS"), "{shown}");
+    assert!(!shown.contains(&last()), "{shown}");
+}
+
+#[test]
+fn a_help_wider_than_the_screen_is_clipped_to_its_width() {
+    let mut screen = Screen::new(reading_agent());
+    screen.resize(40, 40);
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    let top = shown
+        .lines()
+        .find(|line| line.contains("╭ harbour help "))
+        .unwrap();
+    assert!(top.starts_with('╭'), "{shown}");
+    assert!(top.ends_with('╮'), "{shown}");
+}
+
+#[test]
+fn a_key_after_the_prefix_is_drawn_in_the_accent() {
+    let mut screen = Screen::of(App::new(reading_agent()).with_accent(Color::Magenta));
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    let (x, y) = glyph_at(&shown, "z        zoom");
+    assert_eq!(screen.cell(x, y).fg, Color::Magenta);
+}
+
+#[test]
+fn the_title_draws_the_prefix_in_the_accent() {
+    let mut screen = Screen::of(App::new(reading_agent()).with_accent(Color::Magenta));
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    let (x, y) = glyph_at(&shown, "C-/ is the prefix");
+    assert_eq!(screen.cell(x, y).fg, Color::Magenta);
+}
+
+#[test]
+fn a_key_pressed_alone_is_drawn_without_the_accent() {
+    let mut screen = Screen::new(reading_agent());
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    let (x, y) = glyph_at(&shown, "j k");
+    assert_eq!(screen.cell(x, y).fg, Color::Reset);
 }
 
 #[test]
@@ -100,152 +174,24 @@ fn question_mark_explains_the_dots() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(
-        shown.contains("● working: thinking, or running a command"),
-        "{shown}"
-    );
-    assert!(
-        shown.contains("◉ blocked, waiting on you: the card says what for"),
-        "{shown}"
-    );
-    assert!(shown.contains("○ idle, exited, or stopped"), "{shown}");
-    assert!(
-        shown.contains("· status unknown: not Claude Code, or not written yet"),
-        "{shown}"
-    );
-    let (x, y) = glyph_at(&shown, "◉ blocked");
+    assert!(shown.contains(&last()), "{shown}");
+    let (x, y) = glyph_at(&shown, "◉");
     assert_eq!(screen.cell(x, y).fg, Color::Red);
 }
 
 #[test]
-fn the_whole_help_shows_on_an_80_by_24_terminal() {
-    let mut screen = Screen::new(reading_agent());
-    screen.resize(80, 24);
+fn the_help_names_a_configured_prefix_in_its_title() {
+    let keymap = Keymap::default().with_prefix(']');
+    let mut screen = Screen::of(App::new(reading_agent()).with_keymap(keymap.clone()));
 
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(shown.contains(KEYS[0].1), "{shown}");
-    assert!(shown.contains("status unknown"), "{shown}");
-    assert!(shown.contains(LAST), "{shown}");
-}
-
-#[test]
-fn the_whole_help_shows_on_a_20_row_terminal() {
-    let mut screen = Screen::new(reading_agent());
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(shown.contains(KEYS[0].1), "{shown}");
-    assert!(shown.contains("status unknown"), "{shown}");
-    assert!(shown.contains(LAST), "{shown}");
-}
-
-#[test]
-fn the_dots_are_the_last_lines_of_the_help() {
-    let mut screen = Screen::new(reading_agent());
-    screen.resize(80, 30);
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    let after: Vec<&str> = shown
-        .lines()
-        .skip_while(|line| !line.contains(LAST))
-        .skip(1)
-        .collect();
-    assert_eq!(after[0].trim_matches(['│', ' ']), "", "{shown}");
-}
-
-#[test]
-fn the_help_fills_a_20_row_terminal_with_no_row_to_spare() {
-    let mut screen = Screen::new(reading_agent());
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert_eq!(spare_rows(&shown), 0, "{shown}");
-}
-
-#[test]
-fn question_mark_shows_the_usage_and_changelog_keys_on_one_row_beside_the_narrowest_sidebar() {
-    let mut screen = Screen::new(reading_agent());
-    screen.resize(60, 20);
-
-    screen.prefixed('?');
+    screen.key(KeyCode::Char(']'), KeyModifiers::CONTROL);
+    screen.press('?');
 
     let shown = screen.draw();
     assert!(
-        shown.contains("C-/ u/c    Claude Code's usage / the changelog"),
+        shown.contains(&text(&help::prefix_title(&keymap, Color::Cyan))),
         "{shown}"
     );
-}
-
-#[test]
-fn question_mark_shows_the_help_and_quit_keys_on_one_row_beside_the_narrowest_sidebar() {
-    let mut screen = Screen::new(reading_agent());
-    screen.resize(60, 20);
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(
-        shown.contains("C-/ ?/q    this help / quit, asking while anything runs"),
-        "{shown}"
-    );
-}
-
-#[test]
-fn question_mark_shows_the_find_and_rename_keys_on_one_row_beside_the_narrowest_sidebar() {
-    let mut screen = Screen::new(reading_agent());
-    screen.resize(60, 20);
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(
-        shown.contains(&format!("{:10} {}", KEYS[7].0, KEYS[7].1)),
-        "{shown}"
-    );
-}
-
-#[test]
-fn question_mark_shows_the_ctrl_l_row_on_one_row_in_the_narrow_layout() {
-    let mut screen = Screen::new(reading_agent());
-    screen.resize(59, 20);
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(
-        shown.contains("Enter/C-l  focus or resume; C-l in Claude Code: editor"),
-        "{shown}"
-    );
-}
-
-#[test]
-fn the_whole_help_shows_beside_the_narrowest_sidebar() {
-    let mut screen = Screen::new(reading_agent());
-    screen.resize(60, 20);
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(shown.contains(KEYS[0].1), "{shown}");
-    assert!(shown.contains(LAST), "{shown}");
-}
-
-#[test]
-fn the_whole_help_shows_in_the_narrow_layout_on_20_rows() {
-    let mut screen = Screen::new(reading_agent());
-    screen.resize(59, 20);
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(shown.contains(KEYS[0].1), "{shown}");
-    assert!(shown.contains(LAST), "{shown}");
 }
 
 #[test]
@@ -272,7 +218,7 @@ fn the_next_key_hides_the_help_and_does_nothing_else() {
     screen.press('n');
 
     let shown = screen.draw();
-    assert!(!shown.contains(LAST), "{shown}");
+    assert!(!shown.contains(&last()), "{shown}");
     assert!(!shown.contains(&format!("{} 1", directory())), "{shown}");
 }
 
@@ -290,7 +236,7 @@ fn a_click_in_the_pane_hides_the_help_and_does_not_focus_the_pane() {
 
     let shown = screen.wait_for("acme agent read:w");
     assert!(shown.contains("acme agent read:w"), "{shown}");
-    assert!(!shown.contains(LAST), "{shown}");
+    assert!(!shown.contains(&last()), "{shown}");
 }
 
 #[test]
@@ -301,120 +247,25 @@ fn a_paste_hides_the_help() {
     screen.app.paste("acme");
 
     let shown = screen.draw();
-    assert!(!shown.contains(LAST), "{shown}");
+    assert!(!shown.contains(&last()), "{shown}");
 }
 
-#[test]
-fn the_help_names_a_configured_prefix_in_its_rows() {
-    let keymap = Keymap::default().with_prefix(']');
-    let mut screen = Screen::of(App::new(reading_agent()).with_keymap(keymap));
-
-    screen.key(KeyCode::Char(']'), KeyModifiers::CONTROL);
-    screen.press('?');
-
-    let shown = screen.draw();
-    assert!(
-        shown.contains("C-] z      zoom the session to the whole screen, or back"),
-        "{shown}"
-    );
-    assert!(
-        shown.contains("C-] C-]/p  the previous session / send C-] to the program"),
-        "{shown}"
-    );
-    assert!(
-        shown.contains("n/x/X      start / end or forget / end & forget, C-] too"),
-        "{shown}"
-    );
+fn last() -> String {
+    text(&state::legend())
 }
 
-#[test]
-fn the_help_names_the_key_an_action_is_bound_to() {
-    let keymap = Keymap::default().bind(Action::Zoom, Some('f'));
-    let mut screen = Screen::of(App::new(reading_agent()).with_keymap(keymap));
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(
-        shown.contains("C-/ f      zoom the session to the whole screen, or back"),
-        "{shown}"
-    );
+fn text(line: &ratatui::text::Line) -> String {
+    line.spans
+        .iter()
+        .map(|span| span.content.as_ref())
+        .collect()
 }
 
-#[test]
-fn the_help_leaves_out_the_row_of_an_unbound_action() {
-    let keymap = Keymap::default().bind(Action::Zoom, None);
-    let mut screen = Screen::of(App::new(reading_agent()).with_keymap(keymap));
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(!shown.contains("zoom the session"), "{shown}");
-}
-
-#[test]
-fn a_pair_row_with_one_side_unbound_shows_the_other_alone() {
-    let keymap = Keymap::default()
-        .bind(Action::Sidebar, None)
-        .bind(Action::End, None)
-        .bind(Action::Close, None);
-    let mut screen = Screen::of(App::new(reading_agent()).with_keymap(keymap));
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(shown.contains("C-/ l      focus the pane"), "{shown}");
-    assert!(
-        shown.contains("n          start a session, C-/ too"),
-        "{shown}"
-    );
-}
-
-#[test]
-fn the_side_row_without_its_key_still_shows_the_swap_keys() {
-    let keymap = Keymap::default()
-        .bind(Action::Side, None)
-        .bind(Action::SwapLeft, None);
-    let mut screen = Screen::of(App::new(reading_agent()).with_keymap(keymap));
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    assert!(shown.contains("C-/ }      swap the halves"), "{shown}");
-}
-
-#[test]
-fn the_space_prefix_is_named_by_its_symbol_so_the_column_keeps_its_width() {
-    let keymap = Keymap::default().with_prefix(' ');
-    let mut screen = Screen::of(App::new(reading_agent()).with_keymap(keymap));
-
-    screen.key(KeyCode::Char(' '), KeyModifiers::CONTROL);
-    screen.press('?');
-
-    let shown = screen.draw();
-    assert!(
-        shown.contains(
-            "C-\u{2423} C-\u{2423}/p  the previous session / send C-\u{2423} to the program"
-        ),
-        "{shown}"
-    );
-    assert!(
-        shown.contains(&format!("{:<10} {}", KEYS[0].0, KEYS[0].1)),
-        "{shown}"
-    );
-}
-
-#[test]
-fn a_wide_key_keeps_the_column_of_what_it_does() {
-    let keymap = Keymap::default().bind(Action::Zoom, Some('\u{30ba}'));
-    let mut screen = Screen::of(App::new(reading_agent()).with_keymap(keymap));
-
-    screen.prefixed('?');
-
-    let shown = screen.draw();
-    let zoom = glyph_at(&shown, "zoom the session");
-    let editor = glyph_at(&shown, "show the next editor");
-    assert_eq!(zoom.0, editor.0, "{shown}");
+fn box_columns(shown: &str) -> (usize, usize) {
+    let top = shown.lines().next().unwrap();
+    let left = top.chars().position(|c| c == '╭').unwrap();
+    let right = top.chars().position(|c| c == '╮').unwrap();
+    (left, right)
 }
 
 fn glyph_at(shown: &str, text: &str) -> (u16, u16) {
@@ -425,11 +276,4 @@ fn glyph_at(shown: &str, text: &str) -> (u16, u16) {
         .unwrap();
     let x = line[..line.find(text).unwrap()].chars().count();
     (u16::try_from(x).unwrap(), u16::try_from(y).unwrap())
-}
-
-fn spare_rows(shown: &str) -> usize {
-    shown
-        .lines()
-        .filter(|line| line.trim_matches(['│', ' ']).is_empty() && line.starts_with('│'))
-        .count()
 }

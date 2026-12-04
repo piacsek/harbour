@@ -1,136 +1,433 @@
-use harbour::help::{KEYS, rows};
+use harbour::help::{KEYS, Row, footer, groups, lines, prefix_title};
 use harbour::keymap::{Action, Keymap};
+use harbour::state;
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::Line;
 use unicode_width::UnicodeWidthStr;
+
+const ACCENT: Color = Color::Magenta;
+
+#[test]
+fn the_default_bindings_draw_the_groups_of_keys() {
+    let groups = groups(&Keymap::default());
+
+    assert_eq!(groups.len(), KEYS.len());
+    assert_eq!(groups[0].0, KEYS[0].0);
+    assert_eq!(groups[1].0, KEYS[1].0);
+    assert_eq!(groups[2].0, KEYS[2].0);
+    assert_eq!(groups[3].0, KEYS[3].0);
+    assert_eq!(groups[4].0, KEYS[4].0);
+    assert_eq!(groups[0].1.len(), KEYS[0].1.len());
+    assert_eq!(groups[1].1.len(), KEYS[1].1.len());
+    assert_eq!(groups[2].1.len(), KEYS[2].1.len());
+    assert_eq!(groups[3].1.len(), KEYS[3].1.len());
+    assert_eq!(groups[4].1.len(), KEYS[4].1.len());
+}
 
 #[test]
 fn the_default_bindings_draw_the_rows_of_keys() {
-    let rows = rows(&Keymap::default());
+    let groups = groups(&Keymap::default());
 
-    assert_eq!(rows.len(), KEYS.len());
-    assert_eq!(rows[0], owned(KEYS[0]));
-    assert_eq!(rows[1], owned(KEYS[1]));
-    assert_eq!(rows[2], owned(KEYS[2]));
-    assert_eq!(rows[3], owned(KEYS[3]));
-    assert_eq!(rows[4], owned(KEYS[4]));
-    assert_eq!(rows[5], owned(KEYS[5]));
-    assert_eq!(rows[6], owned(KEYS[6]));
-    assert_eq!(rows[7], owned(KEYS[7]));
-    assert_eq!(rows[8], owned(KEYS[8]));
-    assert_eq!(rows[9], owned(KEYS[9]));
-    assert_eq!(rows[10], owned(KEYS[10]));
-    assert_eq!(rows[11], owned(KEYS[11]));
-    assert_eq!(rows[12], owned(KEYS[12]));
-    assert_eq!(rows[13], owned(KEYS[13]));
+    assert_eq!(written(&groups, 0, 0), default(0, 0));
+    assert_eq!(written(&groups, 0, 1), default(0, 1));
+    assert_eq!(written(&groups, 0, 2), default(0, 2));
+    assert_eq!(written(&groups, 0, 3), default(0, 3));
+    assert_eq!(written(&groups, 0, 4), default(0, 4));
+    assert_eq!(written(&groups, 1, 0), default(1, 0));
+    assert_eq!(written(&groups, 1, 1), default(1, 1));
+    assert_eq!(written(&groups, 1, 2), default(1, 2));
+    assert_eq!(written(&groups, 1, 3), default(1, 3));
+    assert_eq!(written(&groups, 1, 4), default(1, 4));
+    assert_eq!(written(&groups, 2, 0), default(2, 0));
+    assert_eq!(written(&groups, 2, 1), default(2, 1));
+    assert_eq!(written(&groups, 2, 2), default(2, 2));
+    assert_eq!(written(&groups, 2, 3), default(2, 3));
+    assert_eq!(written(&groups, 3, 0), default(3, 0));
+    assert_eq!(written(&groups, 3, 1), default(3, 1));
+    assert_eq!(written(&groups, 3, 2), default(3, 2));
+    assert_eq!(written(&groups, 4, 0), default(4, 0));
+    assert_eq!(written(&groups, 4, 1), default(4, 1));
+    assert_eq!(written(&groups, 4, 2), default(4, 2));
+    assert_eq!(written(&groups, 4, 3), default(4, 3));
 }
 
 #[test]
-fn the_first_row_names_selecting_and_moving_a_card() {
-    assert_eq!(KEYS[0].0, "j/k J/K");
-    assert_eq!(KEYS[0].1, "select / move the card down / up");
+fn the_groups_are_sessions_move_layout_find_and_other() {
+    assert_eq!(KEYS[0].0, "SESSIONS");
+    assert_eq!(KEYS[1].0, "MOVE");
+    assert_eq!(KEYS[2].0, "LAYOUT");
+    assert_eq!(KEYS[3].0, "FIND & EDIT");
+    assert_eq!(KEYS[4].0, "OTHER");
 }
 
 #[test]
-fn the_session_row_names_start_end_and_close() {
-    assert_eq!(KEYS[3].0, "n/x/X");
-    assert_eq!(KEYS[3].1, "start / end or forget / end & forget, C-/ too");
+fn the_session_keys_take_a_row_each() {
+    assert_eq!(keys(0, 0), ("n", "start a session"));
+    assert_eq!(keys(0, 1), ("x", "end, or forget if ended"));
+    assert_eq!(keys(0, 2), ("X", "end and forget"));
+    assert_eq!(keys(0, 3), ("C-/ 1‥9", "jump to card (9 = last)"));
+    assert_eq!(keys(0, 4), ("C-/ C-/", "previous session"));
 }
 
 #[test]
-fn the_session_row_without_close_reads_as_before() {
-    let rows = rows(&Keymap::default().bind(Action::Close, None));
-
-    assert_eq!(rows[3].0, "n/x");
-    assert_eq!(rows[3].1, "start / end or forget a session, C-/ too");
+fn the_move_keys_pair_what_reads_as_one_action() {
+    assert_eq!(keys(1, 0), ("j k", "select down / up"));
+    assert_eq!(keys(1, 1), ("J K", "move card down / up"));
+    assert_eq!(keys(1, 2), ("⏎  C-l", "focus or resume"));
+    assert_eq!(keys(1, 3), ("C-h", "back to sidebar"));
+    assert_eq!(keys(1, 4), ("C-/ h l", "sidebar / pane"));
 }
 
 #[test]
-fn the_session_row_with_close_alone_names_its_session() {
-    let rows = rows(
+fn the_layout_keys_name_zoom_side_swap_and_width() {
+    assert_eq!(keys(2, 0), ("C-/ z", "zoom to full screen / back"));
+    assert_eq!(keys(2, 1), ("C-/ \\", "side by side (120+ cols)"));
+    assert_eq!(keys(2, 2), ("C-/ { }", "swap the halves"));
+    assert_eq!(keys(2, 3), ("C-/ - =", "sidebar narrower / wider"));
+}
+
+#[test]
+fn the_find_and_edit_keys_name_find_rename_and_editor() {
+    assert_eq!(keys(3, 0), ("C-/ s", "find a session by name"));
+    assert_eq!(keys(3, 1), ("C-/ r", "rename the card"));
+    assert_eq!(keys(3, 2), ("C-/ e", "next editor (one per dir)"));
+}
+
+#[test]
+fn the_other_keys_name_usage_changelog_send_and_quit() {
+    assert_eq!(keys(4, 0), ("C-/ u", "Claude Code usage"));
+    assert_eq!(keys(4, 1), ("C-/ c", "changelog"));
+    assert_eq!(keys(4, 2), ("C-/ p", "send C-/ to the program"));
+    assert_eq!(keys(4, 3), ("C-/ q", "quit (asks if something runs)"));
+}
+
+#[test]
+fn a_key_after_the_prefix_is_written_without_it() {
+    let groups = groups(&Keymap::default());
+
+    assert_eq!(groups[2].1[0].keys, "z");
+    assert!(groups[2].1[0].prefixed);
+}
+
+#[test]
+fn a_key_pressed_alone_is_not_marked_as_after_the_prefix() {
+    let groups = groups(&Keymap::default());
+
+    assert_eq!(groups[0].1[0].keys, "n");
+    assert!(!groups[0].1[0].prefixed);
+}
+
+#[test]
+fn the_row_of_an_unbound_key_is_left_out() {
+    let groups = groups(&Keymap::default().bind(Action::Zoom, None));
+
+    assert_eq!(groups[2].1.len(), 3);
+    assert_eq!(groups[2].1[0].what, "side by side (120+ cols)");
+}
+
+#[test]
+fn a_rebound_key_shows_its_new_key() {
+    let groups = groups(&Keymap::default().bind(Action::End, Some('d')));
+
+    assert_eq!(groups[0].1[1].keys, "d");
+    assert_eq!(groups[0].1[1].what, "end, or forget if ended");
+}
+
+#[test]
+fn a_group_with_every_key_unbound_drops_its_heading() {
+    let groups = groups(
         &Keymap::default()
-            .bind(Action::New, None)
-            .bind(Action::End, None),
+            .bind(Action::Find, None)
+            .bind(Action::Rename, None)
+            .bind(Action::Editor, None),
     );
 
-    assert_eq!(rows[3].0, "X");
-    assert_eq!(rows[3].1, "end & forget a session, C-/ too");
+    assert_eq!(groups.len(), 4);
+    assert_eq!(groups[3].0, "OTHER");
 }
 
 #[test]
-fn the_session_row_with_end_and_close_drops_the_session() {
-    let rows = rows(&Keymap::default().bind(Action::New, None));
+fn a_pair_with_its_first_key_unbound_shows_the_second_alone() {
+    let groups = groups(&Keymap::default().bind(Action::Sidebar, None));
 
-    assert_eq!(rows[3].0, "x/X");
-    assert_eq!(rows[3].1, "end or forget / end & forget, C-/ too");
+    assert_eq!(groups[1].1[4].keys, "l");
+    assert_eq!(groups[1].1[4].what, "focus the pane");
 }
 
 #[test]
-fn the_find_row_names_finding_and_renaming() {
-    assert_eq!(KEYS[7].0, "C-/ s/r");
-    assert_eq!(KEYS[7].1, "jump to a session by name / rename the card");
+fn a_pair_with_its_second_key_unbound_shows_the_first_alone() {
+    let groups = groups(&Keymap::default().bind(Action::Wider, None));
+
+    assert_eq!(groups[2].1[3].keys, "-");
+    assert_eq!(groups[2].1[3].what, "sidebar narrower");
 }
 
 #[test]
-fn the_find_row_without_rename_reads_as_before() {
-    let rows = rows(&Keymap::default().bind(Action::Rename, None));
+fn a_pair_with_both_keys_unbound_is_left_out() {
+    let groups = groups(
+        &Keymap::default()
+            .bind(Action::SwapLeft, None)
+            .bind(Action::SwapRight, None),
+    );
 
-    assert_eq!(rows[7].0, "C-/ s");
-    assert_eq!(rows[7].1, "jump to a session by part of its name");
+    assert_eq!(groups[2].1.len(), 3);
+    assert_eq!(groups[2].1[2].what, "sidebar narrower / wider");
 }
 
 #[test]
-fn the_find_row_without_find_names_renaming_alone() {
-    let rows = rows(&Keymap::default().bind(Action::Find, None));
+fn a_pair_of_rebound_keys_stays_on_one_row() {
+    let groups = groups(
+        &Keymap::default()
+            .bind(Action::Narrower, Some('['))
+            .bind(Action::Wider, Some(']')),
+    );
 
-    assert_eq!(rows[7].0, "C-/ r");
-    assert_eq!(rows[7].1, "rename the selected card");
+    assert_eq!(groups[2].1[3].keys, "[ ]");
+    assert_eq!(groups[2].1[3].what, "sidebar narrower / wider");
 }
 
 #[test]
-fn the_last_row_names_the_previous_session_and_sending_the_prefix() {
-    assert_eq!(KEYS[13].0, "C-/ C-//p");
-    assert_eq!(KEYS[13].1, "the previous session / send C-/ to the program");
+fn a_configured_prefix_names_the_previous_session_row() {
+    let groups = groups(&Keymap::default().with_prefix(']'));
+
+    assert_eq!(groups[0].1[4].keys, "C-]");
+    assert!(groups[0].1[4].prefixed);
 }
 
 #[test]
-fn the_last_row_without_send_prefix_names_the_previous_session_alone() {
-    let rows = rows(&Keymap::default().bind(Action::SendPrefix, None));
+fn a_configured_prefix_names_the_send_row() {
+    let groups = groups(&Keymap::default().with_prefix(']'));
 
-    assert_eq!(rows[13].0, "C-/ C-/");
-    assert_eq!(rows[13].1, "the previous session");
+    assert_eq!(groups[4].1[2].what, "send C-] to the program");
 }
 
 #[test]
-fn the_last_row_names_the_configured_send_prefix_key() {
-    let rows = rows(&Keymap::default().bind(Action::SendPrefix, Some('o')));
+fn the_space_prefix_is_written_by_its_symbol() {
+    let groups = groups(&Keymap::default().with_prefix(' '));
 
-    assert_eq!(rows[13].0, "C-/ C-//o");
+    assert_eq!(groups[0].1[4].keys, "C-\u{2423}");
+    assert_eq!(groups[4].1[2].what, "send C-\u{2423} to the program");
 }
 
 #[test]
-fn the_longest_prefix_keeps_every_row_within_the_narrowest_help() {
-    let rows = rows(&Keymap::default().with_prefix(' '));
+fn without_send_prefix_the_other_group_has_no_send_row() {
+    let groups = groups(&Keymap::default().bind(Action::SendPrefix, None));
 
-    assert!(widest(&rows) <= 57, "{rows:?}");
+    assert_eq!(groups[4].1.len(), 3);
+    assert_eq!(groups[4].1[2].what, "quit (asks if something runs)");
 }
 
 #[test]
-fn the_keys_hold_the_fourteen_rows_the_narrow_help_fits() {
-    assert_eq!(KEYS.len(), 14);
+fn two_columns_put_sessions_beside_layout() {
+    let lines = texts(&lines(&Keymap::default(), ACCENT, true));
+
+    assert_eq!(lines[0], format!("   SESSIONS{}LAYOUT", " ".repeat(30)));
 }
 
-fn owned((key, what): (&str, &str)) -> (String, String) {
-    (key.to_string(), what.to_string())
+#[test]
+fn two_columns_put_a_key_of_each_side_on_one_line() {
+    let lines = texts(&lines(&Keymap::default(), ACCENT, true));
+
+    assert_eq!(
+        lines[1],
+        format!(
+            "   n        start a session{}z        zoom to full screen / back",
+            " ".repeat(14)
+        )
+    );
 }
 
-fn widest(rows: &[(String, String)]) -> usize {
-    let keys = rows
+#[test]
+fn two_columns_stack_each_sides_groups_without_aligning_their_headings() {
+    let lines = texts(&lines(&Keymap::default(), ACCENT, true));
+
+    assert_eq!(
+        lines[11],
+        format!("   C-h      back to sidebar{}OTHER", " ".repeat(14))
+    );
+}
+
+#[test]
+fn two_columns_leave_no_trailing_space_where_the_right_side_is_blank() {
+    let lines = texts(&lines(&Keymap::default(), ACCENT, true));
+
+    assert_eq!(lines[5], "   C-/      previous session");
+}
+
+#[test]
+fn two_columns_end_with_a_blank_line_and_the_legend() {
+    let lines = lines(&Keymap::default(), ACCENT, true);
+    let texts = texts(&lines);
+
+    assert_eq!(texts.len(), 18);
+    assert_eq!(texts[16], "");
+    assert_eq!(texts[17], format!("   {}", text(&state::legend())));
+}
+
+#[test]
+fn one_column_stacks_every_group_in_order() {
+    let lines = texts(&lines(&Keymap::default(), ACCENT, false));
+
+    assert_eq!(lines.len(), 32);
+    assert_eq!(lines[0], "   SESSIONS");
+    assert_eq!(lines[1], "   n        start a session");
+    assert_eq!(lines[6], "");
+    assert_eq!(lines[7], "   MOVE");
+    assert_eq!(lines[14], "   LAYOUT");
+    assert_eq!(lines[20], "   FIND & EDIT");
+    assert_eq!(lines[25], "   OTHER");
+    assert_eq!(lines[29], "   q        quit (asks if something runs)");
+}
+
+#[test]
+fn a_key_after_the_prefix_is_bold_in_the_accent() {
+    let lines = lines(&Keymap::default(), ACCENT, false);
+
+    assert_eq!(
+        styled(&lines[15], "z"),
+        Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)
+    );
+}
+
+#[test]
+fn a_key_pressed_alone_is_plain_bold() {
+    let lines = lines(&Keymap::default(), ACCENT, false);
+
+    assert_eq!(
+        styled(&lines[8], "j k"),
+        Style::default().add_modifier(Modifier::BOLD)
+    );
+}
+
+#[test]
+fn what_a_key_does_is_dim() {
+    let lines = lines(&Keymap::default(), ACCENT, false);
+
+    assert_eq!(
+        styled(&lines[1], "start a session"),
+        Style::default().add_modifier(Modifier::DIM)
+    );
+}
+
+#[test]
+fn a_heading_is_bold() {
+    let lines = lines(&Keymap::default(), ACCENT, false);
+
+    assert_eq!(
+        styled(&lines[0], "SESSIONS"),
+        Style::default().add_modifier(Modifier::BOLD)
+    );
+}
+
+#[test]
+fn a_wide_key_keeps_the_column_of_what_it_does() {
+    let lines = texts(&lines(
+        &Keymap::default().bind(Action::Zoom, Some('\u{30ba}')),
+        ACCENT,
+        false,
+    ));
+
+    assert_eq!(
+        column_of(&lines, "zoom to full screen"),
+        column_of(&lines, "find a session by name")
+    );
+}
+
+#[test]
+fn the_space_prefix_keeps_the_column_of_what_its_row_does() {
+    let lines = texts(&lines(&Keymap::default().with_prefix(' '), ACCENT, false));
+
+    assert_eq!(
+        column_of(&lines, "previous session"),
+        column_of(&lines, "start a session")
+    );
+}
+
+#[test]
+fn the_title_names_the_prefix() {
+    assert_eq!(
+        text(&prefix_title(&Keymap::default(), ACCENT)),
+        " C-/ is the prefix "
+    );
+}
+
+#[test]
+fn the_title_draws_the_prefix_in_the_accent() {
+    assert_eq!(
+        styled(&prefix_title(&Keymap::default(), ACCENT), "C-/"),
+        Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)
+    );
+}
+
+#[test]
+fn the_title_names_the_space_prefix_by_its_symbol() {
+    assert_eq!(
+        text(&prefix_title(&Keymap::default().with_prefix(' '), ACCENT)),
+        " C-\u{2423} is the prefix "
+    );
+}
+
+#[test]
+fn the_footer_names_the_help_key_and_esc() {
+    assert_eq!(text(&footer(&Keymap::default())), " ? or Esc to close ");
+}
+
+#[test]
+fn the_footer_names_a_rebound_help_key() {
+    assert_eq!(
+        text(&footer(&Keymap::default().bind(Action::Help, Some('H')))),
+        " H or Esc to close "
+    );
+}
+
+#[test]
+fn the_footer_without_a_help_key_names_esc_alone() {
+    assert_eq!(
+        text(&footer(&Keymap::default().bind(Action::Help, None))),
+        " Esc to close "
+    );
+}
+
+fn keys(group: usize, row: usize) -> (&'static str, &'static str) {
+    let (_, keys, what) = &KEYS[group].1[row];
+    (*keys, *what)
+}
+
+fn default(group: usize, row: usize) -> (String, String) {
+    let (keys, what) = keys(group, row);
+    (keys.to_string(), what.to_string())
+}
+
+fn written(groups: &[(&str, Vec<Row>)], group: usize, row: usize) -> (String, String) {
+    let row = &groups[group].1[row];
+    let keys = if row.prefixed {
+        format!("C-/ {}", row.keys)
+    } else {
+        row.keys.clone()
+    };
+    (keys, row.what.clone())
+}
+
+fn text(line: &Line) -> String {
+    line.spans
         .iter()
-        .map(|(key, _)| key.width())
-        .max()
+        .map(|span| span.content.as_ref())
+        .collect()
+}
+
+fn texts(lines: &[Line]) -> Vec<String> {
+    lines.iter().map(text).collect()
+}
+
+fn styled(line: &Line, content: &str) -> Style {
+    line.spans
+        .iter()
+        .find(|span| span.content == content)
+        .map(|span| span.style)
         .unwrap_or_default()
-        .max(10);
-    rows.iter()
-        .map(|(_, what)| keys + 1 + what.width())
-        .max()
-        .unwrap_or_default()
+}
+
+fn column_of(lines: &[String], text: &str) -> usize {
+    let line = lines.iter().find(|line| line.contains(text)).unwrap();
+    line[..line.find(text).unwrap()].width()
 }

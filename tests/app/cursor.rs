@@ -85,7 +85,7 @@ fn the_help_view_shows_no_cursor_and_the_default_shape() {
 
     screen.prefixed('?');
 
-    screen.wait_until("the help", |shown| shows_titled(shown, "help"));
+    screen.wait_until("the help", |shown| shows_titled(shown, "harbour help"));
     assert_eq!(screen.cursor(), None);
     assert_eq!(screen.app.cursor_shape(), 0);
 }

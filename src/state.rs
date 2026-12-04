@@ -126,25 +126,19 @@ fn counted(lead: &str, counts: Counts, gap: &str) -> Line<'static> {
     Line::from(spans)
 }
 
-pub fn legend() -> Vec<Line<'static>> {
-    [
-        (State::Working, "working: thinking, or running a command"),
-        (
-            State::Blocked,
-            "blocked, waiting on you: the card says what for",
-        ),
-        (State::Idle, "idle, exited, or stopped"),
-        (
-            State::Unknown,
-            "status unknown: not Claude Code, or not written yet",
-        ),
-    ]
-    .into_iter()
-    .map(|(state, what)| {
-        Line::from(vec![
-            Span::styled(state.glyph(), state.style()),
-            Span::from(format!(" {what}")),
-        ])
-    })
-    .collect()
+pub fn legend() -> Line<'static> {
+    let mut spans = Vec::new();
+    for (state, what) in [
+        (State::Working, " working"),
+        (State::Blocked, " waiting on you"),
+        (State::Idle, " idle / exited"),
+        (State::Unknown, " unknown"),
+    ] {
+        if !spans.is_empty() {
+            spans.push(Span::from("   "));
+        }
+        spans.push(Span::styled(state.glyph(), state.style()));
+        spans.push(Span::styled(what, Modifier::DIM));
+    }
+    Line::from(spans)
 }

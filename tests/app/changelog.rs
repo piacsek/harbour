@@ -409,7 +409,7 @@ fn the_prefix_then_c_while_the_help_shows_closes_it_and_shows_the_changelog() {
     screen.prefixed('c');
 
     let shown = screen.draw();
-    assert!(!shows_titled(&shown, "help"), "{shown}");
+    assert!(!shows_titled(&shown, "harbour help"), "{shown}");
     assert!(shown.contains(" changelog "), "{shown}");
 }
 

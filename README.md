@@ -40,20 +40,27 @@ harbour config      # the settings file's path and where each setting comes from
 
 | Key | Action |
 |---|---|
-| `j/k J/K` | select / move the card down / up |
-| `Enter/C-l` | focus or resume; C-l in Claude Code: editor |
-| `C-h` | focus the sidebar; from an editor, Claude Code |
-| `n/x/X` | start / end or forget / end & forget, C-/ too |
-| `C-/ 1..9` | focus or resume that card; 9 the last |
-| `C-/ z` | zoom the session to the whole screen, or back |
-| `C-/ \ {}` | side by side (120+ columns); swap the halves |
-| `C-/ s/r` | jump to a session by name / rename the card |
-| `C-/ e` | show the next editor, one per directory |
-| `C-/ h/l` | focus the sidebar / the pane |
-| `C-/ -/=` | narrow / widen the sidebar by 2 columns |
-| `C-/ u/c` | Claude Code's usage / the changelog |
-| `C-/ ?/q` | this help / quit, asking while anything runs |
-| `C-/ C-//p` | the previous session / send C-/ to the program |
+| `n` | start a session |
+| `x` | end, or forget if ended |
+| `X` | end and forget |
+| `C-/ 1‥9` | jump to card (9 = last) |
+| `C-/ C-/` | previous session |
+| `j k` | select down / up |
+| `J K` | move card down / up |
+| `⏎  C-l` | focus or resume |
+| `C-h` | back to sidebar |
+| `C-/ h l` | sidebar / pane |
+| `C-/ z` | zoom to full screen / back |
+| `C-/ \` | side by side (120+ cols) |
+| `C-/ { }` | swap the halves |
+| `C-/ - =` | sidebar narrower / wider |
+| `C-/ s` | find a session by name |
+| `C-/ r` | rename the card |
+| `C-/ e` | next editor (one per dir) |
+| `C-/ u` | Claude Code usage |
+| `C-/ c` | changelog |
+| `C-/ p` | send C-/ to the program |
+| `C-/ q` | quit (asks if something runs) |
 
 `n` picks the directory with fzf, from the directory harbour was opened in and the ones
 zoxide ranks; `HARBOUR_DIR_PICKER` names another picker. Without fzf, sessions start in the
