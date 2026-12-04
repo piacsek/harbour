@@ -3,10 +3,11 @@ use harbour::app::App;
 use harbour::footer;
 use harbour::hints;
 use harbour::keymap::Keymap;
+use harbour::picker::Picker;
 use ratatui::style::{Color, Modifier};
 use ratatui::text::Line;
 
-use crate::{Screen, reading_agent, region, script};
+use crate::{Screen, directory, reading_agent, region, script};
 
 const ACCENT: Color = Color::Magenta;
 
@@ -114,6 +115,66 @@ fn without_hints_no_bar_shows() {
     let shown = screen.draw();
 
     assert!(!shown.contains(&sidebar_hints(38)), "{shown}");
+}
+
+#[test]
+fn under_a_question_the_bottom_border_shows_the_way_to_the_help() {
+    let mut screen = started(App::new(reading_agent()));
+
+    screen.press('x');
+
+    let shown = screen.wait_for("End? y/n");
+    assert!(
+        row(&region(&shown, 0, 40), 19).contains("? help"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn under_a_failure_the_bottom_border_shows_the_way_to_the_help() {
+    let mut screen = started(App::new(reading_agent()));
+
+    screen.prefixed('w');
+
+    let shown = screen.wait_for("does nothing");
+    assert!(
+        row(&region(&shown, 0, 40), 19).contains("? help"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_rename_popup_hides_the_bar() {
+    let mut screen = started(App::new(reading_agent()));
+
+    screen.prefixed('r');
+
+    let shown = screen.wait_for(" rename ");
+    assert!(!row(&shown, 18).contains(" n new"), "{shown}");
+}
+
+#[test]
+fn the_directory_picker_hides_the_bar() {
+    let picker = script("echo 'acme picker' >&2; exec sleep 600");
+    let mut screen = Screen::picking(script("exec sleep 600"), Picker::Command(picker));
+
+    screen.press('n');
+
+    let shown = screen.wait_for("acme picker");
+    assert!(!row(&shown, 18).contains(" n new"), "{shown}");
+}
+
+#[test]
+fn without_hints_the_cards_draw_on_the_sidebars_last_row() {
+    let mut screen = started(App::new(reading_agent()).without_hints());
+
+    screen.resize(120, 5);
+
+    let shown = screen.draw();
+    assert!(
+        row(&region(&shown, 0, 40), 3).contains(&directory()),
+        "{shown}"
+    );
 }
 
 fn started(app: App) -> Screen {

@@ -39,8 +39,9 @@ whatever has focus, styled like the help box.
   it as before.
 - Mine: the prefix is written as the help box writes it (`C-␣` for `C-Space`), so the bar and the
   box agree.
-- Mine: a question or a failure covers the bar, as it covers the cards' bottom rows, so `n new`
-  never shows under a yes-or-no question.
+- Mine: the bar hides while a question, a failure, the rename popup, the picker or finder, or the
+  usage popup is open, since its keys would go to them; the bottom border shows ` C-/ ? help `
+  again meanwhile, and the bar's row stays out of the cards so they do not jump.
 - Mine: the bar shows only while the sidebar's inside is at least 3 rows high, so the cards keep
   2 rows (a card's title and its state line); with no session it sits under the sidebar's
   "press n" line.
@@ -77,7 +78,8 @@ A CJK title never reaches this row: it holds only keys and fixed words.
 | zoomed | none |
 | side by side | none |
 | no session yet | sidebar hints under the "press n" line |
-| a question or a failure on the sidebar | covered by it |
+| a question or a failure on the sidebar | hidden; the border shows ` C-/ ? help ` |
+| the rename popup, the picker or finder, the usage popup | hidden; the border shows ` C-/ ? help ` |
 | sidebar inside 1 or 2 rows high | none |
 | `hints = false` | none; the row goes to the cards and the border shows ` C-/ ? help ` again |
 
@@ -102,6 +104,9 @@ A CJK title never reaches this row: it holds only keys and fixed words.
   so the three tests of it in `tests/app/marks.rs` now run with the bar off.
 - The bar needs the sidebar's inside to be 3 rows: at 2, `cards::a_terminal_too_short_for_one_card_shows_the_top_of_the_selected_one`
   showed the selected card losing its state line to the bar, so the cards keep 2 rows.
+- Review round 1: the bar hides under a question, a failure and every popup that takes the keys,
+  and the border's hint comes back meanwhile; the border tests of `tests/app/marks.rs` all run
+  with the bar off, and a test proves `hints = false` gives the row back to the cards.
 - `help::prefix` and `help::key_style` became `pub` so the bar writes and styles keys as the box
   does (`C-␣` for `C-Space`).
 - Every screenshot showing the sidebar was rerendered, and `docs/help.png` for the usage line.

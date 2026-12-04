@@ -130,7 +130,11 @@ fn without_hints_the_way_to_the_help_is_dimmed() {
 
 #[test]
 fn the_narrowest_sidebar_gives_the_way_to_the_help_up_for_the_version() {
-    let mut screen = started(App::new(reading_agent()).with_sidebar_width(15));
+    let mut screen = started(
+        App::new(reading_agent())
+            .with_sidebar_width(15)
+            .without_hints(),
+    );
 
     let shown = screen.draw();
 
@@ -149,7 +153,8 @@ fn the_version_shows_alone_when_the_way_to_the_help_cannot_fit_beside_it() {
     let mut screen = started(
         App::new(reading_agent())
             .with_keymap(keymap)
-            .with_sidebar_width(15),
+            .with_sidebar_width(15)
+            .without_hints(),
     );
 
     let shown = screen.draw();
@@ -186,7 +191,11 @@ fn without_hints_the_way_to_the_help_names_the_configured_prefix_and_help_key() 
 #[test]
 fn the_way_to_the_help_is_left_out_while_help_is_unbound() {
     let keymap = Keymap::default().bind(Action::Help, None);
-    let mut screen = started(App::new(reading_agent()).with_keymap(keymap));
+    let mut screen = started(
+        App::new(reading_agent())
+            .with_keymap(keymap)
+            .without_hints(),
+    );
 
     let shown = screen.draw();
 

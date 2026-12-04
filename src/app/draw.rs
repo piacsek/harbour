@@ -87,11 +87,17 @@ impl App {
             None
         };
         let inside = sidebar_block.inner(sidebar);
-        let hint_bar = (self.hints && inside.height >= 3).then(|| Rect {
+        let hint_row = (self.hints && inside.height >= 3).then(|| Rect {
             y: inside.bottom() - 1,
             height: 1,
             ..inside
         });
+        let covered = self.asking.is_some()
+            || self.failed.is_some()
+            || self.renaming()
+            || self.picking.is_some()
+            || self.usage_open();
+        let hint_bar = hint_row.filter(|_| !covered);
         let bottoms = match sidebar_mark {
             Some(mark) => vec![mark],
             None => footer::fitted(
@@ -105,7 +111,7 @@ impl App {
         }
         let below_rows = sidebar_block.inner(sidebar);
         let card_rows = Rect {
-            height: below_rows.height - u16::from(hint_bar.is_some()),
+            height: below_rows.height - u16::from(hint_row.is_some()),
             ..below_rows
         };
         let beside = self
