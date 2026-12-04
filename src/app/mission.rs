@@ -8,9 +8,10 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph, Wrap};
 
 use super::previous::Card;
-use super::{App, UNFOCUSED_BORDER, remember};
-use crate::mission::{MOST, Move, footer, label, step, tiles, title};
-use crate::state::State;
+use super::{App, remember};
+use crate::card::Ended;
+use crate::mission::{MOST, Move, border, footer, label, note, step, tiles, title};
+use crate::state::{Counts, State};
 use crate::text::fit;
 
 impl App {
@@ -105,7 +106,13 @@ impl App {
         Line::from(spans).centered()
     }
 
-    pub(super) fn draw_mission(&self, frame: &mut Frame, now: Instant) -> bool {
+    pub(super) fn draw_mission(
+        &self,
+        frame: &mut Frame,
+        now: Instant,
+        counts: Counts,
+        ended: &[Option<Ended>],
+    ) -> bool {
         let Some(selected) = self.tile() else {
             return false;
         };
@@ -115,7 +122,7 @@ impl App {
             height: 1.min(area.height),
             ..area
         };
-        frame.render_widget(title(self.nerd_font, self.accent, room), top);
+        frame.render_widget(title(self.nerd_font, self.accent, counts, room), top);
         let bottom = Rect {
             y: area.bottom().saturating_sub(1),
             height: 1.min(area.height.saturating_sub(1)),
@@ -131,35 +138,37 @@ impl App {
             let Some(entry) = self.sessions.get(index) else {
                 continue;
             };
+            let headline = self.headline_of(index);
+            let width = usize::from(tile.width.saturating_sub(2));
+            let named = headline
+                .as_ref()
+                .map(|headline| label(index + 1, headline, width, &self.colors, self.nerd_font))
+                .unwrap_or_default();
             let state = State::of(entry.ended(), entry.record.as_ref());
-            let shown_title = self.title_of(index).unwrap_or_default();
-            let named = label(
-                index + 1,
-                state,
-                &shown_title,
-                usize::from(tile.width.saturating_sub(2)),
-            );
-            let mut block = Block::bordered().border_type(UNFOCUSED_BORDER).title(named);
-            if index == selected {
-                block = block
-                    .border_style(Modifier::BOLD)
-                    .title_style(Modifier::BOLD);
-            }
+            let (kind, style) = border(state, index == selected, self.accent);
+            let noted = headline
+                .as_ref()
+                .filter(|_| tile.height >= 2)
+                .map(|headline| note(headline, ended.get(index).and_then(Option::as_ref), width))
+                .unwrap_or_default();
+            let block = Block::bordered()
+                .border_type(kind)
+                .border_style(style)
+                .title(named)
+                .title_bottom(noted);
             let inside = block.inner(tile);
             frame.render_widget(block, tile);
             match &entry.session {
-                Some(session) => {
-                    session.draw_tail(inside, frame.buffer_mut(), now);
-                    if entry.exited_at.is_some() {
-                        frame
-                            .buffer_mut()
-                            .set_style(inside, Style::new().add_modifier(Modifier::DIM));
-                    }
-                }
+                Some(session) => session.draw_tail(inside, frame.buffer_mut(), now),
                 None => frame.render_widget(
                     Paragraph::new(remember::pane(entry.why)).wrap(Wrap { trim: false }),
                     inside,
                 ),
+            }
+            if matches!(state, State::Idle | State::Exited) {
+                frame
+                    .buffer_mut()
+                    .set_style(inside, Style::new().add_modifier(Modifier::DIM));
             }
         }
         true

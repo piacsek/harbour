@@ -70,7 +70,9 @@ file under `plans/`; its time and tokens are a row of [`plans/metrics.md`](plans
 | 60 | [groundwork so harbour can run agents other than Claude Code](plans/phase-60-agent-groundwork.md) | [v0.50.1](https://github.com/piacsek/harbour/releases/tag/v0.50.1) |
 | 61 | [the sidebar shows the most-used keys at the bottom](plans/phase-61-hint-bar.md) | [v0.51.0](https://github.com/piacsek/harbour/releases/tag/v0.51.0) |
 | 62 | [Codex sessions show in the sidebar with their title, directory and state](plans/phase-62-codex-cards.md) | |
-| 63 | [Mission Control: every session as a live tile on one screen](plans/phase-63-mission-control.md) | |
+| 63 | [Mission Control: every session as a live tile on one screen](plans/phase-63-mission-control.md) | [v0.52.0](https://github.com/piacsek/harbour/releases/tag/v0.52.0) |
+| 64 | [Mission Control tiles show each session's repository, branch and time](plans/phase-64-tile-headlines.md) | [v0.53.0](https://github.com/piacsek/harbour/releases/tag/v0.53.0) |
+| 65 | [Mission Control tiles show at a glance which sessions wait on you](plans/phase-65-tile-states.md) | |
 
 ## Backlog
 

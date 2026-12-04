@@ -1,9 +1,13 @@
-use harbour::icons;
-use harbour::mission::{Move, footer, grid, label, step, tiles, title};
-use harbour::state::State;
-use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier};
-use ratatui::text::Line;
+use harbour::card::Ended;
+use harbour::facts::Colors;
+use harbour::icons::{self, BRANCH, REPOSITORY};
+use harbour::mission::{Move, border, footer, grid, label, note, step, tiles, title};
+use harbour::state::{Counts, State};
+use harbour::zoom::Headline;
+use ratatui::layout::{Alignment, Rect};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::BorderType;
 
 #[test]
 fn one_or_two_sessions_sit_side_by_side() {
@@ -61,23 +65,26 @@ fn only_the_first_nine_sessions_get_a_tile() {
 #[test]
 fn a_wide_label_holds_the_number_the_dot_and_the_title() {
     assert_eq!(
-        text(&label(1, State::Working, "api-fix", 44)),
+        text(&plain(1, &titled(State::Working, "api-fix"), 44)),
         " 1 ● api-fix "
     );
 }
 
 #[test]
 fn the_dot_takes_its_states_colour() {
-    let shown = label(2, State::Blocked, "billing", 44);
+    let shown = plain(2, &titled(State::Blocked, "billing"), 44);
 
-    assert_eq!(shown.spans[1].content, "◉");
-    assert_eq!(shown.spans[1].style, State::Blocked.style());
+    assert_eq!(span(&shown, "◉").style, State::Blocked.style());
 }
 
 #[test]
 fn a_long_title_is_cut_to_the_room() {
     assert_eq!(
-        text(&label(2, State::Working, "Fix the flaky retry test", 12)),
+        text(&plain(
+            2,
+            &titled(State::Working, "Fix the flaky retry test"),
+            12
+        )),
         " 2 ● Fix t… "
     );
 }
@@ -85,34 +92,90 @@ fn a_long_title_is_cut_to_the_room() {
 #[test]
 fn a_cjk_title_is_cut_between_wide_characters() {
     assert_eq!(
-        text(&label(3, State::Idle, "修复不稳定的重试测试", 12)),
+        text(&plain(3, &titled(State::Idle, "修复不稳定的重试测试"), 12)),
         " 3 ○ 修复… "
     );
 }
 
 #[test]
 fn six_columns_hold_the_number_and_the_dot() {
-    assert_eq!(text(&label(4, State::Working, "api-fix", 6)), " 4 ● ");
+    assert_eq!(
+        text(&plain(4, &titled(State::Working, "api-fix"), 6)),
+        " 4 ● "
+    );
 }
 
 #[test]
 fn five_columns_hold_the_number_and_the_dot() {
-    assert_eq!(text(&label(4, State::Working, "api-fix", 5)), " 4 ● ");
+    assert_eq!(
+        text(&plain(4, &titled(State::Working, "api-fix"), 5)),
+        " 4 ● "
+    );
 }
 
 #[test]
 fn seven_columns_hold_an_ellipsis_of_the_title() {
-    assert_eq!(text(&label(4, State::Working, "api-fix", 7)), " 4 ● … ");
+    assert_eq!(
+        text(&plain(4, &titled(State::Working, "api-fix"), 7)),
+        " 4 ● … "
+    );
 }
 
 #[test]
 fn four_columns_hold_the_number_alone() {
-    assert_eq!(text(&label(5, State::Working, "api-fix", 4)), " 5 ");
+    assert_eq!(
+        text(&plain(5, &titled(State::Working, "api-fix"), 4)),
+        " 5 "
+    );
 }
 
 #[test]
 fn two_columns_hold_no_label() {
-    assert_eq!(text(&label(6, State::Working, "api-fix", 2)), "");
+    assert_eq!(text(&plain(6, &titled(State::Working, "api-fix"), 2)), "");
+}
+
+#[test]
+fn a_wide_label_holds_the_place_and_the_time_after_the_title() {
+    assert_eq!(
+        text(&plain(1, &fixing(), 44)),
+        " 1 ● api-fix  acme/api · fix-auth  4m "
+    );
+}
+
+#[test]
+fn a_narrow_label_cuts_the_place_first() {
+    assert_eq!(text(&plain(1, &fixing(), 24)), " 1 ● api-fix  acme…  4m ");
+}
+
+#[test]
+fn a_narrower_label_drops_the_place_then_cuts_the_title() {
+    assert_eq!(text(&plain(1, &fixing(), 14)), " 1 ● api…  4m ");
+}
+
+#[test]
+fn the_repository_and_branch_take_their_colours_and_the_time_is_dimmed() {
+    let colors = Colors {
+        repository: Color::Red,
+        branch: Color::Green,
+        pull_request: Color::Cyan,
+    };
+
+    let shown = label(1, &fixing(), 44, &colors, false);
+
+    let repository = span(&shown, "acme/api");
+    let branch = span(&shown, "fix-auth");
+    let age = span(&shown, "4m");
+    assert_eq!(repository.style.fg, Some(Color::Red));
+    assert_eq!(branch.style.fg, Some(Color::Green));
+    assert_eq!(age.style.add_modifier, Modifier::DIM);
+}
+
+#[test]
+fn with_a_nerd_font_the_place_shows_its_glyphs() {
+    assert_eq!(
+        text(&label(1, &fixing(), 44, &Colors::default(), true)),
+        format!(" 1 ● api-fix  {REPOSITORY} acme/api {BRANCH} fix-auth  4m ")
+    );
 }
 
 #[test]
@@ -158,23 +221,184 @@ fn a_narrow_footer_drops_hints_from_the_right() {
 
 #[test]
 fn the_title_names_mission_control_after_the_icon_in_the_accent() {
-    let shown = title(false, Color::Magenta, 40);
+    let shown = title(false, Color::Magenta, Counts::default(), 40);
 
-    assert_eq!(text(&shown), " ≈ mission control");
+    assert_eq!(text(&shown), " ≈ mission control ");
     assert_eq!(shown.spans[1].style.fg, Some(Color::Magenta));
 }
 
 #[test]
 fn with_a_nerd_font_the_title_shows_the_anchor() {
     assert_eq!(
-        text(&title(true, Color::Cyan, 40)),
-        format!(" {} mission control", icons::ANCHOR)
+        text(&title(true, Color::Cyan, Counts::default(), 40)),
+        format!(" {} mission control ", icons::ANCHOR)
     );
 }
 
 #[test]
 fn a_narrow_title_keeps_the_icon_alone() {
-    assert_eq!(text(&title(false, Color::Cyan, 10)), " ≈");
+    assert_eq!(
+        text(&title(false, Color::Cyan, Counts::default(), 10)),
+        " ≈ "
+    );
+}
+
+#[test]
+fn the_title_counts_the_sessions_by_dot_after_the_name() {
+    assert_eq!(
+        text(&title(false, Color::Cyan, waiting_two(), 40)),
+        " ≈ mission control ● 1 ◉ 2 "
+    );
+}
+
+#[test]
+fn a_narrow_title_drops_the_name_before_the_counts() {
+    assert_eq!(
+        text(&title(false, Color::Cyan, waiting_two(), 12)),
+        " ≈ ● 1 ◉ 2 "
+    );
+}
+
+#[test]
+fn a_working_tile_has_a_plain_border() {
+    let (kind, style) = border(State::Working, false, Color::Cyan);
+    assert_eq!(kind, BorderType::Plain);
+    assert_eq!(style, Style::new());
+}
+
+#[test]
+fn an_unknown_tile_has_a_plain_border() {
+    let (kind, style) = border(State::Unknown, false, Color::Cyan);
+    assert_eq!(kind, BorderType::Plain);
+    assert_eq!(style, Style::new());
+}
+
+#[test]
+fn a_waiting_tile_has_a_heavy_border_in_the_waiting_colour() {
+    let (kind, style) = border(State::Blocked, false, Color::Cyan);
+    assert_eq!(kind, BorderType::Thick);
+    assert_eq!(style, State::Blocked.style());
+}
+
+#[test]
+fn an_idle_tile_has_a_dimmed_plain_border() {
+    let (kind, style) = border(State::Idle, false, Color::Cyan);
+    assert_eq!(kind, BorderType::Plain);
+    assert_eq!(style, Style::new().add_modifier(Modifier::DIM));
+}
+
+#[test]
+fn an_exited_tile_has_a_dimmed_plain_border() {
+    let (kind, style) = border(State::Exited, false, Color::Cyan);
+    assert_eq!(kind, BorderType::Plain);
+    assert_eq!(style, Style::new().add_modifier(Modifier::DIM));
+}
+
+#[test]
+fn a_selected_tile_has_a_bold_border_in_the_accent() {
+    let (kind, style) = border(State::Idle, true, Color::Magenta);
+    assert_eq!(kind, BorderType::Plain);
+    assert_eq!(
+        style,
+        Style::new().fg(Color::Magenta).add_modifier(Modifier::BOLD)
+    );
+}
+
+#[test]
+fn a_selected_waiting_tile_keeps_its_heavy_border_in_the_accent() {
+    let (kind, style) = border(State::Blocked, true, Color::Magenta);
+    assert_eq!(kind, BorderType::Thick);
+    assert_eq!(
+        style,
+        Style::new().fg(Color::Magenta).add_modifier(Modifier::BOLD)
+    );
+}
+
+#[test]
+fn a_waiting_tiles_note_says_it_waits_on_you_at_the_right() {
+    let shown = note(&titled(State::Blocked, "billing"), None, 40);
+    assert_eq!(text(&shown), " waiting on you ");
+    assert_eq!(shown.alignment, Some(Alignment::Right));
+}
+
+#[test]
+fn an_idle_tiles_note_says_how_long_it_has_been_idle() {
+    let mut idle = titled(State::Idle, "scratch");
+    idle.age = Some("2h".to_string());
+    assert_eq!(text(&note(&idle, None, 40)), " idle 2h ");
+}
+
+#[test]
+fn an_idle_tiles_note_with_no_time_says_idle() {
+    assert_eq!(
+        text(&note(&titled(State::Idle, "scratch"), None, 40)),
+        " idle "
+    );
+}
+
+#[test]
+fn an_exited_tiles_note_says_exited() {
+    let mut exited = titled(State::Exited, "scratch");
+    exited.age = Some("5m".to_string());
+    assert_eq!(
+        text(&note(&exited, Some(&Ended::Exited(String::new())), 40)),
+        " exited "
+    );
+}
+
+#[test]
+fn a_tile_that_exited_with_a_code_shows_it_in_red() {
+    let shown = note(
+        &titled(State::Exited, "scratch"),
+        Some(&Ended::Exited(" 1".to_string())),
+        40,
+    );
+    assert_eq!(text(&shown), " exited 1 ");
+    assert_eq!(span(&shown, "exited 1").style.fg, Some(Color::Red));
+}
+
+#[test]
+fn a_stopped_tiles_note_says_stopped() {
+    assert_eq!(
+        text(&note(
+            &titled(State::Exited, "scratch"),
+            Some(&Ended::Stopped("Stopped.")),
+            40
+        )),
+        " stopped "
+    );
+}
+
+#[test]
+fn a_working_tile_has_no_note() {
+    assert_eq!(
+        text(&note(&titled(State::Working, "api-fix"), None, 40)),
+        ""
+    );
+}
+
+#[test]
+fn an_unknown_tile_has_no_note() {
+    assert_eq!(
+        text(&note(&titled(State::Unknown, "api-fix"), None, 40)),
+        ""
+    );
+}
+
+#[test]
+fn a_note_wider_than_the_room_is_left_out() {
+    assert_eq!(
+        text(&note(&titled(State::Blocked, "billing"), None, 15)),
+        ""
+    );
+}
+
+#[test]
+fn a_note_as_wide_as_the_room_shows_whole() {
+    assert_eq!(
+        text(&note(&titled(State::Blocked, "billing"), None, 16)),
+        " waiting on you "
+    );
 }
 
 fn text(line: &Line) -> String {
@@ -182,4 +406,44 @@ fn text(line: &Line) -> String {
         .iter()
         .map(|span| span.content.as_ref())
         .collect()
+}
+
+fn plain(number: usize, headline: &Headline, room: usize) -> Line<'static> {
+    label(number, headline, room, &Colors::default(), false)
+}
+
+fn titled(state: State, title: &str) -> Headline {
+    Headline {
+        state,
+        title: title.to_string(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    }
+}
+
+fn fixing() -> Headline {
+    Headline {
+        state: State::Working,
+        title: "api-fix".to_string(),
+        repository: "acme/api".to_string(),
+        branch: Some("fix-auth".to_string()),
+        age: Some("4m".to_string()),
+    }
+}
+
+fn span<'a>(line: &'a Line<'static>, content: &str) -> &'a Span<'static> {
+    line.spans
+        .iter()
+        .find(|span| span.content == content)
+        .unwrap()
+}
+
+fn waiting_two() -> Counts {
+    Counts {
+        blocked: 2,
+        working: 1,
+        idle: 0,
+        unknown: 0,
+    }
 }

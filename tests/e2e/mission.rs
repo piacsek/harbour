@@ -1,4 +1,5 @@
 use harbour::mission;
+use harbour::state::Counts;
 use ratatui::style::Color;
 use ratatui::text::Line;
 
@@ -14,7 +15,7 @@ fn the_prefix_then_m_in_the_demo_shows_every_session_as_a_tile() {
 
     server.send_keys(&["C-/", "m"]);
 
-    let heading = text(&mission::title(false, Color::Cyan, 160));
+    let heading = text(&mission::title(false, Color::Cyan, Counts::default(), 160));
     let footer = text(&mission::footer(160));
     let screen = server.wait_for_screen_all(&[
         &heading,

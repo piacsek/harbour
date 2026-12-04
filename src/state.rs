@@ -106,10 +106,20 @@ pub fn sidebar_title(
     nerd_font: bool,
     accent: Color,
 ) -> Line<'static> {
+    named_title("harbour", counts, width, nerd_font, accent)
+}
+
+pub fn named_title(
+    name: &str,
+    counts: Counts,
+    width: usize,
+    nerd_font: bool,
+    accent: Color,
+) -> Line<'static> {
     let icon = Span::styled(if nerd_font { icons::ANCHOR } else { "≈" }, accent);
     let iconed = |rest: &str| vec![Span::from(" "), icon.clone(), Span::from(rest.to_string())];
     let mut fitting = [
-        tallied(iconed(" harbour "), counts, " "),
+        tallied(iconed(&format!(" {name} ")), counts, " "),
         tallied(iconed(" "), counts, " "),
         tallied(iconed(" "), counts, ""),
     ]

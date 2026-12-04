@@ -50,14 +50,7 @@ impl Card {
                 .filter(|text| !text.is_empty())
         };
         let doing = match (ended, state) {
-            (Some(Ended::Exited(note)), _) => {
-                let style = if note.is_empty() {
-                    Style::default().add_modifier(Modifier::DIM)
-                } else {
-                    Style::default().fg(Color::Red)
-                };
-                Some((format!("exited{note}"), style))
-            }
+            (Some(Ended::Exited(note)), _) => Some(exited(&note)),
             (Some(Ended::Stopped(why)), _) => Some((
                 why.to_string(),
                 Style::default().add_modifier(Modifier::DIM),
@@ -305,6 +298,15 @@ fn items(cards: &[Card]) -> Vec<Item> {
         top += STEP;
     }
     items
+}
+
+pub fn exited(note: &str) -> (String, Style) {
+    let style = if note.is_empty() {
+        Style::default().add_modifier(Modifier::DIM)
+    } else {
+        Style::default().fg(Color::Red)
+    };
+    (format!("exited{note}"), style)
 }
 
 pub fn age(elapsed: Duration) -> String {

@@ -3,19 +3,25 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use harbour::app::App;
+use harbour::card::Ended;
+use harbour::facts::Colors;
 use harbour::handoff::Verb;
 use harbour::mission;
-use harbour::state::State;
+use harbour::state::{Counts, State};
+use harbour::zoom::Headline;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
 use ratatui::text::Line;
+use ratatui::widgets::BorderType;
 
 use crate::directory::{cwd, recording_agent, repository, write_transcript};
 use crate::grouping::cycling;
 use crate::handing::answering;
 use crate::handoff::{file, harbour, soon, start_in};
 use crate::remembering::{ID, Scratch, TITLE};
+use crate::status::{showing, watching, written};
 use crate::zoom::corners;
+use crate::zoom_border::{Claude, started};
 use crate::{
     Screen, in_order, needs_a_terminal, pane_corner, raw_reader, script, settled, sized_agent,
 };
@@ -36,6 +42,30 @@ fn the_prefix_then_m_shows_a_tile_for_every_session_in_place_of_the_sidebar() {
     );
     assert!(
         shown.contains(&label(3, State::Unknown, "acme-home 3")),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_tiles_top_border_shows_its_repository_branch_and_time_after_the_title() {
+    let claude = Claude::new("Fix the login");
+    let mut screen = Screen::of(claude.app());
+    started(&mut screen);
+
+    mission(&mut screen);
+
+    let shown = screen.draw();
+    let border = shown.lines().nth(1).unwrap_or_default();
+    assert!(
+        in_order(
+            border,
+            &[
+                &label(1, State::Working, "Fix the login"),
+                "acme-api",
+                "main",
+                "3m"
+            ]
+        ),
         "{shown}"
     );
 }
@@ -388,6 +418,170 @@ fn a_selected_card_regrouped_past_the_ninth_tile_hands_the_selection_to_the_firs
     assert!(shown.contains("▌ · acme-one 1"), "{shown}");
 }
 
+#[test]
+fn a_waiting_tile_has_a_heavy_border_in_the_waiting_colour_and_the_selected_one_in_the_accent() {
+    let registry = tempfile::tempdir().unwrap();
+    let accent = Color::Magenta;
+    let mut screen = showing(
+        App::new(written(registry.path(), r#"{"status":"waiting"}"#))
+            .with_registry(registry.path().to_path_buf())
+            .with_accent(accent),
+    );
+    screen.press('n');
+    screen.wait_for("acme agent registered");
+    screen.press('n');
+    mission(&mut screen);
+    let both = Counts {
+        blocked: 2,
+        ..Counts::default()
+    };
+    screen.wait_for(&text(&mission::title(false, accent, both, 120)));
+
+    screen.press('2');
+
+    let shown = screen.draw();
+    let heavy = BorderType::Thick.to_border_set().top_left;
+    let second = mission::tiles(Rect::new(0, 1, 120, 18), 2)[1].x;
+    assert_eq!(screen.cell(0, 1).symbol(), heavy, "{shown}");
+    assert_eq!(
+        Some(screen.cell(0, 1).fg),
+        State::Blocked.style().fg,
+        "{shown}"
+    );
+    assert_eq!(screen.cell(second, 1).symbol(), heavy, "{shown}");
+    assert_eq!(screen.cell(second, 1).fg, accent, "{shown}");
+}
+
+#[test]
+fn a_waiting_tiles_bottom_border_says_it_waits_on_you() {
+    let registry = tempfile::tempdir().unwrap();
+    let mut screen = watching(
+        registry.path(),
+        written(registry.path(), r#"{"status":"waiting"}"#),
+    );
+    screen.press('n');
+    screen.wait_for("◉ ");
+    mission(&mut screen);
+
+    let waiting = Headline {
+        state: State::Blocked,
+        title: String::new(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    };
+    let note = text(&mission::note(&waiting, None, 200));
+    let shown = screen.wait_for(&note);
+    let bottom = shown.lines().nth(18).unwrap_or_default();
+    assert!(bottom.contains(&note), "{shown}");
+}
+
+#[test]
+fn an_idle_sessions_tile_shows_its_last_screen_dimmed() {
+    let registry = tempfile::tempdir().unwrap();
+    let mut screen = watching(
+        registry.path(),
+        written(registry.path(), r#"{"status":"idle"}"#),
+    );
+    screen.press('n');
+    screen.wait_for("○ ");
+    mission(&mut screen);
+
+    let shown = screen.wait_for("acme agent registered");
+    assert!(
+        screen.cell(1, 2).modifier.contains(Modifier::DIM),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_stopped_cards_tile_is_dimmed() {
+    let scratch = Scratch::new();
+    scratch.remember(ID, TITLE, 0);
+    scratch.transcript(ID, r#"{"type":"user","message":{}}"#);
+    let mut screen = scratch.watching(script("exec sleep 600"));
+    screen.wait_for(TITLE);
+
+    mission(&mut screen);
+
+    let shown = screen.wait_for("Stopped.");
+    assert!(
+        screen.cell(1, 2).modifier.contains(Modifier::DIM),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_title_bar_counts_the_sessions_by_dot() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+
+    mission(&mut screen);
+
+    let unknown = Counts {
+        unknown: 3,
+        ..Counts::default()
+    };
+    let counted = text(&mission::title(false, Color::Cyan, unknown, 120));
+    let shown = screen.wait_for(&heading());
+    assert!(shown.starts_with(&counted), "{shown}");
+}
+
+#[test]
+fn a_tile_that_exited_with_a_code_shows_it_on_its_bottom_border() {
+    let mut screen = Screen::new(script("echo 'acme agent failed'; exit 1"));
+    screen.press('n');
+    screen.wait_for("exited 1");
+
+    mission(&mut screen);
+
+    let exited = Headline {
+        state: State::Exited,
+        title: String::new(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    };
+    let note = text(&mission::note(
+        &exited,
+        Some(&Ended::Exited(" 1".to_string())),
+        200,
+    ));
+    let shown = screen.wait_for(&note);
+    let bottom = shown.lines().nth(18).unwrap_or_default();
+    assert!(bottom.contains(&note), "{shown}");
+}
+
+#[test]
+fn a_one_row_tile_leaves_its_note_out() {
+    let registry = tempfile::tempdir().unwrap();
+    let mut screen = watching(
+        registry.path(),
+        written(registry.path(), r#"{"status":"waiting"}"#),
+    );
+    screen.press('n');
+    screen.wait_for("◉ ");
+    mission(&mut screen);
+
+    screen.resize(120, 3);
+
+    let waiting = Headline {
+        state: State::Blocked,
+        title: String::new(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    };
+    let note = text(&mission::note(&waiting, None, 200));
+    let shown = screen.draw();
+    let row = shown.lines().nth(1).unwrap_or_default();
+    assert!(
+        row.contains(&label(1, State::Blocked, "acme-home 1")),
+        "{shown}"
+    );
+    assert!(!row.contains(&note), "{shown}");
+}
+
 fn mission(screen: &mut Screen) {
     screen.prefixed('m');
 }
@@ -412,7 +606,7 @@ fn lined_agent(scratch: &Path) -> Vec<String> {
 }
 
 fn heading() -> String {
-    text(&mission::title(false, Color::Cyan, 120))
+    text(&mission::title(false, Color::Cyan, Counts::default(), 120))
 }
 
 fn footer() -> String {
@@ -420,7 +614,20 @@ fn footer() -> String {
 }
 
 fn label(number: usize, state: State, title: &str) -> String {
-    text(&mission::label(number, state, title, 200))
+    let headline = Headline {
+        state,
+        title: title.to_string(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    };
+    text(&mission::label(
+        number,
+        &headline,
+        200,
+        &Colors::default(),
+        false,
+    ))
 }
 
 fn text(line: &Line) -> String {
