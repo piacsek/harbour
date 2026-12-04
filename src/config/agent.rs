@@ -18,6 +18,7 @@ pub(super) fn parse_agent(name: &str) -> Result<Agent, String> {
 pub(super) fn chosen(
     variable: Option<Setting<Vec<String>>>,
     written: Option<Agent>,
+    command: Option<&Setting<Vec<String>>>,
 ) -> Result<Setting<Agent>, Refusal> {
     match variable {
         Some(setting) => Ok(Setting {
@@ -25,21 +26,26 @@ pub(super) fn chosen(
                 .map_err(|what| Refusal(format!("{AGENT_VARIABLE}: {what}")))?,
             source: setting.source,
         }),
-        None => Ok(written.map_or_else(|| default(Agent::ClaudeCode), from_file)),
+        None => Ok(written.map_or_else(|| default(inferred(command)), from_file)),
+    }
+}
+
+fn inferred(command: Option<&Setting<Vec<String>>>) -> Agent {
+    let program = command
+        .and_then(|command| command.value.first())
+        .map_or("", String::as_str);
+    if Agent::Codex.runs(program) {
+        Agent::Codex
+    } else {
+        Agent::ClaudeCode
     }
 }
 
 pub(super) fn command(
-    variable: Option<Setting<Vec<String>>>,
-    written: Option<Vec<String>>,
+    given: Option<Setting<Vec<String>>>,
     agent: &Setting<Agent>,
 ) -> Result<Setting<Vec<String>>, Refusal> {
-    let command = variable.unwrap_or_else(|| {
-        written.map_or_else(
-            || default(vec![agent.value.program().to_string()]),
-            from_file,
-        )
-    });
+    let command = given.unwrap_or_else(|| default(vec![agent.value.program().to_string()]));
     fits(agent, &command)?;
     Ok(command)
 }
