@@ -54,9 +54,10 @@ Skipped at the owner's word on 2026-12-04.
   `transcripts` and `home` (`tests/registry.rs`), `transcript_file`, `tasks` and `subagents`
   (`tests/transcript/`), `start_arguments`, `resume`, `usage`, `name` and `transcript_id`
   (`tests/app/`), `home_variable` (`tests/e2e/cards.rs`).
-- The demo's setup script builds its transcript, tasks and subagents paths from `Agent` too. The
-  demo had no test of its subagents, so `the_demos_working_session_runs_two_subagents` came first,
-  red against a broken `Agent::subagents` while the script still spelled the path.
+- The demo's setup script builds its transcript, tasks and subagents paths from `Agent` too, and
+  `the_demos_working_session_runs_two_subagents` covers the subagents it writes. The demo now
+  writes and harbour reads through the same `Agent`, so breaking a path breaks neither side;
+  `tests/agent.rs` pins the paths themselves.
 - Every existing test passes unchanged, resting on CI run 47280203840 (every job green on
   2e5c0e4, the branch merged with `main` after phase 58). No screenshot moves, since nothing
   drawn changed.

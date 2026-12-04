@@ -147,7 +147,7 @@ fn subagents_of(registry: &Path, command: &[String], id: &str) -> usize {
 
 fn tasks_of(registry: &Path, command: &[String], id: &str) -> Option<Tasks> {
     transcript_cwd(registry, command, id);
-    let mut transcript = Transcript::new(&registry.join("projects"), id);
+    let mut transcript = Transcript::new(&Agent::ClaudeCode.transcripts(registry), id);
     transcript.read();
     transcript.facts().tasks
 }
