@@ -38,7 +38,7 @@ looked like any other until you read its dot (#284).
 | unknown | plain | none | none | as drawn |
 | waiting | heavy | red | ` waiting on you ` | as drawn |
 | idle | plain | dim | ` idle 2h ` | dim |
-| exited | plain | dim | ` exited ` | dim |
+| exited | plain | dim | ` exited `, or ` exited 1 ` with the code in red | dim |
 | stopped | plain | dim | ` stopped ` | dim |
 | any, selected | heavy when waiting, else plain | accent, bold | as above | as above |
 
@@ -62,6 +62,9 @@ Skipped at the owner's word on 2026-12-04.
   exited, unknown and stopped tiles and the counts in the title bar.
 - A tile's labels take its border's style where they have no colour of their own, so a waiting
   tile's title reads in the waiting colour and an idle one's dimmed.
+- Review round 1 found one should (a test opening Mission Control before its second session
+  was read; it now waits for the title bar to count both) and four nits, all fixed: an exit with
+  a code or signal shows it in red on the bottom border, as the card's `card::exited` draws it.
 - Red runs: `tests/mission.rs` (`border`, `note`, `title` with counts) first failed to compile or
   against a stub; the three `note` tests green on the stub went red once the code they cover
   was broken. `tests/app/mission.rs` went red before each wiring: the heavy border, the waiting

@@ -3,6 +3,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::BorderType;
 
+use crate::card::{Ended, exited};
 use crate::facts::Colors;
 use crate::state::{Counts, State, named_title};
 use crate::text::columns;
@@ -91,19 +92,25 @@ pub fn border(state: State, selected: bool, accent: Color) -> (BorderType, Style
     (kind, style)
 }
 
-pub fn note(headline: &Headline, stopped: bool, room: usize) -> Line<'static> {
-    let text = match (headline.state, &headline.age) {
-        _ if stopped => " stopped ".to_string(),
-        (State::Blocked, _) => " waiting on you ".to_string(),
-        (State::Idle, Some(age)) => format!(" idle {age} "),
-        (State::Idle, None) => " idle ".to_string(),
-        (State::Exited, _) => " exited ".to_string(),
-        (State::Working | State::Unknown, _) => return Line::default(),
+pub fn note(headline: &Headline, ended: Option<&Ended>, room: usize) -> Line<'static> {
+    let (text, style) = match (ended, headline.state, &headline.age) {
+        (Some(Ended::Stopped(_)), _, _) => ("stopped".to_string(), Style::new()),
+        (Some(Ended::Exited(code)), _, _) => exited(code),
+        (None, State::Blocked, _) => ("waiting on you".to_string(), Style::new()),
+        (None, State::Idle, Some(age)) => (format!("idle {age}"), Style::new()),
+        (None, State::Idle, None) => ("idle".to_string(), Style::new()),
+        (None, State::Exited, _) => ("exited".to_string(), Style::new()),
+        (None, State::Working | State::Unknown, _) => return Line::default(),
     };
-    if columns(&text) > room {
+    if columns(&text) + 2 > room {
         return Line::default();
     }
-    Line::from(text).right_aligned()
+    Line::from(vec![
+        Span::from(" "),
+        Span::styled(text, style),
+        Span::from(" "),
+    ])
+    .right_aligned()
 }
 
 pub fn step(selected: usize, count: usize, direction: Move) -> usize {

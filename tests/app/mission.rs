@@ -3,6 +3,7 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use harbour::app::App;
+use harbour::card::Ended;
 use harbour::facts::Colors;
 use harbour::handoff::Verb;
 use harbour::mission;
@@ -11,13 +12,14 @@ use harbour::zoom::Headline;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
 use ratatui::text::Line;
+use ratatui::widgets::BorderType;
 
 use crate::directory::{cwd, recording_agent, repository, write_transcript};
 use crate::grouping::cycling;
 use crate::handing::answering;
 use crate::handoff::{file, harbour, soon, start_in};
 use crate::remembering::{ID, Scratch, TITLE};
-use crate::status::{watching, written};
+use crate::status::{showing, watching, written};
 use crate::zoom::corners;
 use crate::zoom_border::{Claude, started};
 use crate::{
@@ -419,24 +421,35 @@ fn a_selected_card_regrouped_past_the_ninth_tile_hands_the_selection_to_the_firs
 #[test]
 fn a_waiting_tile_has_a_heavy_border_in_the_waiting_colour_and_the_selected_one_in_the_accent() {
     let registry = tempfile::tempdir().unwrap();
-    let mut screen = watching(
-        registry.path(),
-        written(registry.path(), r#"{"status":"waiting"}"#),
+    let accent = Color::Magenta;
+    let mut screen = showing(
+        App::new(written(registry.path(), r#"{"status":"waiting"}"#))
+            .with_registry(registry.path().to_path_buf())
+            .with_accent(accent),
     );
     screen.press('n');
     screen.wait_for("acme agent registered");
     screen.press('n');
-    screen.wait_for("◉ ");
     mission(&mut screen);
+    let both = Counts {
+        blocked: 2,
+        ..Counts::default()
+    };
+    screen.wait_for(&text(&mission::title(false, accent, both, 120)));
 
     screen.press('2');
 
-    let shown = screen.wait_for("┏");
+    let shown = screen.draw();
+    let heavy = BorderType::Thick.to_border_set().top_left;
     let second = mission::tiles(Rect::new(0, 1, 120, 18), 2)[1].x;
-    assert_eq!(screen.cell(0, 1).symbol(), "┏", "{shown}");
-    assert_eq!(screen.cell(0, 1).fg, Color::Red, "{shown}");
-    assert_eq!(screen.cell(second, 1).symbol(), "┏", "{shown}");
-    assert_eq!(screen.cell(second, 1).fg, Color::Cyan, "{shown}");
+    assert_eq!(screen.cell(0, 1).symbol(), heavy, "{shown}");
+    assert_eq!(
+        Some(screen.cell(0, 1).fg),
+        State::Blocked.style().fg,
+        "{shown}"
+    );
+    assert_eq!(screen.cell(second, 1).symbol(), heavy, "{shown}");
+    assert_eq!(screen.cell(second, 1).fg, accent, "{shown}");
 }
 
 #[test]
@@ -457,7 +470,7 @@ fn a_waiting_tiles_bottom_border_says_it_waits_on_you() {
         branch: None,
         age: None,
     };
-    let note = text(&mission::note(&waiting, false, 200));
+    let note = text(&mission::note(&waiting, None, 200));
     let shown = screen.wait_for(&note);
     let bottom = shown.lines().nth(18).unwrap_or_default();
     assert!(bottom.contains(&note), "{shown}");
@@ -512,6 +525,31 @@ fn the_title_bar_counts_the_sessions_by_dot() {
     let counted = text(&mission::title(false, Color::Cyan, unknown, 120));
     let shown = screen.wait_for(&heading());
     assert!(shown.starts_with(&counted), "{shown}");
+}
+
+#[test]
+fn a_tile_that_exited_with_a_code_shows_it_on_its_bottom_border() {
+    let mut screen = Screen::new(script("echo 'acme agent failed'; exit 1"));
+    screen.press('n');
+    screen.wait_for("exited 1");
+
+    mission(&mut screen);
+
+    let exited = Headline {
+        state: State::Exited,
+        title: String::new(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    };
+    let note = text(&mission::note(
+        &exited,
+        Some(&Ended::Exited(" 1".to_string())),
+        200,
+    ));
+    let shown = screen.wait_for(&note);
+    let bottom = shown.lines().nth(18).unwrap_or_default();
+    assert!(bottom.contains(&note), "{shown}");
 }
 
 fn mission(screen: &mut Screen) {

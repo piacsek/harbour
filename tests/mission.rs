@@ -1,3 +1,4 @@
+use harbour::card::Ended;
 use harbour::facts::Colors;
 use harbour::icons::{self, BRANCH, REPOSITORY};
 use harbour::mission::{Move, border, footer, grid, label, note, step, tiles, title};
@@ -315,7 +316,7 @@ fn a_selected_waiting_tile_keeps_its_heavy_border_in_the_accent() {
 
 #[test]
 fn a_waiting_tiles_note_says_it_waits_on_you_at_the_right() {
-    let shown = note(&titled(State::Blocked, "billing"), false, 40);
+    let shown = note(&titled(State::Blocked, "billing"), None, 40);
     assert_eq!(text(&shown), " waiting on you ");
     assert_eq!(shown.alignment, Some(Alignment::Right));
 }
@@ -324,13 +325,13 @@ fn a_waiting_tiles_note_says_it_waits_on_you_at_the_right() {
 fn an_idle_tiles_note_says_how_long_it_has_been_idle() {
     let mut idle = titled(State::Idle, "scratch");
     idle.age = Some("2h".to_string());
-    assert_eq!(text(&note(&idle, false, 40)), " idle 2h ");
+    assert_eq!(text(&note(&idle, None, 40)), " idle 2h ");
 }
 
 #[test]
 fn an_idle_tiles_note_with_no_time_says_idle() {
     assert_eq!(
-        text(&note(&titled(State::Idle, "scratch"), false, 40)),
+        text(&note(&titled(State::Idle, "scratch"), None, 40)),
         " idle "
     );
 }
@@ -339,13 +340,31 @@ fn an_idle_tiles_note_with_no_time_says_idle() {
 fn an_exited_tiles_note_says_exited() {
     let mut exited = titled(State::Exited, "scratch");
     exited.age = Some("5m".to_string());
-    assert_eq!(text(&note(&exited, false, 40)), " exited ");
+    assert_eq!(
+        text(&note(&exited, Some(&Ended::Exited(String::new())), 40)),
+        " exited "
+    );
+}
+
+#[test]
+fn a_tile_that_exited_with_a_code_shows_it_in_red() {
+    let shown = note(
+        &titled(State::Exited, "scratch"),
+        Some(&Ended::Exited(" 1".to_string())),
+        40,
+    );
+    assert_eq!(text(&shown), " exited 1 ");
+    assert_eq!(span(&shown, "exited 1").style.fg, Some(Color::Red));
 }
 
 #[test]
 fn a_stopped_tiles_note_says_stopped() {
     assert_eq!(
-        text(&note(&titled(State::Exited, "scratch"), true, 40)),
+        text(&note(
+            &titled(State::Exited, "scratch"),
+            Some(&Ended::Stopped("Stopped.")),
+            40
+        )),
         " stopped "
     );
 }
@@ -353,7 +372,7 @@ fn a_stopped_tiles_note_says_stopped() {
 #[test]
 fn a_working_tile_has_no_note() {
     assert_eq!(
-        text(&note(&titled(State::Working, "api-fix"), false, 40)),
+        text(&note(&titled(State::Working, "api-fix"), None, 40)),
         ""
     );
 }
@@ -361,7 +380,7 @@ fn a_working_tile_has_no_note() {
 #[test]
 fn an_unknown_tile_has_no_note() {
     assert_eq!(
-        text(&note(&titled(State::Unknown, "api-fix"), false, 40)),
+        text(&note(&titled(State::Unknown, "api-fix"), None, 40)),
         ""
     );
 }
@@ -369,7 +388,7 @@ fn an_unknown_tile_has_no_note() {
 #[test]
 fn a_note_wider_than_the_room_is_left_out() {
     assert_eq!(
-        text(&note(&titled(State::Blocked, "billing"), false, 15)),
+        text(&note(&titled(State::Blocked, "billing"), None, 15)),
         ""
     );
 }
@@ -377,7 +396,7 @@ fn a_note_wider_than_the_room_is_left_out() {
 #[test]
 fn a_note_as_wide_as_the_room_shows_whole() {
     assert_eq!(
-        text(&note(&titled(State::Blocked, "billing"), false, 16)),
+        text(&note(&titled(State::Blocked, "billing"), None, 16)),
         " waiting on you "
     );
 }

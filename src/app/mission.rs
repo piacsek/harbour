@@ -9,6 +9,7 @@ use ratatui::widgets::{Block, Paragraph, Wrap};
 
 use super::previous::Card;
 use super::{App, remember};
+use crate::card::Ended;
 use crate::mission::{MOST, Move, border, footer, label, note, step, tiles, title};
 use crate::state::{Counts, State};
 use crate::text::fit;
@@ -105,7 +106,13 @@ impl App {
         Line::from(spans).centered()
     }
 
-    pub(super) fn draw_mission(&self, frame: &mut Frame, now: Instant, counts: Counts) -> bool {
+    pub(super) fn draw_mission(
+        &self,
+        frame: &mut Frame,
+        now: Instant,
+        counts: Counts,
+        ended: &[Option<Ended>],
+    ) -> bool {
         let Some(selected) = self.tile() else {
             return false;
         };
@@ -141,7 +148,7 @@ impl App {
             let (kind, style) = border(state, index == selected, self.accent);
             let noted = headline
                 .as_ref()
-                .map(|headline| note(headline, entry.session.is_none(), width))
+                .map(|headline| note(headline, ended.get(index).and_then(Option::as_ref), width))
                 .unwrap_or_default();
             let block = Block::bordered()
                 .border_type(kind)
