@@ -1,0 +1,12 @@
+#!/bin/sh
+home="${CODEX_HOME:-$HOME/.codex}"
+day="$home/sessions/2026/12/04"
+id="7c9e2f41-3b8a-4d6e-9f05-$(printf '%012d' $$)"
+title="${ACME_TITLE:-Fix the flaky login test}"
+file="$day/rollout-2026-12-04T09-15-00-$id.jsonl"
+mkdir -p "$day"
+printf '{"timestamp":"2026-12-04T09:15:00.000Z","type":"session_meta","payload":{"id":"%s","cwd":"%s","source":"cli","originator":"acme","git":{"branch":"fix-login"}}}\n' "$id" "$(pwd -P)" > "$file"
+printf '{"type":"event_msg","payload":{"type":"task_started"}}\n' >> "$file"
+printf '{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"UserMessage","content":[{"type":"text","text":"%s"}]}}}\n' "$title" >> "$file"
+echo "acme codex ready"
+exec sleep 600

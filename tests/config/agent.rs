@@ -1,0 +1,210 @@
+use std::ffi::OsString;
+use std::path::Path;
+
+use harbour::agent::Agent;
+use harbour::config::{Config, Source};
+use harbour::icons::CodexIcon;
+
+use crate::{read_at, read_with, words, write_config};
+
+#[test]
+fn without_a_setting_the_agent_is_claude_code() {
+    let home = tempfile::tempdir().unwrap();
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(config.agent().value, Agent::ClaudeCode);
+    assert_eq!(config.agent().source, Source::Default);
+}
+
+#[test]
+fn the_file_chooses_codex_and_its_program_becomes_the_default_command() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "agent = \"codex\"\n");
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(config.agent().value, Agent::Codex);
+    assert_eq!(config.agent().source, Source::File);
+    assert_eq!(config.session_command().value, words(&["codex"]));
+    assert!(!config.names_sessions());
+}
+
+#[test]
+fn the_agent_variable_outranks_the_file() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "agent = \"claude\"\n");
+
+    let config = read_with(home.path(), &[("HARBOUR_AGENT", "codex")]);
+
+    assert_eq!(config.agent().value, Agent::Codex);
+    assert_eq!(config.agent().source, Source::Variable("HARBOUR_AGENT"));
+}
+
+#[test]
+fn an_empty_agent_variable_counts_as_unset() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "agent = \"codex\"\n");
+
+    let config = read_with(home.path(), &[("HARBOUR_AGENT", "")]);
+
+    assert_eq!(config.agent().value, Agent::Codex);
+    assert_eq!(config.agent().source, Source::File);
+}
+
+#[test]
+fn an_agent_variable_harbour_does_not_know_is_refused_naming_it() {
+    let home = tempfile::tempdir().unwrap();
+
+    let refused = refused_with(home.path(), "acme");
+
+    assert_eq!(
+        refused,
+        "HARBOUR_AGENT: \"acme\" is not an agent; expected \"claude\" or \"codex\""
+    );
+}
+
+#[test]
+fn an_agent_in_the_file_harbour_does_not_know_is_refused_naming_it() {
+    let home = tempfile::tempdir().unwrap();
+    let path = write_config(home.path(), "nerd_font = true\nagent = \"Codex\"\n");
+
+    let refused = read_at(home.path(), None).err().unwrap().to_string();
+
+    assert_eq!(
+        refused,
+        format!(
+            "{}:2: agent: \"Codex\" is not an agent; expected \"claude\" or \"codex\"",
+            path.display()
+        )
+    );
+}
+
+#[test]
+fn an_agent_that_is_not_a_string_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let path = write_config(home.path(), "agent = 1\n");
+
+    let refused = read_at(home.path(), None).err().unwrap().to_string();
+
+    assert_eq!(
+        refused,
+        format!(
+            "{}:1: agent: expected \"claude\" or \"codex\"",
+            path.display()
+        )
+    );
+}
+
+#[test]
+fn the_codex_icon_is_the_console_by_default_and_openai_from_the_file() {
+    let home = tempfile::tempdir().unwrap();
+    let before = read_at(home.path(), None).unwrap();
+    write_config(home.path(), "codex_icon = \"openai\"\n");
+
+    let after = read_at(home.path(), None).unwrap();
+
+    assert_eq!(before.codex_icon().value, CodexIcon::Console);
+    assert_eq!(before.codex_icon().source, Source::Default);
+    assert_eq!(after.codex_icon().value, CodexIcon::Openai);
+    assert_eq!(after.codex_icon().source, Source::File);
+}
+
+#[test]
+fn a_codex_icon_harbour_does_not_know_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let path = write_config(home.path(), "codex_icon = \"OpenAI\"\n");
+
+    let refused = read_at(home.path(), None).err().unwrap().to_string();
+
+    assert_eq!(
+        refused,
+        format!(
+            "{}:1: codex_icon: expected \"console\" or \"openai\"",
+            path.display()
+        )
+    );
+}
+
+#[test]
+fn a_session_command_running_claude_under_codex_is_refused_naming_both() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "agent = \"codex\"\nsession_command = [\"/opt/acme/bin/claude\", \"--model\", \"opus\"]\n",
+    );
+
+    let refused = read_at(home.path(), None).err().unwrap().to_string();
+
+    assert_eq!(
+        refused,
+        "session_command runs \"claude\" but agent is \"codex\""
+    );
+}
+
+#[test]
+fn a_session_command_running_codex_under_the_default_agent_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "session_command = [\"codex\"]\n");
+
+    let refused = read_at(home.path(), None).err().unwrap().to_string();
+
+    assert_eq!(
+        refused,
+        "session_command runs \"codex\" but agent is \"claude\""
+    );
+}
+
+#[test]
+fn a_session_command_variable_running_the_other_agent_is_refused_naming_the_variables() {
+    let home = tempfile::tempdir().unwrap();
+    let variables = [
+        ("HOME", home.path().as_os_str().to_owned()),
+        ("HARBOUR_AGENT", OsString::from("codex")),
+        ("HARBOUR_SESSION_COMMAND", OsString::from("claude")),
+    ];
+
+    let refused = Config::read(|name| {
+        variables
+            .iter()
+            .find(|(variable, _)| *variable == name)
+            .map(|(_, value)| value.clone())
+    })
+    .err()
+    .unwrap()
+    .to_string();
+
+    assert_eq!(
+        refused,
+        "HARBOUR_SESSION_COMMAND runs \"claude\" but HARBOUR_AGENT is \"codex\""
+    );
+}
+
+#[test]
+fn a_wrapper_with_another_name_may_run_either_agent() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "agent = \"codex\"\nsession_command = [\"acme-wrap\", \"claude\"]\n",
+    );
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(
+        config.session_command().value,
+        words(&["acme-wrap", "claude"])
+    );
+}
+
+fn refused_with(home: &Path, agent: &str) -> String {
+    let home = home.as_os_str().to_owned();
+    let agent = OsString::from(agent);
+    match Config::read(move |name| match name {
+        "HOME" => Some(home.clone()),
+        "HARBOUR_AGENT" => Some(agent.clone()),
+        _ => None,
+    }) {
+        Ok(_) => "read without a refusal".to_string(),
+        Err(refusal) => refusal.to_string(),
+    }
+}

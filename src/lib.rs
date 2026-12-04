@@ -27,6 +27,7 @@ pub mod picker;
 pub mod registry;
 pub mod rename;
 pub mod repo;
+pub mod rollout;
 pub mod session;
 pub mod state;
 pub mod summary;

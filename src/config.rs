@@ -11,13 +11,14 @@ use ratatui::style::Color;
 use serde::Deserialize;
 use toml::{Spanned, Value};
 
-use crate::agent::Agent;
+use crate::agent::{Agent, claude};
 use crate::editor::EditorDir;
 use crate::facts::Colors;
-use crate::icons::ClaudeIcon;
+use crate::icons::{ClaudeIcon, CodexIcon};
 use crate::keymap::{self, ACTIONS, Action, Keymap};
 use crate::tui::{DIR_PICKER, EDITOR, SESSION_COMMAND};
 
+mod agent;
 mod report;
 
 const LONGEST: u64 = 64 * 1024;
@@ -25,7 +26,6 @@ const PROGRAM: &str = "expected a list of strings: the program, then its argumen
 const WIDTH: &str = "expected a whole number of columns above 0";
 const ACCENT: &str = "expected one of the 16 colour names or #rrggbb";
 const BOOLEAN: &str = "expected true or false";
-const AGENT: Agent = Agent::ClaudeCode;
 const CLAUDE_ICON: &str = "expected \"sparkle\" or \"clawd\"";
 const EDITOR_DIR: &str = "expected \"root\", \"exact\" or \"mirror\"";
 const TIDY: &str = "expected a whole number of hours above 0, as \"6h\", or \"off\"";
@@ -77,6 +77,8 @@ pub struct Config {
     nerd_font: Setting<bool>,
     hints: Setting<bool>,
     claude_icon: Setting<ClaudeIcon>,
+    codex_icon: Setting<CodexIcon>,
+    agent: Setting<Agent>,
     prefix: Setting<char>,
     tidy_after: Setting<Option<Duration>>,
     colors: [(&'static str, Setting<Color>); 3],
@@ -97,6 +99,8 @@ struct Written {
     nerd_font: Option<Spanned<Value>>,
     hints: Option<Spanned<Value>>,
     claude_icon: Option<Spanned<Value>>,
+    codex_icon: Option<Spanned<Value>>,
+    agent: Option<Spanned<Value>>,
     prefix: Option<Spanned<Value>>,
     tidy_after: Option<Spanned<Value>>,
     colors: Option<Spanned<Value>>,
@@ -154,10 +158,16 @@ impl Config {
                 })
             })
         };
-        let ignored = [DIR_PICKER, SESSION_COMMAND, PREFIX_VARIABLE, TIDY_VARIABLE]
-            .into_iter()
-            .filter(|name| set(name).is_some_and(|setting| setting.value.to_str().is_none()))
-            .collect();
+        let ignored = [
+            DIR_PICKER,
+            SESSION_COMMAND,
+            agent::AGENT_VARIABLE,
+            PREFIX_VARIABLE,
+            TIDY_VARIABLE,
+        ]
+        .into_iter()
+        .filter(|name| set(name).is_some_and(|setting| setting.value.to_str().is_none()))
+        .collect();
         let editor = reader.program("editor", written.editor)?;
         let picker = reader.program("picker", written.picker)?;
         let picker_list = reader.program("picker_list", written.picker_list)?;
@@ -180,6 +190,11 @@ impl Config {
             },
             None => written_tidy.map_or_else(|| default(Some(TIDY_AFTER)), from_file),
         };
+        let agent = agent::chosen(
+            set_text(agent::AGENT_VARIABLE),
+            reader.agent(written.agent)?,
+        )?;
+        let command = agent::command(set_text(SESSION_COMMAND), session_command, &agent)?;
         let colors = reader.colors(written.colors)?;
         let bindings = reader.bindings(written.keys)?;
         Ok(Config {
@@ -203,10 +218,7 @@ impl Config {
                 Some(command) => from_file(Some(command)),
                 None => default(None),
             },
-            session_command: set_text(SESSION_COMMAND).unwrap_or_else(|| {
-                session_command
-                    .map_or_else(|| default(vec![AGENT.program().to_string()]), from_file)
-            }),
+            session_command: command,
             sidebar_width: match reader.width(written.sidebar_width)? {
                 Some(width) => from_file(Some(width)),
                 None => default(None),
@@ -223,6 +235,10 @@ impl Config {
             claude_icon: reader
                 .claude_icon(written.claude_icon)?
                 .map_or_else(|| default(ClaudeIcon::Sparkle), from_file),
+            codex_icon: reader
+                .codex_icon(written.codex_icon)?
+                .map_or_else(|| default(CodexIcon::Console), from_file),
+            agent,
             prefix,
             tidy_after,
             colors,
@@ -260,13 +276,19 @@ impl Config {
         &self.session_command
     }
 
+    pub fn agent(&self) -> &Setting<Agent> {
+        &self.agent
+    }
+
     pub fn names_sessions(&self) -> bool {
         let command = &self.session_command;
-        !matches!(command.source, Source::Variable(_))
-            && AGENT.runs(&command.value[0])
+        let agent = self.agent.value;
+        agent.names_sessions()
+            && !matches!(command.source, Source::Variable(_))
+            && agent.runs(&command.value[0])
             && !command.value[1..]
                 .iter()
-                .any(|word| AGENT.chooses_a_conversation(word))
+                .any(|word| claude::chooses_a_conversation(word))
     }
 
     pub fn sidebar_width(&self) -> &Setting<Option<u16>> {
@@ -306,6 +328,10 @@ impl Config {
 
     pub fn claude_icon(&self) -> &Setting<ClaudeIcon> {
         &self.claude_icon
+    }
+
+    pub fn codex_icon(&self) -> &Setting<CodexIcon> {
+        &self.codex_icon
     }
 }
 

@@ -49,7 +49,9 @@ pub const EDITOR: &str = "HARBOUR_EDITOR";
 pub const LOG: &str = "HARBOUR_LOG";
 
 pub fn run(config: Config) -> io::Result<()> {
+    let agent = config.agent().value;
     let mut app = App::new(config.session_command().value.clone())
+        .with_agent(agent)
         .with_picker(dir_picker(&config))
         .with_editor(Program::command(config.editor().value.clone()))
         .with_editor_dir(config.editor_dir().value)
@@ -66,7 +68,9 @@ pub fn run(config: Config) -> io::Result<()> {
     if !config.hints().value {
         app = app.without_hints();
     }
-    app = app.with_claude_icon(config.claude_icon().value);
+    app = app
+        .with_claude_icon(config.claude_icon().value)
+        .with_codex_icon(config.codex_icon().value);
     if let Some(after) = config.tidy_after().value {
         app = app.with_tidy_after(after);
     }
@@ -76,13 +80,16 @@ pub fn run(config: Config) -> io::Result<()> {
     if let Some(dir) = claude_projects() {
         app = app.with_transcripts(dir);
     }
+    if let Some(dir) = codex_sessions() {
+        app = app.with_rollouts(dir);
+    }
     if config.names_sessions() {
         app = app.naming_sessions();
     }
     if let Some(summary) = published() {
         app = app.with_summary(summary);
     }
-    if let Some(memory) = remembered() {
+    if let Some(memory) = remembered().filter(|_| agent == Agent::ClaudeCode) {
         app = app.with_memory(memory);
     }
     if let Some(dir) = handoff::directory_from_env() {
@@ -368,6 +375,16 @@ fn claude_projects() -> Option<std::path::PathBuf> {
         std::env::var_os("HOME").map(Into::into),
     )
     .and_then(|dir| std::path::absolute(dir).ok())
+}
+
+fn codex_sessions() -> Option<std::path::PathBuf> {
+    let agent = Agent::Codex;
+    agent
+        .home(
+            std::env::var_os(agent.home_variable()).map(Into::into),
+            std::env::var_os("HOME").map(Into::into),
+        )
+        .and_then(|dir| std::path::absolute(agent.transcripts(&dir)).ok())
 }
 
 fn logging() -> Option<Log> {

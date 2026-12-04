@@ -1,28 +1,28 @@
 use crate::agent::Agent;
-use crate::icons::{self, ClaudeIcon};
+use crate::icons;
 use crate::text;
 
-const CLAUDE: &str = Agent::ClaudeCode.program();
 const SEPARATORS: usize = " ".len() + " | ".len() + " ".len();
 
-pub fn strip(editor: &str, directory: Option<&str>, width: usize) -> [String; 2] {
+pub fn strip(agent: Agent, editor: &str, directory: Option<&str>, width: usize) -> [String; 2] {
+    let name = agent.program();
     let room = width.saturating_sub(SEPARATORS);
-    let left = room.saturating_sub(text::columns(CLAUDE));
+    let left = room.saturating_sub(text::columns(name));
     if let Some(directory) = directory
         && let Some(named) = with_directory(editor, directory, left)
     {
-        return [CLAUDE.to_string(), named];
+        return [name.to_string(), named];
     }
     if left < 2 {
         return [String::new(), String::new()];
     }
-    [CLAUDE.to_string(), text::fit(editor, left)]
+    [name.to_string(), text::fit(editor, left)]
 }
 
-pub fn claude(icon: Option<ClaudeIcon>) -> String {
-    match icon {
-        Some(icon) => format!("{} {CLAUDE}", icon.glyph()),
-        None => CLAUDE.to_string(),
+pub fn named(agent: Agent, glyph: Option<&str>) -> String {
+    match glyph {
+        Some(glyph) => format!("{glyph} {}", agent.program()),
+        None => agent.program().to_string(),
     }
 }
 
@@ -46,13 +46,14 @@ pub fn editor_named(editor: &str, neovim: bool, directory: Option<&str>, width: 
 }
 
 pub fn iconed(
-    icon: ClaudeIcon,
+    agent: Agent,
+    glyph: &str,
     editor: &str,
     neovim: bool,
     directory: Option<&str>,
     width: usize,
 ) -> [String; 2] {
-    let claude = claude(Some(icon));
+    let claude = named(agent, Some(glyph));
     let room = width.saturating_sub(SEPARATORS);
     let left = room.saturating_sub(text::columns(&claude));
     let named = glyphed(editor, neovim);
@@ -64,7 +65,7 @@ pub fn iconed(
     if text::columns(&named) <= left {
         return [claude, named];
     }
-    strip(editor, directory, width)
+    strip(agent, editor, directory, width)
 }
 
 fn glyphed(editor: &str, neovim: bool) -> String {

@@ -241,15 +241,16 @@ fn area(screen: Rect) -> Rect {
 
 fn derived(agent: Agent, session_command: &[String]) -> Result<Vec<String>, String> {
     let program = session_command.first().map_or("", String::as_str);
-    agent
-        .usage(program)
-        .filter(|_| agent.runs(program))
-        .ok_or_else(|| {
-            format!(
-                "Usage needs {}; the session command runs {program}",
-                agent.name()
-            )
-        })
+    let Some(command) = agent.usage(program) else {
+        return Err(format!("{} has no usage report", agent.name()));
+    };
+    if !agent.runs(program) {
+        return Err(format!(
+            "Usage needs {}; the session command runs {program}",
+            agent.name()
+        ));
+    }
+    Ok(command)
 }
 
 fn private(directory: &Path) -> io::Result<()> {
