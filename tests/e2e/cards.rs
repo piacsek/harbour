@@ -99,6 +99,37 @@ fn under_codex_claude_codes_remembered_sessions_stay_away() {
 
 #[test]
 #[ignore]
+fn a_codex_session_comes_back_stopped_after_quitting_and_resumes_on_its_rollout() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex").display().to_string();
+    let env = [
+        ("HARBOUR_AGENT", "codex"),
+        (SESSION_COMMAND, CODEX_AGENT),
+        ("CODEX_HOME", codex.as_str()),
+    ];
+    let server = Server::start("codex-resume", 160, 20);
+    server.run(home.path(), &env, &[]);
+    server.wait_for_screen("press n to start one");
+    server.send_keys(&["n"]);
+    let started = server.wait_for_screen("● Fix the flaky login test");
+    assert!(started.contains("● Fix the flaky login test"), "{started}");
+    server.send_keys(&["C-/", "q"]);
+    server.wait_for_screen("Quit? y/n");
+    server.send_keys(&["y"]);
+    let quit = server.wait_for_screen("harbour exited 0");
+    assert!(quit.contains("harbour exited 0"), "{quit}");
+
+    server.run(home.path(), &env, &[]);
+    let stopped = server.wait_for_screen("Enter resumes it");
+    assert!(stopped.contains("Fix the flaky login test"), "{stopped}");
+    server.send_keys(&["Enter"]);
+
+    let resumed = server.wait_for_screen_all(&["acme codex resumed", "● Fix the flaky login test"]);
+    assert!(resumed.contains("● Fix the flaky login test"), "{resumed}");
+}
+
+#[test]
+#[ignore]
 fn the_prefix_then_r_renames_the_selected_card() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("rename", 160, 26);

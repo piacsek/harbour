@@ -113,6 +113,11 @@ impl Transcript {
         }
     }
 
+    pub fn resuming(mut self, session_id: &str) -> Transcript {
+        self.session_id = session_id.to_string();
+        self
+    }
+
     pub fn skip(&mut self, followed: Vec<PathBuf>) {
         self.skipped = followed;
     }
@@ -245,19 +250,31 @@ impl Transcript {
             directory: &self.directory,
             skipped: &self.skipped,
         };
-        let found = match (&self.path, self.born) {
-            (None, _) => search.first(self.since, &mut self.rejected),
-            (Some(_), Some(born)) if self.alone => search.newer(born, &mut self.rejected),
-            _ => None,
+        let resumed = (self.path.is_none() && !self.session_id.is_empty())
+            .then(|| rollout::located(&self.projects, &self.session_id))
+            .flatten();
+        if let Some(path) = resumed {
+            self.path = Some(path);
+            return;
+        }
+        let found = match self.path {
+            None => search.first(self.since, &mut self.rejected),
+            Some(_) if self.alone => {
+                search.newer(self.born.unwrap_or(self.since), &mut self.rejected)
+            }
+            Some(_) => None,
         };
-        let Some((path, born)) = found else {
+        let Some(found) = found else {
             return;
         };
         if self.path.is_some() {
             self.lost();
         }
-        self.path = Some(path);
-        self.born = Some(born);
+        self.path = Some(found.path);
+        self.born = Some(found.born);
+        if let Some(id) = found.id {
+            self.session_id = id;
+        }
     }
 
     fn forget_rollout(&mut self) {
@@ -295,7 +312,7 @@ impl Transcript {
     }
 
     fn read_tasks(&mut self) {
-        let folder = plain(&self.session_id)
+        let folder = (self.agent == Agent::ClaudeCode && plain(&self.session_id))
             .then(|| claude::tasks(&self.projects, &self.session_id))
             .flatten();
         let listing = match folder {

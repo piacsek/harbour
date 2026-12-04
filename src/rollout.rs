@@ -19,6 +19,12 @@ pub(crate) struct Rejected {
     unfinished: HashMap<PathBuf, (u64, Option<SystemTime>)>,
 }
 
+pub(crate) struct Found {
+    pub(crate) path: PathBuf,
+    pub(crate) born: SystemTime,
+    pub(crate) id: Option<String>,
+}
+
 pub(crate) struct Search<'a> {
     pub(crate) sessions: &'a Path,
     pub(crate) directory: &'a Path,
@@ -26,29 +32,17 @@ pub(crate) struct Search<'a> {
 }
 
 impl Search<'_> {
-    pub(crate) fn first(
-        &self,
-        since: SystemTime,
-        rejected: &mut Rejected,
-    ) -> Option<(PathBuf, SystemTime)> {
+    pub(crate) fn first(&self, since: SystemTime, rejected: &mut Rejected) -> Option<Found> {
         let found = self.fresh(rejected, |born| born + FILE_CLOCK >= since);
-        found.into_iter().min_by_key(|(_, born)| *born)
+        found.into_iter().min_by_key(|found| found.born)
     }
 
-    pub(crate) fn newer(
-        &self,
-        than: SystemTime,
-        rejected: &mut Rejected,
-    ) -> Option<(PathBuf, SystemTime)> {
+    pub(crate) fn newer(&self, than: SystemTime, rejected: &mut Rejected) -> Option<Found> {
         let found = self.fresh(rejected, |born| born > than);
-        found.into_iter().max_by_key(|(_, born)| *born)
+        found.into_iter().max_by_key(|found| found.born)
     }
 
-    fn fresh(
-        &self,
-        rejected: &mut Rejected,
-        fresh: impl Fn(SystemTime) -> bool,
-    ) -> Vec<(PathBuf, SystemTime)> {
+    fn fresh(&self, rejected: &mut Rejected, fresh: impl Fn(SystemTime) -> bool) -> Vec<Found> {
         let wanted =
             fs::canonicalize(self.directory).unwrap_or_else(|_| self.directory.to_path_buf());
         let mut found = Vec::new();
@@ -83,7 +77,11 @@ impl Search<'_> {
                 Line::Whole(line) => match born(created, &line) {
                     Some(born) if opens_in(&line, &wanted) => {
                         if fresh(born) {
-                            found.push((path, born));
+                            let id = line
+                                .get("payload")
+                                .and_then(|payload| text(payload.get("id")))
+                                .map(str::to_string);
+                            found.push(Found { path, born, id });
                         }
                     }
                     _ => {
@@ -94,6 +92,41 @@ impl Search<'_> {
         }
         found
     }
+}
+
+pub fn located(sessions: &Path, id: &str) -> Option<PathBuf> {
+    rollouts(sessions)?
+        .find(|(_, named)| named == id)
+        .map(|(path, _)| path)
+}
+
+pub fn existing(sessions: &Path) -> Option<HashSet<String>> {
+    Some(rollouts(sessions)?.map(|(_, id)| id).collect())
+}
+
+fn rollouts(sessions: &Path) -> Option<impl Iterator<Item = (PathBuf, String)>> {
+    fs::read_dir(sessions).ok()?;
+    let files = newest(sessions)
+        .into_iter()
+        .flat_map(|year| newest(&year))
+        .flat_map(|month| newest(&month))
+        .filter_map(|day| fs::read_dir(day).ok())
+        .flat_map(|entries| entries.flatten())
+        .filter_map(|entry| {
+            let id = id_of(entry.file_name().to_str()?)?.to_string();
+            Some((entry.path(), id))
+        });
+    Some(files)
+}
+
+fn id_of(name: &str) -> Option<&str> {
+    let stem = name.strip_prefix("rollout-")?.strip_suffix(".jsonl")?;
+    let id = stem.get(stem.len().checked_sub(36)?..)?;
+    let shaped = id.split('-').map(str::len).eq([8, 4, 4, 4, 12])
+        && id
+            .bytes()
+            .all(|byte| byte == b'-' || byte.is_ascii_hexdigit());
+    shaped.then_some(id)
 }
 
 pub fn born(created: Option<SystemTime>, first_line: &Value) -> Option<SystemTime> {

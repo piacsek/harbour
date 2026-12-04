@@ -58,6 +58,17 @@ impl Agent {
         }
     }
 
+    pub fn resume(self, command: &[String], session_id: &str) -> Vec<String> {
+        match self {
+            Agent::ClaudeCode => claude::resume(command, session_id),
+            Agent::Codex => {
+                let mut resumed = command.to_vec();
+                resumed.extend(["resume".to_string(), session_id.to_string()]);
+                resumed
+            }
+        }
+    }
+
     pub fn usage(self, program: &str) -> Option<Vec<String>> {
         match self {
             Agent::ClaudeCode => Some(

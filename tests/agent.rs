@@ -136,3 +136,17 @@ fn codex_has_no_usage_report_or_subagents() {
         None
     );
 }
+
+#[test]
+fn codex_resumes_a_conversation_with_its_resume_subcommand() {
+    let command = vec!["codex".to_string(), "--search".to_string()];
+
+    assert_eq!(
+        Agent::Codex.resume(&command, "abc"),
+        ["codex", "--search", "resume", "abc"]
+    );
+    assert_eq!(
+        Agent::ClaudeCode.resume(&command, "abc"),
+        claude::resume(&command, "abc")
+    );
+}
