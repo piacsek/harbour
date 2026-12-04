@@ -3,6 +3,8 @@ use std::fs;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::App;
+use crate::agent::Agent;
+use crate::rollout;
 use crate::session;
 use crate::tidy::{self, Card};
 use crate::transcript::Transcript;
@@ -71,7 +73,7 @@ impl App {
 
     fn conversation_changed(&mut self, index: usize) -> Option<SystemTime> {
         let id = self.sessions[index].remembered.clone()?;
-        let projects = self.transcripts.as_deref()?;
+        let agent = self.sessions[index].agent;
         let changed = |path: &std::path::Path| {
             fs::metadata(path)
                 .ok()
@@ -85,7 +87,10 @@ impl App {
         {
             return Some(at);
         }
-        let path = Transcript::located(projects, &id)?;
+        let path = match agent {
+            Agent::ClaudeCode => Transcript::located(self.transcripts.as_deref()?, &id)?,
+            Agent::Codex => rollout::located(self.rollouts.as_deref()?, &id)?,
+        };
         let at = changed(&path);
         self.transcript_paths.insert(id, path);
         at

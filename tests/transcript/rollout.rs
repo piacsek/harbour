@@ -506,23 +506,23 @@ fn a_cjk_first_message_is_the_title_whole() {
     );
 }
 
-struct Codex {
-    home: tempfile::TempDir,
+pub(crate) struct Codex {
+    pub(crate) home: tempfile::TempDir,
 }
 
 impl Codex {
-    fn new() -> Codex {
+    pub(crate) fn new() -> Codex {
         let home = tempfile::tempdir().unwrap();
         fs::create_dir_all(home.path().join("acme-api")).unwrap();
         fs::create_dir_all(home.path().join("sessions")).unwrap();
         Codex { home }
     }
 
-    fn sessions(&self) -> PathBuf {
+    pub(crate) fn sessions(&self) -> PathBuf {
         self.home.path().join("sessions")
     }
 
-    fn directory(&self) -> PathBuf {
+    pub(crate) fn directory(&self) -> PathBuf {
         self.home.path().join("acme-api")
     }
 
@@ -530,12 +530,12 @@ impl Codex {
         fs::canonicalize(self.directory()).unwrap()
     }
 
-    fn transcript(&self) -> Transcript {
+    pub(crate) fn transcript(&self) -> Transcript {
         Transcript::rollout(&self.sessions(), &self.directory())
             .since(SystemTime::now() - Duration::from_secs(10))
     }
 
-    fn meta(&self, source: &str, branch: Option<&str>) -> String {
+    pub(crate) fn meta(&self, source: &str, branch: Option<&str>) -> String {
         let git = branch.map_or(serde_json::Value::Null, |branch| {
             serde_json::json!({"branch": branch, "commit_hash": "abc123", "repository_url": "https://example.com/acme/api.git"})
         });
@@ -552,7 +552,7 @@ impl Codex {
         .to_string()
     }
 
-    fn rollout(&self, day: &str, id: &str, lines: &[&str]) -> PathBuf {
+    pub(crate) fn rollout(&self, day: &str, id: &str, lines: &[&str]) -> PathBuf {
         let folder = self.sessions().join(day);
         fs::create_dir_all(&folder).unwrap();
         let file = folder.join(format!("rollout-2026-12-04T09-15-00-{id}.jsonl"));
@@ -562,7 +562,7 @@ impl Codex {
     }
 }
 
-fn user(text: &str) -> String {
+pub(crate) fn user(text: &str) -> String {
     serde_json::json!({
         "type": "event_msg",
         "payload": {
@@ -573,11 +573,11 @@ fn user(text: &str) -> String {
     .to_string()
 }
 
-fn event(kind: &str) -> String {
+pub(crate) fn event(kind: &str) -> String {
     serde_json::json!({"type": "event_msg", "payload": {"type": kind}}).to_string()
 }
 
-fn append(file: &Path, line: &str) {
+pub(crate) fn append(file: &Path, line: &str) {
     let mut text = fs::read_to_string(file).unwrap();
     text.push_str(line);
     text.push('\n');
