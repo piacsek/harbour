@@ -103,20 +103,17 @@ pub const KEYS: &[Group] = &[
                 "C-/ p",
                 "send C-/ to the program",
             ),
-            (
-                Keys::Bound(Action::Quit),
-                "C-/ q",
-                "quit (asks if something runs)",
-            ),
+            (Keys::Bound(Action::Quit), "C-/ q", "quit (asks if busy)"),
             (Keys::Footer, "C-/ ?", "this help"),
         ],
     ),
 ];
 
-const MARGIN: &str = "   ";
+pub const TITLE: &str = " harbour help ";
+const MARGIN: &str = "  ";
 const DEFAULT_PREFIX: &str = "C-/";
-const GAP: usize = 6;
-const NARROWEST_KEYS: usize = 8;
+const GAP: usize = 4;
+const NARROWEST_KEYS: usize = 6;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {

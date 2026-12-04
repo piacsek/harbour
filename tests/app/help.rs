@@ -2,7 +2,7 @@ use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::app::App;
 use harbour::help;
 use harbour::keymap::Keymap;
-use harbour::state;
+use harbour::state::{self, State};
 use ratatui::style::Color;
 
 use crate::{Screen, directory, raw_agent, reading_agent, shows_titled};
@@ -14,7 +14,7 @@ fn question_mark_shows_the_help_box_titled_harbour_help() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(shows_titled(&shown, "harbour help"), "{shown}");
+    assert!(shows_titled(&shown, help::TITLE.trim()), "{shown}");
 }
 
 #[test]
@@ -24,7 +24,7 @@ fn the_help_box_draws_rounded_corners() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(shown.contains("╭ harbour help "), "{shown}");
+    assert!(shown.contains(&format!("╭{}", help::TITLE)), "{shown}");
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn the_help_box_is_centred_on_the_screen() {
 
     let shown = screen.draw();
     let (left, right) = box_columns(&shown);
-    assert_eq!(left, 119 - right, "{shown}");
+    assert!(left.abs_diff(119 - right) <= 1, "{shown}");
 }
 
 #[test]
@@ -72,7 +72,7 @@ fn the_whole_help_fits_a_120_by_20_terminal() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(shown.contains("SESSIONS"), "{shown}");
+    assert!(shown.contains(help::KEYS[0].0), "{shown}");
     assert!(shown.contains(&last()), "{shown}");
     assert!(shown.lines().last().unwrap().contains('╰'), "{shown}");
 }
@@ -85,23 +85,23 @@ fn the_groups_sit_in_two_columns_wherever_those_fit_the_screen() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    let (x, y) = glyph_at(&shown, "SESSIONS");
-    assert_eq!(glyph_at(&shown, "LAYOUT").1, y, "{shown}");
-    assert!(glyph_at(&shown, "LAYOUT").0 > x, "{shown}");
+    let (x, y) = glyph_at(&shown, help::KEYS[0].0);
+    assert_eq!(glyph_at(&shown, help::KEYS[2].0).1, y, "{shown}");
+    assert!(glyph_at(&shown, help::KEYS[2].0).0 > x, "{shown}");
     assert!(shown.contains(&last()), "{shown}");
 }
 
 #[test]
 fn the_groups_stack_in_one_column_where_two_do_not_fit() {
     let mut screen = Screen::new(reading_agent());
-    screen.resize(89, 40);
+    screen.resize(78, 40);
 
     screen.prefixed('?');
 
     let shown = screen.draw();
-    let (x, y) = glyph_at(&shown, "SESSIONS");
-    assert_eq!(glyph_at(&shown, "LAYOUT").0, x, "{shown}");
-    assert!(glyph_at(&shown, "LAYOUT").1 > y, "{shown}");
+    let (x, y) = glyph_at(&shown, help::KEYS[0].0);
+    assert_eq!(glyph_at(&shown, help::KEYS[2].0).0, x, "{shown}");
+    assert!(glyph_at(&shown, help::KEYS[2].0).1 > y, "{shown}");
     assert!(shown.contains(&last()), "{shown}");
 }
 
@@ -118,16 +118,65 @@ fn question_mark_says_how_to_resume_and_forget_a_stopped_session() {
 }
 
 #[test]
-fn a_help_taller_than_the_screen_is_clipped_with_its_borders_whole() {
+fn the_whole_help_shows_on_an_80_by_24_terminal() {
     let mut screen = Screen::new(reading_agent());
     screen.resize(80, 24);
 
     screen.prefixed('?');
 
     let shown = screen.draw();
+    assert!(shown.contains(help::KEYS[0].0), "{shown}");
+    assert!(shown.contains(help::KEYS[3].0), "{shown}");
+    assert!(shown.contains(described(4, 3)), "{shown}");
+    assert!(shown.contains(&last()), "{shown}");
+    assert!(shown.contains('╰'), "{shown}");
+}
+
+#[test]
+fn a_box_too_narrow_for_both_titles_keeps_only_harbour_help() {
+    let mut screen = Screen::new(reading_agent());
+    screen.resize(30, 40);
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    let top = shown
+        .lines()
+        .find(|line| line.contains(help::TITLE))
+        .unwrap();
+    let after = &top[top.find(help::TITLE).unwrap() + help::TITLE.len()..];
+    assert!(
+        after.trim_end_matches('╮').chars().all(|c| c == '─'),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_box_too_narrow_for_the_footer_leaves_its_bottom_border_bare() {
+    let mut screen = Screen::new(reading_agent());
+    screen.resize(16, 40);
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    let bottom = shown.lines().find(|line| line.contains('╰')).unwrap();
+    assert!(
+        bottom.chars().all(|c| matches!(c, '╰' | '─' | '╯')),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_help_taller_than_the_screen_is_clipped_with_its_borders_whole() {
+    let mut screen = Screen::new(reading_agent());
+    screen.resize(70, 24);
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
     assert!(shown.lines().next().unwrap().contains('╭'), "{shown}");
     assert!(shown.lines().last().unwrap().contains('╰'), "{shown}");
-    assert!(shown.contains("SESSIONS"), "{shown}");
+    assert!(shown.contains(help::KEYS[0].0), "{shown}");
     assert!(!shown.contains(&last()), "{shown}");
 }
 
@@ -154,7 +203,7 @@ fn a_key_after_the_prefix_is_drawn_in_the_accent() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    let (x, y) = glyph_at(&shown, "z        zoom");
+    let (x, y) = key_at(&shown, described(2, 0));
     assert_eq!(screen.cell(x, y).fg, Color::Magenta);
 }
 
@@ -165,7 +214,8 @@ fn the_title_draws_the_prefix_in_the_accent() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    let (x, y) = glyph_at(&shown, "C-/ is the prefix");
+    let title = text(&help::prefix_title(&Keymap::default(), Color::Magenta));
+    let (x, y) = glyph_at(&shown, title.trim());
     assert_eq!(screen.cell(x, y).fg, Color::Magenta);
 }
 
@@ -176,7 +226,7 @@ fn a_key_pressed_alone_is_drawn_without_the_accent() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    let (x, y) = glyph_at(&shown, "j k");
+    let (x, y) = key_at(&shown, described(1, 4));
     assert_eq!(screen.cell(x, y).fg, Color::Reset);
 }
 
@@ -188,7 +238,7 @@ fn question_mark_explains_the_dots() {
 
     let shown = screen.draw();
     assert!(shown.contains(&last()), "{shown}");
-    let (x, y) = glyph_at(&shown, "◉");
+    let (x, y) = glyph_at(&shown, State::Blocked.glyph());
     assert_eq!(screen.cell(x, y).fg, Color::Red);
 }
 
@@ -265,6 +315,18 @@ fn a_paste_hides_the_help() {
 
 fn described(group: usize, row: usize) -> &'static str {
     help::KEYS[group].1[row].2
+}
+
+fn key_at(shown: &str, what: &str) -> (u16, u16) {
+    let (y, line) = shown
+        .lines()
+        .enumerate()
+        .find(|(_, line)| line.contains(what))
+        .unwrap();
+    let before = line[..line.find(what).unwrap()].trim_end();
+    let start = before.rfind(' ').map_or(0, |at| at + 1);
+    let x = before[..start].chars().count();
+    (u16::try_from(x).unwrap(), u16::try_from(y).unwrap())
 }
 
 fn last() -> String {

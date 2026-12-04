@@ -45,10 +45,10 @@ What the user sees in the help, for each state of the keymap and the screen.
 
 | State | What the user sees |
 | --- | --- |
-| Default keymap, the screen at least as wide as the two-column box (90 columns) | a box of two columns, sessions and move on the left, layout, find and edit and other on the right, centred, the legend on its last line |
+| Default keymap, the screen at least as wide as the two-column box (79 columns) | a box of two columns, sessions and move on the left, layout, find and edit and other on the right, centred, the legend on its last line |
 | A screen narrower than the two-column box | the same groups in one column, centred |
-| The box taller than the screen (one column on 80 by 24) | the box as tall as the screen, its borders whole, the rows past its bottom not shown |
-| The box wider than the screen (narrowest terminal) | the box as wide as the screen, each row cut at its right border |
+| The box taller than the screen (one column on 70 by 24) | the box as tall as the screen, its borders whole, the rows past its bottom not shown |
+| The box wider than the screen (narrowest terminal) | the box as wide as the screen, each row cut at its right border; the prefix title left out when both titles do not fit, the footer when it does not |
 | A key unbound (`zoom = "none"`) | its row gone |
 | Every key of a group unbound (`find`, `rename`, `editor` all `none`) | the group's heading gone too |
 | One side of a pair unbound (`sidebar = "none"`) | the other key alone on its row, with its own description |
@@ -78,8 +78,16 @@ shipping task 1 alone would have meant rewriting tests that task 2 deleted anywa
 
 - The help is a rounded box titled ` harbour help `, ` C-/ is the prefix ` at the top right
   (the prefix in the accent, bold) and ` ? or Esc to close ` at the bottom right, centred over
-  the screen, the interface left showing around it. With the default keymap it is 90 by 20 in
-  two columns and 76 by 35 in one, as `tests/help.rs` pins and the `keys` shot shows.
+  the screen, the interface left showing around it. With the default keymap it is 79 by 20 in
+  two columns and 74 by 35 in one, as `tests/help.rs` pins and the `keys` shot shows.
+- Review round 2 (the orchestrator's redesign, the second round on how the box fits): the
+  two-column box fits 80 columns, so 80 by 24 shows the whole help as the old help did. The
+  margins went from 3 to 2, the gap between the columns from 6 to 4, the keys column from at
+  least 8 to at least 6, and quit reads `quit (asks if busy)`. One column shows only below
+  that width; there it is clipped, an accepted limit now in `docs/known-limits.md`. When the
+  box is too narrow for both titles the prefix title goes, and the footer goes when it does
+  not fit. No test had to be deleted: the clipped-box test moved from 80 by 24 to 70 by 24 and
+  the one-column test from 89 to 78 columns, each still testing what its name says.
 - Review round 1 (the orchestrator's decision): two columns show wherever their box fits the
   screen's width, one column only below that; the fixed 120-column threshold is gone. A 100 by
   30 screen used to get the one-column box clipped, losing the send and quit rows and the
@@ -100,12 +108,12 @@ shipping task 1 alone would have meant rewriting tests that task 2 deleted anywa
     sidebar without the prefix. The old row's ", C-/ too" is gone, as in the mock-up.
   - `?` has no row of its own: the footer names it.
   - Titles sit next to the corners as ratatui places them (`╭ harbour help`), not one `─` in as
-    in the mock-up; the right margin is 3 columns; `side by side (120+ cols)` takes one space.
+    in the mock-up; the margins are 2 columns; `side by side (120+ cols)` takes one space.
   - The headings are bold, and the legend's words dimmed like the descriptions.
   - A single key of a pair gets its own words: `focus the sidebar`, `focus the pane`,
     `sidebar narrower`, `sidebar wider`, and `swap the halves` for either swap.
-  - The one-column help on 80 by 24 is clipped at the bottom, so the end of `OTHER` and the
-    legend do not show there (the orchestrator's decision: clip, no scrolling).
+  - Below 80 columns the one-column help is clipped at the bottom on 24 rows, so the end of
+    `OTHER` and the legend do not show there (the orchestrator's decision: clip, no scrolling).
 - The phase number is 58, not 57: phase 57 (the directory picker) was already merged, so the
   branch was renamed `phase-58-help-overlay` before its first push.
 

@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
+use harbour::help;
 
 use crate::finding;
 use crate::zoom::corners;
@@ -56,7 +57,7 @@ fn question_mark_in_the_sidebar_shows_no_help() {
     screen.press('?');
 
     let shown = screen.draw();
-    assert!(!shows_titled(&shown, "harbour help"), "{shown}");
+    assert!(!shows_titled(&shown, help::TITLE.trim()), "{shown}");
 }
 
 #[test]

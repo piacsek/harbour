@@ -3,6 +3,7 @@ use std::path::Path;
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
 use harbour::editor::Program;
+use harbour::help;
 use harbour::tmux::Tmux;
 
 use crate::logging::{logged, only, read};
@@ -177,13 +178,13 @@ fn ctrl_j_under_the_help_closes_it_and_tmux_is_not_asked() {
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = two_cards(scratch.path(), tmux(scratch.path(), "110"));
     screen.prefixed('?');
-    screen.wait_until("the help", |shown| shows_titled(shown, "harbour help"));
+    screen.wait_until("the help", |shown| shows_titled(shown, help::TITLE.trim()));
 
     screen.key(KeyCode::Char('j'), KeyModifiers::CONTROL);
 
     assert_eq!(calls(scratch.path()), "");
     let shown = screen.wait_for("acme agent 1");
-    assert!(!shows_titled(&shown, "harbour help"), "{shown}");
+    assert!(!shows_titled(&shown, help::TITLE.trim()), "{shown}");
 }
 
 #[test]

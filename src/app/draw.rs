@@ -322,17 +322,20 @@ impl App {
             Constraint::Length(u16::try_from(width).unwrap_or(u16::MAX).min(area.width)),
             Constraint::Length(u16::try_from(height).unwrap_or(u16::MAX).min(area.height)),
         );
+        let inner = usize::from(shown.width.saturating_sub(2));
+        let prefix = help::prefix_title(&self.keymap, self.accent);
+        let footer = help::footer(&self.keymap);
+        let mut block = Block::bordered()
+            .border_type(BorderType::Rounded)
+            .title(help::TITLE);
+        if help::TITLE.len() + 1 + prefix.width() <= inner {
+            block = block.title(prefix.right_aligned());
+        }
+        if footer.width() <= inner {
+            block = block.title_bottom(footer.right_aligned());
+        }
         frame.render_widget(Clear, shown);
-        frame.render_widget(
-            Paragraph::new(lines).block(
-                Block::bordered()
-                    .border_type(BorderType::Rounded)
-                    .title(" harbour help ")
-                    .title(help::prefix_title(&self.keymap, self.accent).right_aligned())
-                    .title_bottom(help::footer(&self.keymap).right_aligned()),
-            ),
-            shown,
-        );
+        frame.render_widget(Paragraph::new(lines).block(block), shown);
     }
 }
 

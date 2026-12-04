@@ -1,6 +1,7 @@
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::app::{App, UNFOCUSED_BORDER};
 use harbour::editor::Program;
+use harbour::help;
 use ratatui::style::Modifier;
 
 use crate::{
@@ -171,7 +172,7 @@ fn e_in_the_sidebar_does_nothing_while_the_session_has_no_editor() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(shows_titled(&shown, "harbour help"), "{shown}");
+    assert!(shows_titled(&shown, help::TITLE.trim()), "{shown}");
     assert!(!shown.contains("acme editor in"), "{shown}");
 }
 

@@ -174,3 +174,6 @@ good; a finding on one still counts as must when it shows new impact.
 - **Ctrl+z never reaches any program harbour runs**, nor do Ctrl+Shift+z and Ctrl+Alt+z, in
   every form: an editor where Ctrl+z is undo (micro, or a Neovim mapping) loses it, an editor's
   Ctrl+Shift+z redo is lost as well, and a C-z prefix sent with `send_prefix` sends nothing (`src/keys.rs`).
+- **Below 80 columns the help is one column, clipped to the screen**: on 24 rows its last
+  groups and the legend do not show, and narrower than 74 columns each row is cut at the border
+  (`plans/phase-58-help-overlay.md`).

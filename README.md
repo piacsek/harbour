@@ -61,7 +61,7 @@ harbour config      # the settings file's path and where each setting comes from
 | `C-/ u` | Claude Code usage |
 | `C-/ c` | changelog |
 | `C-/ p` | send C-/ to the program |
-| `C-/ q` | quit (asks if something runs) |
+| `C-/ q` | quit (asks if busy) |
 | `C-/ ?` | this help |
 
 `n` picks the directory with fzf, from the directory harbour was opened in and the ones
