@@ -104,4 +104,11 @@ The label is the tile's top-border title; room is the tile's width less its two 
 
 ## Outcome
 
+- `C-/ m` shows Mission Control as decided above, in `--demo` too (#293); `docs/mission-control.png`
+  shows the demo's six cards as 3x2 tiles.
+- The help row went under SESSIONS, not LAYOUT, to keep the box inside a 120x20 terminal.
+
 ## Hurdles
+
+- `design` the help row placed under LAYOUT made the help box 21 rows, one more than the 120x20 terminal `tests/app/help.rs` pins → code
+- `test-seam` the review skill's key list may not send `l` bare, since `C-/ h l` names it, so Mission Control is moved through with `Right` there → none
