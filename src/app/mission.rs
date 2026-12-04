@@ -1,21 +1,28 @@
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
-use ratatui::layout::Rect;
+use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph, Wrap};
 
+use super::logging::Input;
 use super::previous::Card;
 use super::{App, remember};
 use crate::card::Ended;
-use crate::mission::{Move, border, footer, label, note, order, sidebar_mark, step, tiles, title};
+use crate::keymap::Action;
+use crate::keys;
+use crate::mission::{
+    Move, border, footer, label, note, order, sidebar_mark, step, strip, tiles, title, zoom_areas,
+    zoom_footer,
+};
 use crate::state::{Counts, State};
 use crate::text::fit;
 
 impl App {
     pub(super) fn toggle_mission(&mut self) {
+        self.mission_zoomed = false;
         if self.mission.take().is_some() {
             return;
         }
@@ -55,6 +62,104 @@ impl App {
 
     pub(super) fn leave_mission(&mut self) {
         self.mission = None;
+        self.mission_zoomed = false;
+    }
+
+    pub(super) fn zoomed_index(&self) -> Option<usize> {
+        let card = self.mission.as_ref().filter(|_| self.mission_zoomed)?;
+        self.index_of(card)
+    }
+
+    pub(super) fn size_mission(&mut self, area: Rect) {
+        let target = self.zoomed_index();
+        let before = self
+            .mission_sized
+            .take()
+            .and_then(|card| self.index_of(&card));
+        if let Some(old) = before.filter(|old| Some(*old) != target) {
+            let pane = self.pane;
+            if let Some(session) = self
+                .sessions
+                .get_mut(old)
+                .and_then(|entry| entry.session.as_mut())
+            {
+                session.resize(pane.height, pane.width);
+            }
+        }
+        let Some(index) = target else {
+            return;
+        };
+        let (tile, _) = zoom_areas(mission_grid(area));
+        let inside = Block::bordered().inner(tile);
+        let entry = &mut self.sessions[index];
+        if let Some(session) = &mut entry.session {
+            session.resize(inside.height, inside.width);
+        }
+        self.mission_sized = Some(Card::of(entry));
+    }
+
+    pub(super) fn zoomed_key(&mut self, key: KeyEvent) {
+        let Some(index) = self.zoomed_index() else {
+            return;
+        };
+        let entry = &mut self.sessions[index];
+        let Some(session) = &entry.session else {
+            if key.code == KeyCode::Enter {
+                self.leave_mission();
+                self.jump(index);
+            }
+            return;
+        };
+        let bytes = keys::encode(key, session.application_cursor());
+        if bytes.is_empty() {
+            return;
+        }
+        session.send(&bytes);
+        entry.used_at = SystemTime::now();
+        self.log_input(Input::Session(index), bytes.len());
+    }
+
+    pub(super) fn zoomed_action(&mut self, action: Action) -> bool {
+        if !self.mission_zoomed {
+            return false;
+        }
+        let Some((chips, chip)) = self.zoomed_strip() else {
+            return false;
+        };
+        match action {
+            Action::Zoom => self.mission_zoomed = false,
+            Action::Sidebar => self.select_tile(&chips, chip.saturating_sub(1)),
+            Action::Pane => self.select_tile(&chips, (chip + 1).min(chips.len() - 1)),
+            Action::SendPrefix => self.zoomed_key(self.keymap.prefix_key()),
+            _ => return false,
+        }
+        true
+    }
+
+    fn zoomed_strip(&self) -> Option<(Vec<usize>, usize)> {
+        let index = self.zoomed_index()?;
+        let mut chips = self.shown();
+        if !chips.contains(&index) {
+            chips.push(index);
+        }
+        let chip = chips.iter().position(|shown| *shown == index)?;
+        Some((chips, chip))
+    }
+
+    pub(super) fn mission_paste(&mut self, text: &str) -> bool {
+        if self.mission.is_none() {
+            return false;
+        }
+        let Some(index) = self.zoomed_index() else {
+            return true;
+        };
+        let entry = &mut self.sessions[index];
+        if let Some(session) = &entry.session {
+            let bytes = session.paste(text);
+            entry.used_at = SystemTime::now();
+            self.log_input(Input::Session(index), bytes);
+        }
+        true
     }
 
     pub(super) fn settle_mission(&mut self) {
@@ -62,6 +167,10 @@ impl App {
         let Some(tile) = self.tile(&shown) else {
             return;
         };
+        if self.zoomed_index().is_some() {
+            return;
+        }
+        self.mission_zoomed = false;
         self.select_tile(&shown, tile);
     }
 
@@ -86,6 +195,10 @@ impl App {
         let Some(tile) = self.tile(&shown) else {
             return false;
         };
+        if self.mission_zoomed {
+            self.zoomed_key(key);
+            return true;
+        }
         let count = shown.len();
         let plain = key.modifiers - KeyModifiers::SHIFT == KeyModifiers::NONE;
         let direction = match key.code {
@@ -98,10 +211,8 @@ impl App {
         match key.code {
             KeyCode::Esc => self.mission = None,
             KeyCode::Char('s') if plain => self.mission_sidebar_order = !self.mission_sidebar_order,
-            KeyCode::Enter => {
-                self.mission = None;
-                self.jump(shown[tile]);
-            }
+            KeyCode::Enter => self.mission_zoomed = true,
+            KeyCode::Char('z') if plain => self.mission_zoomed = true,
             KeyCode::Char(digit @ '1'..='9') if plain => {
                 let chosen = usize::from(digit as u8 - b'1');
                 if chosen < count {
@@ -117,16 +228,16 @@ impl App {
         true
     }
 
-    fn mission_bottom(&self, room: usize) -> Line<'static> {
+    fn mission_bottom(&self, room: usize, hints: impl Fn(usize) -> Line<'static>) -> Line<'static> {
         if let Some(failed) = &self.failed {
             return Line::from(fit(failed, room));
         }
         let Some(mark) = self.waiting_mark() else {
-            return footer(room).centered();
+            return hints(room).centered();
         };
         let marked = mark.width() + 1;
         let mut spans = vec![mark, Span::from(" ")];
-        let hints = footer(room.saturating_sub(marked));
+        let hints = hints(room.saturating_sub(marked));
         let style = hints.style;
         spans.extend(hints.spans.into_iter().map(|span| span.patch_style(style)));
         Line::from(spans).centered()
@@ -138,11 +249,9 @@ impl App {
         now: Instant,
         counts: Counts,
         ended: &[Option<Ended>],
-    ) -> bool {
+    ) -> Option<(Option<Position>, u8)> {
         let shown = self.shown();
-        let Some(selected) = self.tile(&shown) else {
-            return false;
-        };
+        let selected = self.tile(&shown)?;
         let area = frame.area();
         let room = usize::from(area.width);
         let top = Rect {
@@ -162,54 +271,104 @@ impl App {
             height: 1.min(area.height.saturating_sub(1)),
             ..area
         };
-        frame.render_widget(self.mission_bottom(room), bottom);
-        let grid = Rect {
-            y: area.y + top.height,
-            height: area.height - top.height - bottom.height,
-            ..area
-        };
+        let grid = mission_grid(area);
+        if let Some((chips, chip)) = self.zoomed_strip() {
+            let index = chips[chip];
+            let (tile, row) = zoom_areas(grid);
+            let headlines: Vec<_> = chips
+                .iter()
+                .filter_map(|index| self.headline_of(*index))
+                .collect();
+            frame.render_widget(strip(&headlines, chip, room), row);
+            let named = self
+                .headline_of(index)
+                .map(|headline| headline.title)
+                .unwrap_or_default();
+            let hints = |room| zoom_footer(&named, &self.keymap, room);
+            frame.render_widget(self.mission_bottom(room, hints), bottom);
+            return Some(self.draw_tile(frame, tile, (chip, index), true, ended, now));
+        }
+        frame.render_widget(self.mission_bottom(room, footer), bottom);
         for ((position, index), tile) in shown
             .iter()
             .copied()
             .enumerate()
             .zip(tiles(grid, shown.len()))
         {
-            let Some(entry) = self.sessions.get(index) else {
-                continue;
-            };
-            let headline = self.headline_of(index);
-            let width = usize::from(tile.width.saturating_sub(2));
-            let named = headline
-                .as_ref()
-                .map(|headline| label(position + 1, headline, width, &self.colors, self.nerd_font))
-                .unwrap_or_default();
-            let state = State::of(entry.ended(), entry.record.as_ref());
-            let (kind, style) = border(state, position == selected, self.accent);
-            let noted = headline
-                .as_ref()
-                .filter(|_| tile.height >= 2)
-                .map(|headline| note(headline, ended.get(index).and_then(Option::as_ref), width))
-                .unwrap_or_default();
-            let block = Block::bordered()
-                .border_type(kind)
-                .border_style(style)
-                .title(named)
-                .title_bottom(noted);
-            let inside = block.inner(tile);
-            frame.render_widget(block, tile);
-            match &entry.session {
-                Some(session) => session.draw_tail(inside, frame.buffer_mut(), now),
-                None => frame.render_widget(
-                    Paragraph::new(remember::pane(entry.why)).wrap(Wrap { trim: false }),
-                    inside,
-                ),
-            }
-            if matches!(state, State::Idle | State::Exited) {
-                frame
-                    .buffer_mut()
-                    .set_style(inside, Style::new().add_modifier(Modifier::DIM));
-            }
+            self.draw_tile(
+                frame,
+                tile,
+                (position, index),
+                position == selected,
+                ended,
+                now,
+            );
         }
-        true
+        Some((None, 0))
+    }
+
+    fn draw_tile(
+        &self,
+        frame: &mut Frame,
+        tile: Rect,
+        (position, index): (usize, usize),
+        selected: bool,
+        ended: &[Option<Ended>],
+        now: Instant,
+    ) -> (Option<Position>, u8) {
+        let Some(entry) = self.sessions.get(index) else {
+            return (None, 0);
+        };
+        let headline = self.headline_of(index);
+        let width = usize::from(tile.width.saturating_sub(2));
+        let named = headline
+            .as_ref()
+            .map(|headline| label(position + 1, headline, width, &self.colors, self.nerd_font))
+            .unwrap_or_default();
+        let state = State::of(entry.ended(), entry.record.as_ref());
+        let (kind, style) = border(state, selected, self.accent);
+        let ending = ended.get(index).and_then(Option::as_ref);
+        let noted = headline
+            .as_ref()
+            .filter(|_| tile.height >= 2)
+            .map(|headline| note(headline, ending, width))
+            .unwrap_or_default();
+        let block = Block::bordered()
+            .border_type(kind)
+            .border_style(style)
+            .title(named)
+            .title_bottom(noted);
+        let inside = block.inner(tile);
+        frame.render_widget(block, tile);
+        let mut cursor = (None, 0);
+        match &entry.session {
+            Some(session) if self.mission_zoomed => {
+                cursor = session.draw(inside, frame.buffer_mut(), now);
+                if ending.is_some() {
+                    cursor = (None, 0);
+                }
+            }
+            Some(session) => session.draw_tail(inside, frame.buffer_mut(), now),
+            None => frame.render_widget(
+                Paragraph::new(remember::pane(entry.why)).wrap(Wrap { trim: false }),
+                inside,
+            ),
+        }
+        if matches!(state, State::Idle | State::Exited) {
+            frame
+                .buffer_mut()
+                .set_style(inside, Style::new().add_modifier(Modifier::DIM));
+        }
+        cursor
+    }
+}
+
+fn mission_grid(area: Rect) -> Rect {
+    let top = 1.min(area.height);
+    let bottom = 1.min(area.height.saturating_sub(1));
+    Rect {
+        y: area.y + top,
+        height: area.height - top - bottom,
+        ..area
     }
 }

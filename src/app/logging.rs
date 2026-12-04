@@ -55,6 +55,7 @@ pub(super) enum Input {
     Picker,
     Usage,
     Shown,
+    Session(usize),
 }
 
 impl Logging {
@@ -117,6 +118,10 @@ impl App {
                     Some(editor) => format!("to=editor session={} editor={}", entry.id, editor.id),
                     None => format!("to=session session={}", entry.id),
                 },
+                None => return,
+            },
+            Input::Session(index) => match self.sessions.get(index) {
+                Some(entry) => format!("to=session session={}", entry.id),
                 None => return,
             },
         };

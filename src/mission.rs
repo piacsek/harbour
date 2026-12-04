@@ -7,15 +7,18 @@ use ratatui::widgets::BorderType;
 
 use crate::card::{Ended, exited};
 use crate::facts::Colors;
+use crate::keymap::{Action, Keymap};
 use crate::state::{Counts, State, named_title};
-use crate::text::columns;
+use crate::text::{columns, fit};
 use crate::zoom::{Headline, info};
 
 pub const MOST: usize = 9;
 
-const HINTS: [&str; 5] = ["hjkl move", "1-9 select", "⏎ open", "Esc back", "s order"];
+const HINTS: [&str; 5] = ["hjkl move", "1-9 select", "⏎ zoom", "Esc back", "s order"];
 const SIDEBAR_ORDER: &str = "sidebar order";
 const NAME: &str = "mission control";
+const CUT: &str = "…";
+const CHIP_GAP: &str = "   ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Move {
@@ -161,4 +164,94 @@ pub fn sidebar_mark(title: &Line, room: usize) -> Line<'static> {
 
 pub fn title(nerd_font: bool, accent: Color, counts: Counts, room: usize) -> Line<'static> {
     named_title(NAME, counts, room, nerd_font, accent)
+}
+
+pub fn zoom_areas(grid: Rect) -> (Rect, Rect) {
+    let tile = Rect {
+        height: grid.height.saturating_sub(1),
+        ..grid
+    };
+    let row = Rect {
+        y: tile.bottom(),
+        height: grid.height - tile.height,
+        ..grid
+    };
+    (tile, row)
+}
+
+pub fn strip(chips: &[Headline], zoomed: usize, room: usize) -> Line<'static> {
+    let texts: Vec<String> = chips
+        .iter()
+        .enumerate()
+        .map(|(index, chip)| format!("{} {} {}", index + 1, chip.state.glyph(), chip.title))
+        .collect();
+    let Some(zoomed_text) = texts.get(zoomed) else {
+        return Line::default();
+    };
+    let last = texts.len().saturating_sub(1);
+    let (mut low, mut high) = (0, last);
+    let wide = |low: usize, high: usize| {
+        let markers = usize::from(low > 0) + usize::from(high < last);
+        1 + texts[low..=high]
+            .iter()
+            .map(|text| columns(text))
+            .sum::<usize>()
+            + 2
+            + markers * (columns(CUT) + CHIP_GAP.len())
+            + (high - low) * CHIP_GAP.len()
+    };
+    while wide(low, high) > room && (low < zoomed || high > zoomed) {
+        if zoomed - low > high - zoomed {
+            low += 1;
+        } else {
+            high -= 1;
+        }
+    }
+    let over = wide(low, high).saturating_sub(room);
+    let zoomed_text = fit(zoomed_text, columns(zoomed_text).saturating_sub(over));
+    let mut spans = vec![Span::from(" ")];
+    let mut pieces: Vec<Span<'static>> = Vec::new();
+    if low > 0 {
+        pieces.push(Span::from(CUT));
+    }
+    for index in low..=high {
+        let style = chips[index].state.style();
+        pieces.push(if index == zoomed {
+            Span::styled(
+                format!("[{zoomed_text}]"),
+                style.add_modifier(Modifier::BOLD),
+            )
+        } else {
+            Span::styled(texts[index].clone(), style)
+        });
+    }
+    if high < last {
+        pieces.push(Span::from(CUT));
+    }
+    for (index, piece) in pieces.into_iter().enumerate() {
+        if index > 0 {
+            spans.push(Span::from(CHIP_GAP));
+        }
+        spans.push(piece);
+    }
+    Line::from(spans)
+}
+
+pub fn zoom_footer(title: &str, keymap: &Keymap, room: usize) -> Line<'static> {
+    let prefix = keymap.prefix_name();
+    let mut hints = vec![format!("typing goes to {title}")];
+    match (keymap.key_of(Action::Sidebar), keymap.key_of(Action::Pane)) {
+        (Some(back), Some(next)) => hints.push(format!("{prefix} {back} {next} flip")),
+        (Some(key), None) | (None, Some(key)) => hints.push(format!("{prefix} {key} flip")),
+        (None, None) => {}
+    }
+    if let Some(grid) = keymap.key_of(Action::Zoom) {
+        hints.push(format!("{prefix} {grid} grid"));
+    }
+    let shown = (1..=hints.len())
+        .rev()
+        .map(|kept| hints[..kept].join(" · "))
+        .find(|text| columns(text) <= room)
+        .unwrap_or_else(|| fit(&hints[0], room));
+    Line::styled(shown, Modifier::DIM)
 }

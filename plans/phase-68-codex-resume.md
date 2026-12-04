@@ -84,6 +84,9 @@ never by the time search, which never finds a resumed conversation (#302).
   a resumed card ignores the turn lines it found, so a fresh card that finds its lost rollout
   again keeps its turn; a long rollout's start gives only its title, branch and folder; forgetting
   a card forgets the conversations it left.
+- Review round 3, the last allowed, found no must; its should findings became #305 (a resume
+  behind `env CODEX_HOME=...` or with `--` before a prompt) and #306 (a resumed card that briefly
+  loses its rollout can take another one or look idle).
 - This fully fixes #302's resume case for a card harbour resumed itself; a `/resume` typed inside
   a running Codex, or a `session_command` of `codex resume --last`, is still searched by time.
 

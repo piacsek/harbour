@@ -3,12 +3,12 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
-use harbour::mission::sidebar_mark;
-use harbour::state::State;
+use harbour::mission::{sidebar_mark, title};
+use harbour::state::{Counts, State};
+use ratatui::style::Color;
 use ratatui::text::Line;
 
-use crate::mission::{label, mission, text};
-use crate::{Screen, in_order, needs_a_terminal, script};
+use crate::{Screen, in_order, label, mission, needs_a_terminal, script, text, zoomed_footer};
 
 #[test]
 fn a_waiting_session_takes_the_first_tile() {
@@ -170,6 +170,34 @@ fn mission_control_opens_on_a_selected_waiting_card_past_the_sidebars_ninth_plac
 
     let shown = screen.wait_for("acme agent 11 got: hi");
     assert!(shown.contains("acme agent 11 got: hi"), "{shown}");
+}
+
+#[test]
+fn a_zoomed_session_pushed_past_the_ninth_tile_stays_zoomed_and_typed_to() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 10);
+    mission(&mut screen);
+    screen.press('9');
+    screen.press('z');
+    screen.wait_for(&zoomed_footer("acme-home 9"));
+
+    wait(scratch.path(), 10);
+    let counts = Counts {
+        blocked: 1,
+        unknown: 9,
+        ..Counts::default()
+    };
+    screen.wait_for(&text(&title(false, Color::Cyan, counts, 120)));
+    screen.type_text("hi\r");
+
+    let shown = screen.wait_for("acme agent 9 got: hi");
+    let strip_row = shown.lines().nth(18).unwrap_or_default();
+    assert!(
+        in_order(strip_row, &["acme-home 8", "acme-home 9]"]),
+        "{shown}"
+    );
+    assert!(shown.contains(&zoomed_footer("acme-home 9")), "{shown}");
 }
 
 fn sessions(scratch: &Path, count: usize) -> Screen {
