@@ -56,4 +56,17 @@ looked like any other until you read its dot (#284).
 
 Skipped at the owner's word on 2026-12-04.
 
+### What shipped
+
+- Built as decided (#297); `docs/mission-control.png` shows the demo's working, waiting, idle,
+  exited, unknown and stopped tiles and the counts in the title bar.
+- A tile's labels take its border's style where they have no colour of their own, so a waiting
+  tile's title reads in the waiting colour and an idle one's dimmed.
+- Red runs: `tests/mission.rs` (`border`, `note`, `title` with counts) first failed to compile or
+  against a stub; the three `note` tests green on the stub went red once the code they cover
+  was broken. `tests/app/mission.rs` went red before each wiring: the heavy border, the waiting
+  note, the dimmed idle and stopped bodies, the counted title bar.
+
 ## Hurdles
+
+- none recorded
