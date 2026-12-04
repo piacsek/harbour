@@ -362,12 +362,12 @@ session_command (each a list: the program, then its arguments), editor_dir
 before claude with nerd_font on: \"sparkle\", the default, or \"clawd\",
 U+100000, which only a font of your own draws; in Ghostty, map it with
 font-codepoint-map = U+100000=<font family>).
-agent (\"claude\", the default, or \"codex\"; HARBOUR_AGENT outranks it)
-picks the agent n starts, and codex_icon the glyph before codex: \"console\",
-the default, or \"openai\", U+100001, mapped the same way.
-HARBOUR_EDITOR, HARBOUR_DIR_PICKER, HARBOUR_SESSION_COMMAND and HARBOUR_PREFIX
-outrank the file's editor, picker, session_command and prefix; the other
-settings are read from the file only. prefix names another prefix (C-] or
+agent (\"claude\", the default, or \"codex\") picks the agent n starts, and
+codex_icon the glyph before codex: \"console\", the default, or \"openai\",
+U+100001, mapped the same way. HARBOUR_EDITOR, HARBOUR_DIR_PICKER,
+HARBOUR_SESSION_COMMAND, HARBOUR_AGENT and HARBOUR_PREFIX outrank the file's
+editor, picker, session_command, agent and prefix; the other settings are read
+from the file only. prefix names another prefix (C-] or
 C-Space, for one), and a [keys] table moves an action to another key, or to
 none, as zoom = \"f\" or usage = \"none\". A [colors] table sets the colour
 of a card's repository, branch and pull_request (each a colour name or

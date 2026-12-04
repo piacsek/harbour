@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -13,43 +13,94 @@ const DAYS: usize = 2;
 const FILE_CLOCK: Duration = Duration::from_millis(50);
 const FIRST_LINE: u64 = 256 * 1024;
 
-pub(crate) type Rejected = HashMap<PathBuf, (u64, Option<SystemTime>)>;
+#[derive(Default)]
+pub(crate) struct Rejected {
+    never: HashSet<PathBuf>,
+    unfinished: HashMap<PathBuf, (u64, Option<SystemTime>)>,
+}
 
-pub(crate) fn find(
-    sessions: &Path,
-    directory: &Path,
-    since: SystemTime,
-    skipped: &[PathBuf],
-    rejected: &mut Rejected,
-) -> Option<PathBuf> {
-    let wanted = fs::canonicalize(directory).unwrap_or_else(|_| directory.to_path_buf());
-    let mut fresh: Vec<(SystemTime, PathBuf, (u64, Option<SystemTime>))> = days(sessions)
-        .iter()
-        .filter_map(|day| fs::read_dir(day).ok())
-        .flat_map(|entries| entries.flatten())
-        .filter_map(|entry| {
-            let name = entry.file_name();
-            let name = name.to_str()?;
-            if !name.starts_with("rollout-") || !name.ends_with(".jsonl") {
-                return None;
-            }
-            let meta = entry.metadata().ok().filter(fs::Metadata::is_file)?;
-            let created = meta.created().or_else(|_| meta.modified()).ok()?;
-            let path = entry.path();
-            let stamp = (meta.len(), meta.modified().ok());
-            let unread = rejected.get(&path) != Some(&stamp);
-            (created + FILE_CLOCK >= since && unread && !skipped.contains(&path))
-                .then_some((created, path, stamp))
-        })
-        .collect();
-    fresh.sort_by_key(|(created, _, _)| *created);
-    for (_, path, stamp) in fresh {
-        if opens_in(&path, &wanted) {
-            return Some(path);
-        }
-        rejected.insert(path, stamp);
+pub(crate) struct Search<'a> {
+    pub(crate) sessions: &'a Path,
+    pub(crate) directory: &'a Path,
+    pub(crate) skipped: &'a [PathBuf],
+}
+
+impl Search<'_> {
+    pub(crate) fn first(
+        &self,
+        since: SystemTime,
+        rejected: &mut Rejected,
+    ) -> Option<(PathBuf, SystemTime)> {
+        let found = self.fresh(rejected, |born| born + FILE_CLOCK >= since);
+        found.into_iter().min_by_key(|(_, born)| *born)
     }
-    None
+
+    pub(crate) fn newer(
+        &self,
+        than: SystemTime,
+        rejected: &mut Rejected,
+    ) -> Option<(PathBuf, SystemTime)> {
+        let found = self.fresh(rejected, |born| born > than);
+        found.into_iter().max_by_key(|(_, born)| *born)
+    }
+
+    fn fresh(
+        &self,
+        rejected: &mut Rejected,
+        fresh: impl Fn(SystemTime) -> bool,
+    ) -> Vec<(PathBuf, SystemTime)> {
+        let wanted =
+            fs::canonicalize(self.directory).unwrap_or_else(|_| self.directory.to_path_buf());
+        let mut found = Vec::new();
+        for entry in days(self.sessions)
+            .iter()
+            .filter_map(|day| fs::read_dir(day).ok())
+            .flat_map(|entries| entries.flatten())
+        {
+            let path = entry.path();
+            let named = entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.starts_with("rollout-") && name.ends_with(".jsonl"));
+            if !named || rejected.never.contains(&path) || self.skipped.contains(&path) {
+                continue;
+            }
+            let Some(meta) = entry.metadata().ok().filter(fs::Metadata::is_file) else {
+                continue;
+            };
+            let created = meta.created().ok();
+            if created.is_some_and(|created| !fresh(created)) {
+                continue;
+            }
+            let stamp = (meta.len(), meta.modified().ok());
+            if rejected.unfinished.get(&path) == Some(&stamp) {
+                continue;
+            }
+            match first_line(&path) {
+                Line::Unfinished => {
+                    rejected.unfinished.insert(path, stamp);
+                }
+                Line::Whole(line) => match born(created, &line) {
+                    Some(born) if opens_in(&line, &wanted) => {
+                        if fresh(born) {
+                            found.push((path, born));
+                        }
+                    }
+                    _ => {
+                        rejected.never.insert(path);
+                    }
+                },
+            }
+        }
+        found
+    }
+}
+
+pub fn born(created: Option<SystemTime>, first_line: &Value) -> Option<SystemTime> {
+    created.or_else(|| {
+        let stamp = first_line.get("payload")?.get("timestamp")?.as_str()?;
+        utc(stamp)
+    })
 }
 
 pub(crate) fn learn(facts: &mut Facts, fields: &Map<String, Value>) -> Option<Status> {
@@ -101,21 +152,25 @@ fn user_message(item: &Value) -> Option<String> {
     (!message.trim().is_empty()).then_some(message)
 }
 
-fn opens_in(path: &Path, wanted: &Path) -> bool {
+enum Line {
+    Unfinished,
+    Whole(Value),
+}
+
+fn first_line(path: &Path) -> Line {
     let Ok(file) = File::open(path) else {
-        return false;
+        return Line::Unfinished;
     };
     let mut line = Vec::new();
-    if BufReader::new(file.take(FIRST_LINE))
-        .read_until(b'\n', &mut line)
-        .is_err()
-    {
-        return false;
+    let read = BufReader::new(file.take(FIRST_LINE)).read_until(b'\n', &mut line);
+    if read.is_err() || (line.last() != Some(&b'\n') && (line.len() as u64) < FIRST_LINE) {
+        return Line::Unfinished;
     }
-    let Ok(Value::Object(fields)) = serde_json::from_slice::<Value>(&line) else {
-        return false;
-    };
-    let Some(payload) = fields.get("payload").and_then(Value::as_object) else {
+    Line::Whole(serde_json::from_slice(&line).unwrap_or(Value::Null))
+}
+
+fn opens_in(line: &Value, wanted: &Path) -> bool {
+    let Some(payload) = line.get("payload").and_then(Value::as_object) else {
         return false;
     };
     let interactive = match payload.get("source") {
@@ -126,9 +181,43 @@ fn opens_in(path: &Path, wanted: &Path) -> bool {
         .get("cwd")
         .and_then(Value::as_str)
         .map(PathBuf::from);
-    fields.get("type").and_then(Value::as_str) == Some("session_meta")
+    line.get("type").and_then(Value::as_str) == Some("session_meta")
         && interactive
         && cwd.is_some_and(|cwd| fs::canonicalize(&cwd).unwrap_or(cwd) == wanted)
+}
+
+fn utc(stamp: &str) -> Option<SystemTime> {
+    let (date, time) = stamp.strip_suffix('Z')?.split_once('T')?;
+    let mut date = date.splitn(3, '-').map(str::parse::<i64>);
+    let (year, month, day) = (date.next()?.ok()?, date.next()?.ok()?, date.next()?.ok()?);
+    let (clock, fraction) = time.split_once('.').unwrap_or((time, ""));
+    let mut clock = clock.splitn(3, ':').map(str::parse::<i64>);
+    let (hour, minute, second) = (
+        clock.next()?.ok()?,
+        clock.next()?.ok()?,
+        clock.next()?.ok()?,
+    );
+    let valid = (1..=12).contains(&month)
+        && (1..=31).contains(&day)
+        && (0..24).contains(&hour)
+        && (0..60).contains(&minute)
+        && (0..61).contains(&second)
+        && fraction.bytes().all(|byte| byte.is_ascii_digit());
+    if !valid {
+        return None;
+    }
+    let nanos = format!("{fraction:0<9}").get(..9)?.parse::<u32>().ok()?;
+    let seconds = civil_days(year, month, day) * 86_400 + hour * 3_600 + minute * 60 + second;
+    Some(SystemTime::UNIX_EPOCH + Duration::new(u64::try_from(seconds).ok()?, nanos))
+}
+
+fn civil_days(year: i64, month: i64, day: i64) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let of_era = year - era * 400;
+    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let of_cycle = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
+    era * 146_097 + of_cycle - 719_468
 }
 
 fn days(sessions: &Path) -> Vec<PathBuf> {

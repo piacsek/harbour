@@ -67,6 +67,7 @@ pub(super) struct Folders {
     transcripts: Option<PathBuf>,
     rollouts: Option<PathBuf>,
     followed: Vec<PathBuf>,
+    codex_directories: Vec<PathBuf>,
 }
 
 impl App {
@@ -76,6 +77,13 @@ impl App {
             transcripts: self.transcripts.clone(),
             rollouts: self.rollouts.clone(),
             followed: self.sessions.iter().filter_map(rollout_of).collect(),
+            codex_directories: self
+                .sessions
+                .iter()
+                .filter(|entry| entry.agent == Agent::Codex && entry.session.is_some())
+                .filter(|entry| entry.exited_at.is_none())
+                .map(|entry| entry.directory.clone())
+                .collect(),
         }
     }
 
@@ -146,6 +154,12 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
             .iter()
             .filter(|path| Some(*path) != own.as_ref());
         transcript.skip(others.cloned().collect());
+        let sharing = folders
+            .codex_directories
+            .iter()
+            .filter(|directory| **directory == entry.directory)
+            .count();
+        transcript.alone(sharing <= 1);
     }
     follow(entry, reading);
     entry.record = entry.transcript.as_ref().and_then(Transcript::record);

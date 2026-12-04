@@ -143,6 +143,12 @@ adds `Agent::Codex` and the reader of its rollouts.
   settings. A lost or shortened rollout drops its facts and turn. A file that fails the match is
   not read again until its size or modification time changes.
 
+- Review round 2: a card alone in its directory moves to a newer rollout there (`/new`, a
+  resume inside it); two cards sharing a directory keep theirs, since harbour cannot tell whose
+  new rollout it is. Without a file creation time a rollout is born at its `session_meta`
+  `timestamp` (UTC), never at its modification time. A whole first line that fails the match is
+  rejected for good. `--help` lists `HARBOUR_AGENT` among the variables that outrank the file.
+
 ## Hurdles
 
 - `test-seam` the end-to-end `PATH` holds only a few tools, so a fixture calling `date` wrote
@@ -154,3 +160,5 @@ adds `Agent::Codex` and the reader of its rollouts.
   it, and the in-process test spaces its two rollouts past a tick → code
 - `test-seam` three demo end-to-end tests still counted the demo before its Codex card and
   passed on macOS only by reading the screen before the card was found → code
+- `review-loop` following newer rollouts first let the earlier of two cards in one directory
+  take the later card's rollout; switching is now only for a card alone in its directory → code

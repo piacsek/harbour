@@ -53,6 +53,8 @@ pub struct Transcript {
     directory: PathBuf,
     skipped: Vec<PathBuf>,
     rejected: rollout::Rejected,
+    born: Option<SystemTime>,
+    alone: bool,
     turn: Option<(Status, SystemTime)>,
 }
 
@@ -96,7 +98,9 @@ impl Transcript {
             writing: WRITING,
             directory: PathBuf::new(),
             skipped: Vec::new(),
-            rejected: rollout::Rejected::new(),
+            rejected: rollout::Rejected::default(),
+            born: None,
+            alone: true,
             turn: None,
         }
     }
@@ -111,6 +115,10 @@ impl Transcript {
 
     pub fn skip(&mut self, followed: Vec<PathBuf>) {
         self.skipped = followed;
+    }
+
+    pub fn alone(&mut self, alone: bool) {
+        self.alone = alone;
     }
 
     pub fn path(&self) -> Option<&Path> {
@@ -231,6 +239,27 @@ impl Transcript {
         self.forget_rollout();
     }
 
+    fn follow_rollout(&mut self) {
+        let search = rollout::Search {
+            sessions: &self.projects,
+            directory: &self.directory,
+            skipped: &self.skipped,
+        };
+        let found = match (&self.path, self.born) {
+            (None, _) => search.first(self.since, &mut self.rejected),
+            (Some(_), Some(born)) if self.alone => search.newer(born, &mut self.rejected),
+            _ => None,
+        };
+        let Some((path, born)) = found else {
+            return;
+        };
+        if self.path.is_some() {
+            self.lost();
+        }
+        self.path = Some(path);
+        self.born = Some(born);
+    }
+
     fn forget_rollout(&mut self) {
         if self.agent == Agent::Codex {
             self.facts = Facts::default();
@@ -239,18 +268,12 @@ impl Transcript {
     }
 
     fn found(&mut self) -> Option<PathBuf> {
+        if self.agent == Agent::Codex {
+            self.follow_rollout();
+            return self.path.clone();
+        }
         if let Some(path) = &self.path {
             return Some(path.clone());
-        }
-        if self.agent == Agent::Codex {
-            self.path = rollout::find(
-                &self.projects,
-                &self.directory,
-                self.since,
-                &self.skipped,
-                &mut self.rejected,
-            );
-            return self.path.clone();
         }
         if self
             .searched_at

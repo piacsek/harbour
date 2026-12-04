@@ -122,6 +122,26 @@ fn a_card_moved_above_an_earlier_one_still_gets_the_later_rollout() {
 }
 
 #[test]
+fn a_new_conversation_in_a_codex_card_shows_its_newer_rollout() {
+    let codex = tempfile::tempdir().unwrap();
+    let silent = "echo 'acme codex ready'; exec sleep 600";
+    let mut screen = Screen::of(codex_app(codex.path(), silent));
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    rollout(codex.path(), FIRST, "acme first conversation");
+    screen.wait_for("acme first conversation");
+    sleep(FILE_CLOCK_TICK);
+    rollout(codex.path(), SECOND, "acme second conversation");
+
+    let shown = screen.wait_until("the second conversation alone", |shown| {
+        shown.contains("acme second conversation") && !shown.contains("acme first conversation")
+    });
+
+    assert!(shown.contains("acme second conversation"), "{shown}");
+    assert!(!shown.contains("acme first conversation"), "{shown}");
+}
+
+#[test]
 fn usage_under_codex_says_codex_has_no_report() {
     let codex = tempfile::tempdir().unwrap();
     let mut screen = Screen::of(codex_app(codex.path(), CODEX_AGENT));

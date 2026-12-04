@@ -4,6 +4,7 @@ use std::thread::sleep;
 use std::time::{Duration, SystemTime};
 
 use harbour::registry::Status;
+use harbour::rollout;
 use harbour::transcript::Transcript;
 
 const FIRST: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -314,26 +315,155 @@ fn a_rollout_rewritten_shorter_starts_its_facts_afresh() {
 }
 
 #[test]
-fn a_rejected_rollout_is_not_read_again_until_it_changes() {
+fn a_rollout_whose_whole_first_line_fails_is_never_read_again() {
     let codex = Codex::new();
     let right = codex.meta("cli", None);
-    let path = codex.canonical().display().to_string();
-    let elsewhere = format!("{}x", &path[..path.len() - 1]);
-    let wrong = right.replace(&path, &elsewhere);
+    let wrong = right.replace(r#""source":"cli""#, r#""source":"exec""#);
     let file = codex.rollout("2026/12/04", FIRST, &[&wrong]);
     let written = fs::metadata(&file).unwrap().modified().unwrap();
     let mut transcript = codex.transcript();
     transcript.read_now();
     fs::write(&file, format!("{right}\n")).unwrap();
-    touch(&file, written);
-    transcript.read_now();
-    let unchanged = transcript.is_found();
     touch(&file, written + Duration::from_secs(1));
 
     transcript.read_now();
 
-    assert!(!unchanged);
+    assert!(!transcript.is_found());
+}
+
+#[test]
+fn a_rollout_whose_first_line_is_unfinished_is_read_once_it_is_finished() {
+    let codex = Codex::new();
+    let meta = codex.meta("cli", None);
+    let (head, tail) = meta.split_at(meta.len() / 2);
+    let file = codex.rollout("2026/12/04", FIRST, &[]);
+    fs::write(&file, head).unwrap();
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    let unfinished = transcript.is_found();
+    fs::write(&file, format!("{head}{tail}\n")).unwrap();
+
+    transcript.read_now();
+
+    assert!(!unfinished);
     assert!(transcript.is_found());
+}
+
+#[test]
+fn a_newer_rollout_of_the_directory_replaces_the_one_followed() {
+    let codex = Codex::new();
+    codex.rollout(
+        "2026/12/04",
+        FIRST,
+        &[
+            &codex.meta("cli", None),
+            &user("before new"),
+            &event("task_started"),
+        ],
+    );
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    sleep(Duration::from_millis(300));
+    let newer = codex.rollout(
+        "2026/12/04",
+        SECOND,
+        &[&codex.meta("cli", None), &user("after new")],
+    );
+
+    transcript.read_now();
+
+    assert_eq!(transcript.path(), Some(newer.as_path()));
+    assert_eq!(transcript.facts().title.as_deref(), Some("after new"));
+    assert_eq!(
+        transcript.record().map(|record| record.status),
+        Some(Status::Idle)
+    );
+}
+
+#[test]
+fn a_newer_rollout_another_card_follows_leaves_the_one_followed() {
+    let codex = Codex::new();
+    let first = codex.rollout(
+        "2026/12/04",
+        FIRST,
+        &[&codex.meta("cli", None), &user("mine")],
+    );
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    sleep(Duration::from_millis(300));
+    let theirs = codex.rollout(
+        "2026/12/04",
+        SECOND,
+        &[&codex.meta("cli", None), &user("theirs")],
+    );
+    transcript.skip(vec![theirs]);
+
+    transcript.read_now();
+
+    assert_eq!(transcript.path(), Some(first.as_path()));
+    assert_eq!(transcript.facts().title.as_deref(), Some("mine"));
+}
+
+#[test]
+fn a_card_sharing_its_directory_keeps_its_rollout_when_a_newer_one_appears() {
+    let codex = Codex::new();
+    let first = codex.rollout(
+        "2026/12/04",
+        FIRST,
+        &[&codex.meta("cli", None), &user("mine")],
+    );
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    sleep(Duration::from_millis(300));
+    codex.rollout(
+        "2026/12/04",
+        SECOND,
+        &[&codex.meta("cli", None), &user("a neighbour's")],
+    );
+    transcript.alone(false);
+
+    transcript.read_now();
+
+    assert_eq!(transcript.path(), Some(first.as_path()));
+    assert_eq!(transcript.facts().title.as_deref(), Some("mine"));
+}
+
+#[test]
+fn a_rollout_is_born_when_its_file_was_created() {
+    let created = SystemTime::UNIX_EPOCH + Duration::from_secs(1_796_375_000);
+
+    let born = rollout::born(Some(created), &meta_at("2026-12-04T09:15:00.250Z"));
+
+    assert_eq!(born, Some(created));
+}
+
+#[test]
+fn without_a_creation_time_a_rollout_is_born_at_its_session_timestamp() {
+    let born = rollout::born(None, &meta_at("2026-12-04T09:15:00.250Z"));
+
+    assert_eq!(
+        born,
+        Some(SystemTime::UNIX_EPOCH + Duration::from_millis(1_796_375_700_250))
+    );
+}
+
+#[test]
+fn a_session_timestamp_without_a_fraction_is_read_to_the_second() {
+    let born = rollout::born(None, &meta_at("2026-12-04T09:15:00Z"));
+
+    assert_eq!(
+        born,
+        Some(SystemTime::UNIX_EPOCH + Duration::from_secs(1_796_375_700))
+    );
+}
+
+#[test]
+fn without_a_creation_time_or_a_readable_timestamp_a_rollout_has_no_birth() {
+    assert_eq!(rollout::born(None, &meta_at("yesterday")), None);
+    assert_eq!(
+        rollout::born(None, &serde_json::json!({"type": "session_meta"})),
+        None
+    );
 }
 
 #[test]
@@ -461,4 +591,11 @@ fn touch(file: &Path, at: SystemTime) {
         .unwrap()
         .set_modified(at)
         .unwrap();
+}
+
+fn meta_at(timestamp: &str) -> serde_json::Value {
+    serde_json::json!({
+        "type": "session_meta",
+        "payload": {"id": FIRST, "timestamp": timestamp, "cwd": "/home/acme/api", "source": "cli"},
+    })
 }
