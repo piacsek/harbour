@@ -83,8 +83,8 @@ fn the_waiting_prefix_shows_on_the_pane_in_the_narrow_layout() {
 }
 
 #[test]
-fn the_sidebar_shows_the_way_to_the_help_on_its_bottom_border() {
-    let mut screen = started(App::new(reading_agent()));
+fn without_hints_the_sidebar_shows_the_way_to_the_help_on_its_bottom_border() {
+    let mut screen = started(App::new(reading_agent()).without_hints());
 
     let shown = screen.draw();
 
@@ -119,8 +119,8 @@ fn the_version_is_dimmed() {
 }
 
 #[test]
-fn the_way_to_the_help_is_dimmed() {
-    let mut screen = started(App::new(reading_agent()));
+fn without_hints_the_way_to_the_help_is_dimmed() {
+    let mut screen = started(App::new(reading_agent()).without_hints());
 
     screen.draw();
 
@@ -130,7 +130,11 @@ fn the_way_to_the_help_is_dimmed() {
 
 #[test]
 fn the_narrowest_sidebar_gives_the_way_to_the_help_up_for_the_version() {
-    let mut screen = started(App::new(reading_agent()).with_sidebar_width(15));
+    let mut screen = started(
+        App::new(reading_agent())
+            .with_sidebar_width(15)
+            .without_hints(),
+    );
 
     let shown = screen.draw();
 
@@ -149,7 +153,8 @@ fn the_version_shows_alone_when_the_way_to_the_help_cannot_fit_beside_it() {
     let mut screen = started(
         App::new(reading_agent())
             .with_keymap(keymap)
-            .with_sidebar_width(15),
+            .with_sidebar_width(15)
+            .without_hints(),
     );
 
     let shown = screen.draw();
@@ -164,12 +169,16 @@ fn the_version_shows_alone_when_the_way_to_the_help_cannot_fit_beside_it() {
 }
 
 #[test]
-fn the_way_to_the_help_names_the_configured_prefix_and_help_key() {
+fn without_hints_the_way_to_the_help_names_the_configured_prefix_and_help_key() {
     let keymap = Keymap::default()
         .with_prefix(']')
         .bind(Action::Help, Some('h'))
         .bind(Action::Sidebar, None);
-    let mut screen = started(App::new(reading_agent()).with_keymap(keymap));
+    let mut screen = started(
+        App::new(reading_agent())
+            .with_keymap(keymap)
+            .without_hints(),
+    );
 
     let shown = screen.draw();
 
@@ -180,9 +189,30 @@ fn the_way_to_the_help_names_the_configured_prefix_and_help_key() {
 }
 
 #[test]
+fn without_hints_the_way_to_the_help_writes_a_space_prefix_as_the_help_box_does() {
+    let keymap = Keymap::default().with_prefix(' ');
+    let mut screen = started(
+        App::new(reading_agent())
+            .with_keymap(keymap)
+            .without_hints(),
+    );
+
+    let shown = screen.draw();
+
+    assert!(
+        after_corner(&bottom(&region(&shown, 0, 40))).starts_with(" C-␣ ? help "),
+        "{shown}"
+    );
+}
+
+#[test]
 fn the_way_to_the_help_is_left_out_while_help_is_unbound() {
     let keymap = Keymap::default().bind(Action::Help, None);
-    let mut screen = started(App::new(reading_agent()).with_keymap(keymap));
+    let mut screen = started(
+        App::new(reading_agent())
+            .with_keymap(keymap)
+            .without_hints(),
+    );
 
     let shown = screen.draw();
 

@@ -5,6 +5,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
 use super::App;
+use crate::help;
 use crate::keymap::{Action, After, key_name, name, typed};
 
 const REPEAT: Duration = Duration::from_millis(500);
@@ -100,7 +101,7 @@ impl App {
 
     pub(super) fn help_hint(&self) -> Option<String> {
         let key = self.keymap.key_of(Action::Help)?;
-        Some(format!("{} {key} help", self.keymap.prefix_name()))
+        Some(format!("{} {key} help", help::prefix(&self.keymap)))
     }
 
     pub(super) fn cancel_prefix(&mut self) {

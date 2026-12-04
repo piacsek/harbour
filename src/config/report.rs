@@ -80,6 +80,7 @@ impl Config {
                 &quoted(self.codex_icon.value.name()),
                 &self.codex_icon.source,
             ),
+            line("hints", &self.hints.value.to_string(), &self.hints.source),
         ]
         .into_iter()
         .chain([self.line_of(

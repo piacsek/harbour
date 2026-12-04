@@ -282,21 +282,21 @@ fn a_stopped_card_left_alone_longer_than_the_tidy_variable_is_gone_at_start() {
 
 #[test]
 #[ignore]
-fn the_demo_shows_the_version_on_the_sidebars_bottom_border() {
+fn the_demo_shows_the_version_on_the_sidebars_bottom_border_under_the_hint_bar() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("demo-version", 160, 36);
 
     server.run(home.path(), &[], &["--demo"]);
 
     let version = format!(" {} ", footer::version(env!("CARGO_PKG_VERSION")));
-    let after_the_hint = |screen: &str| {
-        in_order(
-            screen.lines().last().unwrap_or_default(),
-            &["help", &version],
-        )
+    let under_the_bar = |screen: &str| {
+        let lines: Vec<&str> = screen.lines().collect();
+        lines.len() >= 2
+            && lines[lines.len() - 1].contains(&version)
+            && lines[lines.len() - 2].contains("? help")
     };
-    let screen = server.wait_until("the version after the hint", after_the_hint);
-    assert!(after_the_hint(&screen), "{screen}");
+    let screen = server.wait_until("the version under the hint bar", under_the_bar);
+    assert!(under_the_bar(&screen), "{screen}");
 }
 
 #[test]

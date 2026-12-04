@@ -65,6 +65,9 @@ pub fn run(config: Config) -> io::Result<()> {
     if config.nerd_font().value {
         app = app.with_nerd_font();
     }
+    if !config.hints().value {
+        app = app.without_hints();
+    }
     app = app
         .with_claude_icon(config.claude_icon().value)
         .with_codex_icon(config.codex_icon().value);

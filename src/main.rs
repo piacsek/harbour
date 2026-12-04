@@ -19,10 +19,11 @@ Settings come from $XDG_CONFIG_HOME/harbour/config.toml, else
 ~/.config/harbour/config.toml, read at start: editor, picker and
 session_command (each a list: the program, then its arguments), editor_dir
 (\"root\", \"exact\" or \"mirror\", see C-l), sidebar_width (columns), accent
-(a colour name or #rrggbb), nerd_font (true draws Nerd Font icons) and
-claude_icon (the glyph before claude with nerd_font on:
-\"sparkle\", the default, or \"clawd\", U+100000, which only a font of your own
-draws; in Ghostty, map it with font-codepoint-map = U+100000=<font family>).
+(a colour name or #rrggbb), nerd_font (true draws Nerd Font icons), hints
+(false hides the most-used keys under the cards) and claude_icon (the glyph
+before claude with nerd_font on: \"sparkle\", the default, or \"clawd\",
+U+100000, which only a font of your own draws; in Ghostty, map it with
+font-codepoint-map = U+100000=<font family>).
 agent (\"claude\", the default, or \"codex\"; HARBOUR_AGENT outranks it)
 picks the agent n starts, and codex_icon the glyph before codex: \"console\",
 the default, or \"openai\", U+100001, mapped the same way.

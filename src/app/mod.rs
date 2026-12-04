@@ -81,6 +81,7 @@ pub struct App {
     colors: Colors,
     accent: Color,
     nerd_font: bool,
+    hints: bool,
     claude_icon: ClaudeIcon,
     codex_icon: CodexIcon,
     sidebar_width: Option<u16>,
@@ -233,6 +234,7 @@ impl App {
             colors: Colors::default(),
             accent: Color::Cyan,
             nerd_font: false,
+            hints: true,
             claude_icon: ClaudeIcon::Sparkle,
             codex_icon: CodexIcon::Console,
             sidebar_width: None,
@@ -315,6 +317,11 @@ impl App {
 
     pub fn with_nerd_font(mut self) -> App {
         self.nerd_font = true;
+        self
+    }
+
+    pub fn without_hints(mut self) -> App {
+        self.hints = false;
         self
     }
 
