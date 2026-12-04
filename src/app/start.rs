@@ -27,10 +27,7 @@ impl App {
             });
         let mut command = command.to_vec();
         if let Some(transcript) = &transcript {
-            command.extend([
-                "--session-id".to_string(),
-                transcript.session_id().to_string(),
-            ]);
+            command.extend(self.agent.start_arguments(transcript.session_id()));
         }
         match Session::start(
             self.transport,

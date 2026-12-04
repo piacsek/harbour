@@ -163,13 +163,12 @@ impl App {
             }
             None => None,
         };
-        let mut command = self.command.clone();
+        let command = self.agent.resume(&self.command, &id);
         let started_at = SystemTime::now();
         let transcript = self
             .transcripts
             .as_deref()
             .map(|projects| Transcript::new(projects, &id).since(started_at));
-        command.extend(["--resume".to_string(), id]);
         let entry = &mut self.sessions[self.selected];
         match Session::start(
             self.transport,

@@ -65,7 +65,8 @@ file under `plans/`; its time and tokens are a row of [`plans/metrics.md`](plans
 | 55 | [the session finder's dots in their state colours](plans/phase-55-finder-dot-colours.md), with the sweep of phases 51 to 54 | [v0.46.0](https://github.com/piacsek/harbour/releases/tag/v0.46.0) |
 | 56 | [the editor follows Claude Code into another checkout](plans/phase-56-editor-dir-mirror.md) | [v0.47.0](https://github.com/piacsek/harbour/releases/tag/v0.47.0) |
 | 57 | [the directory picker lists useful places, and takes a typed path](plans/phase-57-picker-places.md) | [v0.48.0](https://github.com/piacsek/harbour/releases/tag/v0.48.0) |
-| 59 | [the sidebar shows harbour's name and version](plans/phase-59-sidebar-name-version.md) | |
+| 59 | [the sidebar shows harbour's name and version](plans/phase-59-sidebar-name-version.md) | [v0.49.0](https://github.com/piacsek/harbour/releases/tag/v0.49.0) |
+| 60 | [groundwork so harbour can run agents other than Claude Code](plans/phase-60-agent-groundwork.md) | |
 
 ## Backlog
 
