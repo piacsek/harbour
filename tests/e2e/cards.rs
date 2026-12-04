@@ -228,11 +228,14 @@ fn the_demo_shows_the_version_on_the_sidebars_bottom_border() {
     server.run(home.path(), &[], &["--demo"]);
 
     let version = format!(" {} ", footer::version(env!("CARGO_PKG_VERSION")));
-    let screen = server.wait_until("the version on the bottom border", |screen| {
-        screen.lines().last().unwrap_or_default().contains(&version)
-    });
-    let bottom = screen.lines().last().unwrap_or_default();
-    assert!(in_order(bottom, &["help", &version]), "{screen}");
+    let after_the_hint = |screen: &str| {
+        in_order(
+            screen.lines().last().unwrap_or_default(),
+            &["help", &version],
+        )
+    };
+    let screen = server.wait_until("the version after the hint", after_the_hint);
+    assert!(after_the_hint(&screen), "{screen}");
 }
 
 #[test]

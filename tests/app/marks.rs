@@ -144,7 +144,7 @@ fn the_narrowest_sidebar_gives_the_way_to_the_help_up_for_the_version() {
 }
 
 #[test]
-fn the_way_to_the_help_is_left_out_when_the_sidebar_cannot_hold_it_whole() {
+fn the_version_shows_alone_when_the_way_to_the_help_cannot_fit_beside_it() {
     let keymap = Keymap::default().with_prefix(' ');
     let mut screen = started(
         App::new(reading_agent())

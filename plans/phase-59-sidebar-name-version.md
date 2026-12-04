@@ -32,8 +32,8 @@ border and the version on its bottom border, so no row, column or card is taken.
   ` sessions `: the issue asks for the sidebar's borders, and `state::title` stays theirs.
 - Mine: the hint moves to the left of the bottom border, as in the issue's mock-up, so the
   version can sit right-aligned. Both show when their widths together fit inside the corners.
-- Mine: the icon goes only when keeping it would cut the packed counts that fit without it
-  (four counts at the narrowest sidebar), so no count is cut where it fits today.
+- Mine: the icon goes once the packed counts do not fit beside it (four counts at the narrowest
+  sidebar), so no count is cut where it fits today.
 - Mine: while the waiting mark takes the bottom border (no pane shown), it takes it whole, the
   version included, as it takes the hint today.
 - The version is read from `CARGO_PKG_VERSION` at build time; `Cargo.toml` is not touched.
@@ -93,7 +93,9 @@ The hint is ` C-/ ? help ` (12 columns with its spaces) with the default prefix 
   from the right to the left, as in the issue's mock-up.
 - Smallest options picked: the hint and the version show together when their widths (each with
   a space on either side) add up to the room, with no extra border column required between them;
-  the icon goes only when keeping it would cut a count that fits without it; the waiting mark,
+  the icon goes once the packed counts do not fit beside it, and the packed counts without it are
+  drawn even when they do not fit either, clipped at the corner as before this phase (#287); the
+  waiting mark,
   when no pane shows, takes the whole bottom border, version included; the version uses the same
   `DIM` as the hint.
 - At the narrowest sidebar (15 columns) a working-tree build shows ` dev ` and no hint, as the

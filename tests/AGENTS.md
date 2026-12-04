@@ -281,7 +281,7 @@ after the Clawd glyph: `tests/tabs.rs`, `tests/app/side_border.rs`, `tests/e2e/c
   end-to-end test of a modified acwrite buffer, under load, the sidebar
   click was lost and its `x` reached Neovim, whose buffer read `acxme`. After each group, wait
   for what it shows and assert on what the wait returned: the typed text, the mode
-  (`-- INSERT --`), a pending key in Neovim's `showcmd`, a focused border (`focused_on(screen, "sessions")`), or,
+  (`-- INSERT --`), a pending key in Neovim's `showcmd`, a focused border (`focused_on(screen, &sidebar_name())`), or,
   where nothing shows, an `:echo` marker that Neovim can only print once it took every key
   before it (`settled` in `tests/e2e/neovim.rs`).
 

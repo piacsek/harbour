@@ -202,7 +202,7 @@ fn a_sidebar_title_drops_the_icon_to_keep_four_counts_past_nine() {
 }
 
 #[test]
-fn the_narrowest_sidebar_title_keeps_four_counts_past_nine_packed_without_the_icon() {
+fn the_narrowest_sidebar_title_falls_back_to_four_counts_past_nine_packed_without_the_icon() {
     let line = sidebar_title(past_nine(), 13, false, Color::Cyan);
 
     assert_eq!(text(&line), " ●10 ◉10 ○10 ·10 ");
