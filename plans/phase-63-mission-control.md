@@ -125,6 +125,8 @@ The label is the tile's top-border title; room is the tile's width less its two 
   `send_prefix` do; an Esc typed fast before the prefix leaves Mission Control instead of
   reaching the hidden session; a card regrouped past the ninth tile hands the selection to the
   first.
+- Review stopped at the 3-round limit with no must left; round 3's one should (a config with another
+  action on `M` loses `C-/ m` to Mission Control) became #294, and the minor findings are listed in the PR body.
 
 ## Hurdles
 
