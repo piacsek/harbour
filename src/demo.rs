@@ -163,7 +163,11 @@ pub fn stopped(registry: &Path) -> Memory {
     let _ = fs::create_dir_all(&projects)
         .and_then(|()| {
             fs::write(
-                projects.join(Agent::ClaudeCode.transcript_file(STOPPED)),
+                projects.join(
+                    Agent::ClaudeCode
+                        .transcript_file(STOPPED)
+                        .unwrap_or_default(),
+                ),
                 line + "\n",
             )
         })
@@ -237,7 +241,7 @@ fn carded(registry: &Path, card: Card, text: &str) -> Vec<String> {
     let agent = Agent::ClaudeCode;
     let transcripts = agent.transcripts(registry);
     let folder = transcripts.join("demo");
-    let file = folder.join(agent.transcript_file(id));
+    let file = folder.join(agent.transcript_file(id).unwrap_or_default());
     let mut setup = String::new();
     if let Some(list) = agent.tasks(&transcripts, id) {
         let list = quoted(&list);

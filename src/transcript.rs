@@ -203,7 +203,7 @@ impl Transcript {
         if !plain(&self.session_id) {
             return None;
         }
-        let name = self.agent.transcript_file(&self.session_id);
+        let name = self.agent.transcript_file(&self.session_id)?;
         self.path = fs::read_dir(&self.projects)
             .ok()?
             .flatten()
