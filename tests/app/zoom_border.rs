@@ -7,6 +7,7 @@ use harbour::editor::Program;
 use harbour::facts::Colors;
 use harbour::icons::{BRANCH, REPOSITORY};
 use harbour::state::State;
+use harbour::update::Update;
 use ratatui::style::Color;
 
 use crate::{Screen, column_of, in_order, script};
@@ -119,6 +120,62 @@ fn the_waiting_prefix_on_a_narrow_zoomed_top_row_makes_room_for_itself() {
     let top = top(&screen.draw());
     assert!(top.starts_with(" ●"), "{top}");
     assert!(top.ends_with(" C-/ ●1 "), "{top}");
+}
+
+#[test]
+fn a_newer_release_shows_an_arrow_just_before_the_zoomed_counts() {
+    let claude = Claude::new("Fix the login");
+    let app = claude.app().with_update(Update::ready("0.42.0"));
+    let mut screen = Screen::of(app.with_accent(Color::Magenta));
+    started(&mut screen);
+
+    zoom(&mut screen);
+
+    let shown = screen.draw();
+    let top = top(&shown);
+    assert!(top.ends_with(" \u{2191} sessions ● 1 "), "{top}");
+    let arrow = screen.cell(column_of(&shown, 0, "\u{2191}"), 0);
+    assert_eq!(arrow.fg, Color::Magenta, "{shown}");
+}
+
+#[test]
+fn the_arrow_sits_between_the_waiting_prefix_and_the_counts() {
+    let claude = Claude::new("Fix the login");
+    let mut screen = Screen::of(claude.app().with_update(Update::ready("0.42.0")));
+    started(&mut screen);
+    zoom(&mut screen);
+
+    screen.key(KeyCode::Char('/'), KeyModifiers::CONTROL);
+
+    let top = top(&screen.draw());
+    assert!(top.ends_with(" C-/ \u{2191} sessions ● 1 "), "{top}");
+}
+
+#[test]
+fn the_arrow_never_packs_the_zoomed_counts() {
+    let claude = Claude::new("Fix the login");
+    let mut screen = Screen::of(claude.app().with_update(Update::ready("0.42.0")));
+    started(&mut screen);
+    zoom(&mut screen);
+
+    screen.resize(15, 20);
+
+    let top = top(&screen.draw());
+    assert!(top.ends_with(" sessions ● 1 "), "{top}");
+    assert!(!top.contains('\u{2191}'), "{top}");
+}
+
+#[test]
+fn a_zoomed_top_row_too_narrow_for_the_arrow_leaves_it_out() {
+    let claude = Claude::new("Fix the login");
+    let mut screen = Screen::of(claude.app().with_update(Update::ready("0.42.0")));
+    started(&mut screen);
+    zoom(&mut screen);
+
+    screen.resize(1, 20);
+
+    let top = top(&screen.draw());
+    assert!(!top.contains('\u{2191}'), "{top}");
 }
 
 #[test]

@@ -81,6 +81,11 @@ impl Config {
                 &self.codex_icon.source,
             ),
             line("hints", &self.hints.value.to_string(), &self.hints.source),
+            line(
+                "check_updates",
+                &self.check_updates.value.to_string(),
+                &self.check_updates.source,
+            ),
         ]
         .into_iter()
         .chain([self.line_of(

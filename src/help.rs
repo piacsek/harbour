@@ -2,6 +2,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::footer;
 use crate::keymap::{Action, Keymap};
 use crate::state;
 use crate::text;
@@ -346,4 +347,15 @@ fn cell_width(cell: &Cell) -> usize {
 pub fn key_style(prefixed: bool, accent: Color) -> Style {
     let bold = Style::default().add_modifier(Modifier::BOLD);
     if prefixed { bold.fg(accent) } else { bold }
+}
+
+pub fn upgrade(running: &str, newer: &str, accent: Color, room: usize) -> Vec<Line<'static>> {
+    let whole = format!(
+        "{MARGIN}harbour {} \u{b7} v{newer} available: brew upgrade harbour",
+        footer::version(running)
+    );
+    vec![
+        Line::default(),
+        Line::styled(text::fit(&whole, room), accent),
+    ]
 }

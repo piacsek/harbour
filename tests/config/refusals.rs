@@ -255,6 +255,20 @@ fn a_nerd_font_that_is_not_true_or_false_is_refused() {
 }
 
 #[test]
+fn an_update_check_that_is_not_true_or_false_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let path = write_config(home.path(), "check_updates = \"daily\"\n");
+
+    assert_eq!(
+        refusal(home.path()),
+        format!(
+            "{}:1: check_updates: expected true or false",
+            path.display()
+        )
+    );
+}
+
+#[test]
 fn hints_that_are_not_true_or_false_are_refused() {
     let home = tempfile::tempdir().unwrap();
     let path = write_config(home.path(), "hints = \"no\"\n");
