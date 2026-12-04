@@ -11,7 +11,10 @@ use harbour::{demo, footer};
 use super::{AGENT, Server, in_order};
 use crate::sidebar_name;
 
-const CODEX_AGENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-agent.sh");
+const CODEX_AGENT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/codex-bin/codex"
+);
 
 const RESUMABLE_AGENT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),

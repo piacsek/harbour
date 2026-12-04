@@ -230,6 +230,15 @@ good; a finding on one still counts as must when it shows new impact.
   of its call (`PostToolUse` has `tool_use_id`, the request does not), so harbour keeps one status
   a session and the latest event wins: a tool finishing while another prompt is still open ends
   the wait the card shows.
+- **Only Codex 0.156.1 or newer gets harbour's hook**: its hook events were checked against that
+  version's schema, and an older Codex might refuse a config naming events it does not know, in
+  every session. So harbour asks the session command's `codex` for `--version` once a run and
+  installs the hook only for 0.156.1 or newer; an older Codex, one whose version does not parse,
+  a session command with no word named `codex` (a wrapper script) or a relative `CODEX_HOME`
+  gets no hook, and its cards never show waiting.
+- **A hook that cannot be installed is said once a run**: the message line names it at the
+  first Codex start or resume that fails, with the command to add by hand, and later starts stay
+  quiet until harbour restarts; `harbour config` says it every time.
 - **Harbour's hook lives in Codex's global `config.toml`**: it runs in Codex sessions outside
   harbour too (recording a status file, saying nothing, and doing nothing without a `harbour`
   that knows `codex-hook`), and harbour adds it back at each Codex start. To drop it, remove the

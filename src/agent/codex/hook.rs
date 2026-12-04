@@ -2,7 +2,9 @@ use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::agent::Agent;
 use nix::unistd::{AccessFlags, access};
@@ -19,14 +21,74 @@ const WAITS: &str = "PermissionRequest";
 const LONGEST_STATUS: u64 = 4096;
 const NEW_FILE: u32 = 0o600;
 const HOPS: usize = 40;
+const CHECKED: (u64, u64, u64) = (0, 156, 1);
+const VERSION_PATIENCE: Duration = Duration::from_secs(2);
 
 pub fn config_from_env() -> Option<PathBuf> {
     let agent = Agent::Codex;
-    let home = agent.home(
+    config_for(
         std::env::var_os(agent.home_variable()).map(Into::into),
         std::env::var_os("HOME").map(Into::into),
-    )?;
-    std::path::absolute(config_file(&home)).ok()
+    )
+}
+
+pub fn config_for(codex_home: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
+    Some(config_file(&Agent::Codex.home(codex_home, home)?)).filter(|config| config.is_absolute())
+}
+
+pub fn supports(version: &str) -> bool {
+    let Some(number) = version.split_whitespace().last() else {
+        return false;
+    };
+    let parts: Vec<Option<u64>> = number.split('.').map(|part| part.parse().ok()).collect();
+    match parts[..] {
+        [Some(major), Some(minor), Some(patch)] => (major, minor, patch) >= CHECKED,
+        _ => false,
+    }
+}
+
+pub fn version_command(command: &[String]) -> Option<Vec<String>> {
+    let at = command
+        .iter()
+        .position(|word| Path::new(word).file_name() == Some("codex".as_ref()))?;
+    let mut asked = command[..=at].to_vec();
+    asked.push("--version".to_string());
+    Some(asked)
+}
+
+pub fn supported(command: &[String]) -> bool {
+    let Some(asked) = version_command(command) else {
+        return false;
+    };
+    let Ok(mut child) = Command::new(&asked[0])
+        .args(&asked[1..])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    let until = Instant::now() + VERSION_PATIENCE;
+    let exited = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) if Instant::now() < until => thread::sleep(Duration::from_millis(10)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    };
+    let mut printed = String::new();
+    exited
+        && child.stdout.take().is_some_and(|out| {
+            out.take(LONGEST_STATUS)
+                .read_to_string(&mut printed)
+                .is_ok()
+        })
+        && supports(&printed)
 }
 
 pub fn config_file(codex_home: &Path) -> PathBuf {
@@ -38,7 +100,10 @@ pub fn statuses(summary: &Path) -> PathBuf {
 }
 
 pub fn not_installed(failure: &str) -> String {
-    format!("Codex hook not installed: {failure}")
+    format!(
+        "Codex hook not installed: {failure}; to add it by hand, run `{COMMAND}` for {}",
+        "PermissionRequest, PostToolUse, Stop and Interrupt"
+    )
 }
 
 pub fn install(config: &Path) -> Result<(), String> {

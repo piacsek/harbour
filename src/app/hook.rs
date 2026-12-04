@@ -9,6 +9,8 @@ use crate::transcript::Transcript;
 pub(super) struct CodexHooks {
     config: PathBuf,
     statuses: PathBuf,
+    supported: Option<bool>,
+    told: bool,
 }
 
 impl App {
@@ -18,18 +20,32 @@ impl App {
     }
 
     pub fn with_codex_hooks(mut self, config: PathBuf, statuses: PathBuf) -> App {
-        self.codex_hooks = Some(CodexHooks { config, statuses });
+        self.codex_hooks = Some(CodexHooks {
+            config,
+            statuses,
+            supported: None,
+            told: false,
+        });
         self
     }
 
-    pub(super) fn install_codex_hook(&self, agent: Agent) -> Option<String> {
+    pub(super) fn install_codex_hook(&mut self, agent: Agent) -> Option<String> {
+        let command = &self.command;
         let hooks = self
             .codex_hooks
-            .as_ref()
+            .as_mut()
             .filter(|_| agent == Agent::Codex)?;
-        hook::install(&hooks.config)
-            .err()
-            .map(|failure| hook::not_installed(&failure))
+        if !*hooks
+            .supported
+            .get_or_insert_with(|| hook::supported(command))
+        {
+            return None;
+        }
+        let failure = hook::install(&hooks.config).err()?;
+        if std::mem::replace(&mut hooks.told, true) {
+            return None;
+        }
+        Some(hook::not_installed(&failure))
     }
 
     pub(super) fn forget_codex_wait(&self, agent: Agent, id: &str) {

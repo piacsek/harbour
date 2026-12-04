@@ -1,5 +1,9 @@
 #!/bin/sh
 home="${CODEX_HOME:-$HOME/.codex}"
+if [ "$1" = --version ]; then
+  echo "codex-cli ${ACME_CODEX_VERSION:-0.156.1}"
+  exit 0
+fi
 if [ "$1" = resume ]; then
   for file in "$home"/sessions/*/*/*/rollout-*-"$2".jsonl; do
     printf '{"type":"event_msg","payload":{"type":"task_started"}}\n' >> "$file"

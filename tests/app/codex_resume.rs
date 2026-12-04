@@ -19,6 +19,7 @@ const ID: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const TITLE: &str = "acme fix the login test";
 const OLD_DAY: &str = "2026/11/01";
 const OTHER_ID: &str = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9";
+const CODEX_SH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-sh/codex");
 const HOUR: Duration = Duration::from_secs(60 * 60);
 
 #[test]
@@ -69,7 +70,7 @@ fn resuming_a_stopped_codex_card_installs_harbours_hook() {
     codex.remember(ID, TITLE, 0);
     let config = hook::config_file(&codex.dir.path().join("codex"));
     let app = codex
-        .app(script("echo 'acme codex resumed'; exec sleep 600"))
+        .hooked_app(script("echo 'acme codex resumed'; exec sleep 600"))
         .with_codex_hooks(config.clone(), codex.dir.path().join("state/harbour/codex"));
     let mut screen = Screen::of(app);
     screen.wait_for(TITLE);
@@ -91,7 +92,7 @@ fn resuming_a_codex_card_forgets_a_wait_left_from_before() {
     hook::record(&statuses, input.to_string().as_bytes());
     let config = hook::config_file(&codex.dir.path().join("codex"));
     let app = codex
-        .app(script("echo 'acme codex resumed'; exec sleep 600"))
+        .hooked_app(script("echo 'acme codex resumed'; exec sleep 600"))
         .with_codex_hooks(config, statuses.clone());
     let mut screen = Screen::of(app);
     screen.wait_for(TITLE);
@@ -110,7 +111,7 @@ fn a_resume_whose_hook_cannot_be_installed_focuses_the_pane_and_says_why() {
     codex.remember(ID, TITLE, 0);
     let config = codex.broken_config();
     let app = codex
-        .app(script(
+        .hooked_app(script(
             "echo 'acme codex resumed'; read -r line; echo \"acme codex got: $line\"; exec sleep 600",
         ))
         .with_codex_hooks(config.clone(), codex.dir.path().join("state/harbour/codex"))
@@ -137,9 +138,9 @@ fn a_jump_side_by_side_to_a_stopped_codex_card_whose_hook_fails_resumes_it_besid
     let codex = Codex::new();
     codex.rollout(OLD_DAY, ID, TITLE);
     codex.remember(ID, TITLE, 0);
-    let config = codex.broken_config();
+    let config = hook::config_file(&codex.dir.path().join("codex"));
     let app = codex
-        .app(agent(codex.dir.path()))
+        .hooked_app(agent(codex.dir.path()))
         .with_codex_hooks(config.clone(), codex.dir.path().join("state/harbour/codex"))
         .with_editor(Program::new("acme-edit", editor()));
     let mut screen = Screen::of(app);
@@ -151,6 +152,7 @@ fn a_jump_side_by_side_to_a_stopped_codex_card_whose_hook_fails_resumes_it_besid
         region(shown, 0, 60).contains("acme agent 1")
             && region(shown, 60, 60).contains("acme editor ready")
     });
+    codex.broken_config();
 
     screen.prefixed('1');
 
@@ -174,7 +176,7 @@ fn a_jump_side_by_side_whose_hook_and_editor_both_fail_says_both() {
     let codex = Codex::new();
     codex.rollout(OLD_DAY, ID, TITLE);
     codex.remember(ID, TITLE, 0);
-    let config = codex.broken_config();
+    let config = hook::config_file(&codex.dir.path().join("codex"));
     let shell = codex.dir.path().join("acme-shell");
     std::os::unix::fs::symlink("/bin/sh", &shell).unwrap();
     let editor = vec![
@@ -183,7 +185,7 @@ fn a_jump_side_by_side_whose_hook_and_editor_both_fail_says_both() {
         "echo 'acme editor ready'; exec sleep 600".to_string(),
     ];
     let app = codex
-        .app(agent(codex.dir.path()))
+        .hooked_app(agent(codex.dir.path()))
         .with_codex_hooks(config.clone(), codex.dir.path().join("state/harbour/codex"))
         .with_editor(Program::new("acme-edit", editor));
     let mut screen = Screen::of(app);
@@ -193,6 +195,7 @@ fn a_jump_side_by_side_whose_hook_and_editor_both_fail_says_both() {
     side(&mut screen);
     screen.wait_for("acme editor ready");
     fs::remove_file(&shell).unwrap();
+    codex.broken_config();
 
     screen.prefixed('1');
 
@@ -369,6 +372,11 @@ impl Codex {
 
     fn memory(&self) -> Memory {
         Memory::new(&self.dir.path().join("state/harbour/sessions"))
+    }
+
+    fn hooked_app(&self, mut command: Vec<String>) -> App {
+        command[0] = CODEX_SH.to_string();
+        self.app(command)
     }
 
     fn app(&self, command: Vec<String>) -> App {

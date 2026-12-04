@@ -127,6 +127,17 @@ No Codex session was run and nothing under the real `~/.codex` was read or writt
   unreachable and no test could show it red.
 - The fragment says the hook is added at each Codex start or resume and Codex asks to trust it.
 
+## Decided in review round 6
+
+- **The hook is installed only for Codex 0.156.1 or newer**, the version whose schema was read:
+  harbour runs the session command up to its first word named `codex` with `--version` (2 s at
+  most), once a run, and reads the last word as `major.minor.patch`. Older, unparsable, failing,
+  or a command with no `codex` word: no install, silently, a known limit. The tests' sessions run
+  a `codex` shim for it (`tests/fixtures/codex-bin/codex`, `tests/fixtures/codex-sh/codex`).
+- **A relative `CODEX_HOME` (or `HOME`) gets no hook**: `config_for` gives none, so harbour never
+  makes a folder under where it was opened.
+- **The install failure shows once a run** and names the command to add by hand and its events.
+
 ## Outcome
 
 - **Parked after review round 3**, the 3-round limit, with round 3's two must findings fixed;
@@ -173,6 +184,12 @@ Skipped at the owner's word on 2026-12-04.
 - Review round 5: in `tests/codex_hook/`, the double- and single-quoted hook lines and the group
   for some tools only failed before the fix; the match-all group, green on its first run, was made
   red by dropping `*` from the match-all matchers, then restored.
+- Review round 6: in `tests/codex_hook/`, the message, the newer and checked versions, the version
+  command, running the shim and the relative `CODEX_HOME` failed against stubs; in
+  `tests/app/codex_waits.rs`, the older Codex, the version asked once and the failure said once
+  failed before the app changed. Green on their first run against the stubs, the older and
+  unparsable versions, the command without `codex`, the Codex that cannot run and the absolute
+  `CODEX_HOME` were made red by breaking each, then restored.
 
 ## Hurdles
 
@@ -182,3 +199,5 @@ Skipped at the owner's word on 2026-12-04.
   went to `src/app/hook.rs`, leaving it one field → none
 - `design` merging main's `update` field put `src/app/mod.rs` 2 lines over the 700-line cap, so
   `App::with_rollouts` moved into `src/app/hook.rs` → none
+- `test-seam` the version gate needs a session command with a word named `codex`, so the in-process
+  tests that install the hook moved from `/bin/sh -c` scripts to a `codex` shim → code

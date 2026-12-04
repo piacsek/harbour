@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use harbour::agent::codex::hook;
 
 mod statuses;
+
+const CODEX_SH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-sh/codex");
 #[path = "../support/timing.rs"]
 mod timing;
 
@@ -356,10 +358,98 @@ fn a_check_refuses_a_missing_folder_it_could_not_make() {
 }
 
 #[test]
-fn the_message_line_names_the_file_and_the_reason() {
+fn the_message_line_names_the_file_the_reason_and_the_line_to_add_by_hand() {
     assert_eq!(
         hook::not_installed("/acme/config.toml: Permission denied (os error 13)"),
-        "Codex hook not installed: /acme/config.toml: Permission denied (os error 13)"
+        "Codex hook not installed: /acme/config.toml: Permission denied (os error 13); \
+         to add it by hand, run `harbour codex-hook >/dev/null 2>&1 || cat >/dev/null` \
+         for PermissionRequest, PostToolUse, Stop and Interrupt"
+    );
+}
+
+#[test]
+fn the_codex_version_the_hook_was_checked_against_is_supported() {
+    assert!(hook::supports("codex-cli 0.156.1"));
+}
+
+#[test]
+fn a_newer_codex_is_supported() {
+    assert!(hook::supports("codex-cli 0.157.0"));
+    assert!(hook::supports("codex-cli 0.156.2\n"));
+    assert!(hook::supports("codex-cli 1.0.0"));
+}
+
+#[test]
+fn an_older_codex_is_not_supported() {
+    assert!(!hook::supports("codex-cli 0.156.0"));
+    assert!(!hook::supports("codex-cli 0.99.9"));
+}
+
+#[test]
+fn a_version_that_does_not_parse_is_not_supported() {
+    assert!(!hook::supports(""));
+    assert!(!hook::supports("codex-cli"));
+    assert!(!hook::supports("codex-cli 0.156"));
+    assert!(!hook::supports("codex-cli acme"));
+}
+
+#[test]
+fn the_version_is_asked_of_the_codex_the_card_runs() {
+    let command = words(&[
+        "env",
+        "ACME=1",
+        "/opt/acme/bin/codex",
+        "--model",
+        "acme-1",
+        "fix it",
+    ]);
+
+    assert_eq!(
+        hook::version_command(&command),
+        Some(words(&[
+            "env",
+            "ACME=1",
+            "/opt/acme/bin/codex",
+            "--version"
+        ]))
+    );
+}
+
+#[test]
+fn a_command_without_codex_has_no_version_to_ask() {
+    assert_eq!(
+        hook::version_command(&words(&["/bin/sh", "-c", "acme"])),
+        None
+    );
+}
+
+#[test]
+fn a_supported_codex_is_found_by_running_it() {
+    assert!(hook::supported(&words(&[CODEX_SH, "-c", "acme"])));
+}
+
+#[test]
+fn a_codex_that_cannot_run_is_not_supported() {
+    assert!(!hook::supported(&words(&["/acme/missing/codex"])));
+}
+
+#[test]
+fn a_relative_codex_home_has_no_config_file() {
+    assert_eq!(
+        hook::config_for(Some("acme-codex".into()), Some("/acme".into())),
+        None
+    );
+}
+
+#[test]
+fn an_absolute_codex_home_or_home_has_a_config_file() {
+    assert_eq!(
+        hook::config_for(Some("/acme/codex".into()), Some("/acme".into())),
+        Some(PathBuf::from("/acme/codex/config.toml"))
+    );
+    assert_eq!(
+        hook::config_for(None, Some("/acme".into())),
+        Some(PathBuf::from("/acme/.codex/config.toml"))
     );
 }
 
@@ -561,6 +651,10 @@ fn command_of<'a>(table: &'a toml::Table, event: &str) -> Option<&'a str> {
         .flatten()
         .filter_map(|entry| entry["command"].as_str())
         .find(|command| *command == hook::COMMAND)
+}
+
+fn words(words: &[&str]) -> Vec<String> {
+    words.iter().map(|word| word.to_string()).collect()
 }
 
 fn matched_hooks(matcher: &str) -> String {

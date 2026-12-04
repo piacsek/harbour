@@ -9,12 +9,12 @@ use harbour::agent::codex::hook;
 use harbour::app::App;
 use harbour::state::State;
 
-use crate::{Screen, below, in_order, script, settled};
+use crate::{Screen, below, in_order, settled};
 
-const CODEX_AGENT: &str = concat!(
-    "exec '",
+const CODEX_SH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-sh/codex");
+const CODEX: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/codex-agent.sh'"
+    "/tests/fixtures/codex-bin/codex"
 );
 const TITLE: &str = "Fix the flaky login test";
 const FILE_CLOCK_TICK: Duration = Duration::from_millis(100);
@@ -22,7 +22,7 @@ const FILE_CLOCK_TICK: Duration = Duration::from_millis(100);
 #[test]
 fn a_codex_session_waiting_on_a_permission_shows_the_waiting_dot_and_what_it_waits_for() {
     let codex = tempfile::tempdir().unwrap();
-    let mut screen = Screen::of(hooked_app(codex.path(), CODEX_AGENT));
+    let mut screen = Screen::of(hooked_app(codex.path()));
     screen.press('n');
     screen.wait_for(&titled(State::Working));
 
@@ -38,7 +38,7 @@ fn a_codex_session_waiting_on_a_permission_shows_the_waiting_dot_and_what_it_wai
 #[test]
 fn a_codex_session_goes_back_to_its_rollouts_dot_once_the_wait_ends() {
     let codex = tempfile::tempdir().unwrap();
-    let mut screen = Screen::of(hooked_app(codex.path(), CODEX_AGENT));
+    let mut screen = Screen::of(hooked_app(codex.path()));
     screen.press('n');
     screen.wait_for(&titled(State::Working));
     told(codex.path(), "PermissionRequest");
@@ -53,7 +53,7 @@ fn a_codex_session_goes_back_to_its_rollouts_dot_once_the_wait_ends() {
 #[test]
 fn a_token_count_written_while_codex_asks_keeps_the_wait() {
     let codex = tempfile::tempdir().unwrap();
-    let mut screen = Screen::of(hooked_app(codex.path(), CODEX_AGENT));
+    let mut screen = Screen::of(hooked_app(codex.path()));
     screen.press('n');
     screen.wait_for(&titled(State::Working));
     told(codex.path(), "PermissionRequest");
@@ -72,7 +72,7 @@ fn a_token_count_written_while_codex_asks_keeps_the_wait() {
 #[test]
 fn a_tool_output_written_after_the_request_ends_the_wait() {
     let codex = tempfile::tempdir().unwrap();
-    let mut screen = Screen::of(hooked_app(codex.path(), CODEX_AGENT));
+    let mut screen = Screen::of(hooked_app(codex.path()));
     screen.press('n');
     screen.wait_for(&titled(State::Working));
     told(codex.path(), "PermissionRequest");
@@ -91,7 +91,7 @@ fn a_tool_output_written_after_the_request_ends_the_wait() {
 #[test]
 fn starting_a_codex_session_installs_harbours_hook() {
     let codex = tempfile::tempdir().unwrap();
-    let mut screen = Screen::of(hooked_app(codex.path(), CODEX_AGENT));
+    let mut screen = Screen::of(hooked_app(codex.path()));
 
     screen.press('n');
 
@@ -104,7 +104,7 @@ fn starting_a_codex_session_installs_harbours_hook() {
 fn a_hook_removed_while_harbour_runs_is_installed_at_the_next_codex_start() {
     let codex = tempfile::tempdir().unwrap();
     let silent = "echo 'acme codex ready'; exec sleep 600";
-    let mut screen = Screen::of(hooked_app(codex.path(), silent));
+    let mut screen = Screen::of(scripted_app(codex.path(), silent));
     screen.press('n');
     screen.wait_for("acme codex ready");
     fs::write(config(codex.path()), "model = \"acme-1\"\n").unwrap();
@@ -123,7 +123,7 @@ fn a_hook_removed_while_harbour_runs_is_installed_at_the_next_codex_start() {
 #[test]
 fn a_claude_code_session_leaves_codexs_config_alone() {
     let codex = tempfile::tempdir().unwrap();
-    let app = hooked_app(codex.path(), "echo 'acme claude ready'; exec sleep 600")
+    let app = scripted_app(codex.path(), "echo 'acme claude ready'; exec sleep 600")
         .with_agent(Agent::ClaudeCode);
     let mut screen = Screen::of(app);
 
@@ -137,7 +137,7 @@ fn a_claude_code_session_leaves_codexs_config_alone() {
 fn a_hook_that_cannot_be_installed_says_why_on_the_message_line() {
     let codex = tempfile::tempdir().unwrap();
     fs::write(config(codex.path()), "hooks = 1\n").unwrap();
-    let app = hooked_app(codex.path(), CODEX_AGENT).with_sidebar_width(100);
+    let app = hooked_app(codex.path()).with_sidebar_width(100);
     let mut screen = Screen::wide(app);
 
     screen.press('n');
@@ -149,9 +149,82 @@ fn a_hook_that_cannot_be_installed_says_why_on_the_message_line() {
     assert!(in_order(&shown, &words), "{shown}");
 }
 
-fn hooked_app(codex: &Path, program: &str) -> App {
-    let command = format!("export CODEX_HOME='{}'; {program}", codex.display());
-    App::new(script(&command))
+#[test]
+fn a_hook_that_cannot_be_installed_says_so_once_a_run() {
+    let codex = tempfile::tempdir().unwrap();
+    fs::write(config(codex.path()), "hooks = 1\n").unwrap();
+    let app = scripted_app(codex.path(), "echo 'acme codex ready'; exec sleep 600")
+        .with_sidebar_width(100);
+    let mut screen = Screen::wide(app);
+    let message = hook::not_installed(&hook::check(&config(codex.path())).unwrap_err());
+    let words: Vec<&str> = message.split(' ').collect();
+    screen.press('n');
+    screen.wait_until(&message, |shown| in_order(shown, &words));
+
+    screen.press('n');
+
+    let second = format!("{} 2", crate::directory());
+    let shown = screen.wait_for(&second);
+    assert!(!in_order(&shown, &words), "{shown}");
+}
+
+#[test]
+fn an_older_codex_gets_no_hook() {
+    let codex = tempfile::tempdir().unwrap();
+    let command = vec![
+        "/usr/bin/env".to_string(),
+        "ACME_CODEX_VERSION=0.150.0".to_string(),
+        CODEX_SH.to_string(),
+        "-c".to_string(),
+        "echo 'acme codex ready'; exec sleep 600".to_string(),
+    ];
+    let mut screen = Screen::of(hooked(codex.path(), command));
+
+    screen.press('n');
+
+    screen.wait_for("acme codex ready");
+    assert!(!config(codex.path()).exists());
+}
+
+#[test]
+fn codex_is_asked_its_version_once_a_run() {
+    let codex = tempfile::tempdir().unwrap();
+    let log = codex.path().join("asked");
+    let command = vec![
+        "/usr/bin/env".to_string(),
+        format!("ACME_VERSION_LOG={}", log.display()),
+        CODEX_SH.to_string(),
+        "-c".to_string(),
+        "echo 'acme codex ready'; exec sleep 600".to_string(),
+    ];
+    let mut screen = Screen::of(hooked(codex.path(), command));
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+
+    screen.press('n');
+
+    screen.wait_for(&format!("{} 2", crate::directory()));
+    assert_eq!(fs::read_to_string(&log).unwrap(), "asked\n");
+}
+
+fn scripted_app(codex: &Path, text: &str) -> App {
+    hooked(
+        codex,
+        vec![CODEX_SH.to_string(), "-c".to_string(), text.to_string()],
+    )
+}
+
+fn hooked_app(codex: &Path) -> App {
+    let command = vec![
+        "/usr/bin/env".to_string(),
+        format!("CODEX_HOME={}", codex.display()),
+        CODEX.to_string(),
+    ];
+    hooked(codex, command)
+}
+
+fn hooked(codex: &Path, command: Vec<String>) -> App {
+    App::new(command)
         .with_agent(Agent::Codex)
         .with_rollouts(codex.join("sessions"))
         .with_codex_hooks(config(codex), statuses(codex))
