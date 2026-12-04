@@ -33,7 +33,11 @@ impl App {
                 return false;
             }
             if key.modifiers.contains(KeyModifiers::ALT) {
-                self.forward(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+                if self.mission.is_some() {
+                    self.leave_mission();
+                } else {
+                    self.forward(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+                }
             }
             self.prefixing.waiting = true;
             self.log_prefix("");

@@ -16,7 +16,9 @@ use crate::handing::answering;
 use crate::handoff::{file, harbour, soon, start_in};
 use crate::remembering::{ID, Scratch, TITLE};
 use crate::zoom::corners;
-use crate::{Screen, in_order, needs_a_terminal, pane_corner, script, settled, sized_agent};
+use crate::{
+    Screen, in_order, needs_a_terminal, pane_corner, raw_reader, script, settled, sized_agent,
+};
 
 #[test]
 fn the_prefix_then_m_shows_a_tile_for_every_session_in_place_of_the_sidebar() {
@@ -328,6 +330,62 @@ fn the_prefix_then_m_with_no_session_lets_the_next_key_start_one() {
 
     let shown = screen.wait_for("acme agent ready");
     assert!(shown.contains("acme agent ready"), "{shown}");
+}
+
+#[test]
+fn an_escape_typed_fast_before_the_prefix_leaves_mission_control_and_reaches_no_session() {
+    let mut screen = Screen::new(raw_reader(1));
+    screen.press('n');
+    screen.wait_for("acme agent ready");
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    mission(&mut screen);
+
+    screen.key(
+        KeyCode::Char('/'),
+        KeyModifiers::CONTROL | KeyModifiers::ALT,
+    );
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+    screen.press('a');
+
+    let shown = screen.wait_for("acme agent read:");
+    assert!(shown.contains("acme agent read: 61"), "{shown}");
+    assert!(!shown.starts_with(&heading()), "{shown}");
+}
+
+#[test]
+fn a_selected_card_regrouped_past_the_ninth_tile_hands_the_selection_to_the_first() {
+    let scratch = tempfile::tempdir().unwrap();
+    let one = repository(scratch.path(), "acme-one");
+    let two = repository(scratch.path(), "acme-two");
+    let three = repository(scratch.path(), "acme-three");
+    let mut places = vec![one.as_path()];
+    places.extend(std::iter::repeat_n(two.as_path(), 9));
+    places.push(three.as_path());
+    let mut screen = Screen::of(
+        App::new(recording_agent(scratch.path()))
+            .with_picker(cycling(scratch.path(), &places))
+            .with_transcripts(scratch.path().join("projects"))
+            .naming_sessions(),
+    );
+    let args = scratch.path().join("args");
+    for _ in 1..=11 {
+        let _ = fs::remove_file(&args);
+        screen.press('n');
+        screen.wait_until("the agent's arguments", |_| args.exists());
+        screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+    }
+    mission(&mut screen);
+    screen.press('9');
+
+    write_transcript(scratch.path(), &[&cwd(&one)]);
+    screen.wait_until("acme-three 11 to join acme-one", |shown| {
+        in_order(shown, &["acme-one 1", "acme-three 11", "acme-two 2"])
+    });
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+
+    let shown = screen.draw();
+    assert!(shown.contains("▌ · acme-one 1"), "{shown}");
 }
 
 fn mission(screen: &mut Screen) {

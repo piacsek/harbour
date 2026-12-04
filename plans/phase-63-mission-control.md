@@ -78,6 +78,7 @@ the pane with a grid of up to 9 tiles, each a session's screen, live.
 | a failure (a key after the prefix that does nothing) | the message in place of the footer |
 | `harbour edit` opens a file | Mission Control closes and the editor shows, as over the help |
 | a width key after the prefix | Mission Control closes and the sidebar changes width |
+| a config binding `m` to another action | that action keeps `m`; `mission` is unbound, `yields to <action>` |
 | a session's update held open in synchronized output after a shrink | the tile reads the held, taller screen's last rows |
 
 ### Drawn text
@@ -119,6 +120,11 @@ The label is the tile's top-border title; room is the tile's width less its two 
   the selection was an index, so a regroup moved it to another card; and `C-/ m` with no session
   swallowed the next key until a frame. All fixed: the selection is now the card's identity, as
   the previous card of the prefix twice is.
+- Review round 2: a config that already wrote `m` for another action would have been refused,
+  so `mission` yields its default to a written key (`yields to <action>`), as `rename` and
+  `send_prefix` do; an Esc typed fast before the prefix leaves Mission Control instead of
+  reaching the hidden session; a card regrouped past the ninth tile hands the selection to the
+  first.
 
 ## Hurdles
 

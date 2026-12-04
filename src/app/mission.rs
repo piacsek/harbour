@@ -43,7 +43,11 @@ impl App {
 
     fn tile(&self) -> Option<usize> {
         let card = self.mission.as_ref()?;
-        Some(self.index_of(card).unwrap_or(0))
+        Some(
+            self.index_of(card)
+                .filter(|index| *index < MOST)
+                .unwrap_or(0),
+        )
     }
 
     fn select_tile(&mut self, tile: usize) {

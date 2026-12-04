@@ -85,6 +85,20 @@ fn harbour_config_says_close_yields_its_key_to_the_action_written_on_it() {
 }
 
 #[test]
+fn harbour_config_says_mission_yields_its_key_to_the_action_written_on_it() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "[keys]\neditor = \"m\"\n");
+
+    let output = config_command(home.path());
+
+    assert!(
+        stdout(&output).contains("\nkeys.mission = \"none\"  (yields to editor)\n"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
 fn harbour_config_says_rename_yields_its_key_to_the_action_written_on_it() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "[keys]\nzoom = \"r\"\n");

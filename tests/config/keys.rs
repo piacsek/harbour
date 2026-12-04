@@ -205,6 +205,17 @@ fn an_action_written_on_r_loads_and_takes_it_from_rename() {
 }
 
 #[test]
+fn an_action_written_on_m_loads_and_takes_it_from_mission() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "[keys]\neditor = \"m\"\n");
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(config.keymap().action_on('m'), Some(Action::Editor));
+    assert_eq!(config.keymap().key_of(Action::Mission), None);
+}
+
+#[test]
 fn an_action_written_on_p_loads_and_takes_it_from_send_prefix() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "[keys]\nfind = \"p\"\n");
