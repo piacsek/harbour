@@ -18,6 +18,7 @@ const EVENTS: [&str; 4] = ["PermissionRequest", "PostToolUse", "Stop", "Interrup
 const WAITS: &str = "PermissionRequest";
 const LONGEST_STATUS: u64 = 4096;
 const NEW_FILE: u32 = 0o600;
+const HOPS: usize = 40;
 
 pub fn config_from_env() -> Option<PathBuf> {
     let agent = Agent::Codex;
@@ -50,6 +51,7 @@ pub fn install_with(config: &Path, mut between: impl FnMut(&Path)) -> Result<(),
         let Some(document) = plan.edited else {
             return Ok(());
         };
+        writable(config, &plan.target)?;
         let staged = staged(&plan.target, &document.to_string())
             .map_err(|error| failed(config, &error.to_string()))?;
         between(&plan.target);
@@ -78,7 +80,16 @@ pub fn check(config: &Path) -> Result<(), String> {
     if plan.edited.is_none() {
         return Ok(());
     }
+    writable(config, &plan.target)?;
     access(folder, AccessFlags::W_OK)
+        .map_err(|errno| failed(config, &io::Error::from(errno).to_string()))
+}
+
+fn writable(config: &Path, target: &Path) -> Result<(), String> {
+    if !target.exists() {
+        return Ok(());
+    }
+    access(target, AccessFlags::W_OK)
         .map_err(|errno| failed(config, &io::Error::from(errno).to_string()))
 }
 
@@ -96,10 +107,14 @@ fn target(config: &Path) -> PathBuf {
     if let Ok(target) = fs::canonicalize(config) {
         return target;
     }
-    match fs::read_link(config) {
-        Ok(link) => config.parent().unwrap_or(Path::new("/")).join(link),
-        Err(_) => config.to_path_buf(),
+    let mut target = config.to_path_buf();
+    for _ in 0..HOPS {
+        match fs::read_link(&target) {
+            Ok(link) => target = target.parent().unwrap_or(Path::new("/")).join(link),
+            Err(_) => break,
+        }
     }
+    target
 }
 
 fn planned(config: &Path) -> Result<Plan, String> {
@@ -172,7 +187,16 @@ fn holds_ours(groups: &Item) -> bool {
         .into_iter()
         .filter_map(|group| group.get("hooks"))
         .flat_map(tables)
-        .any(|entry| entry.get("command").and_then(Item::as_str) == Some(COMMAND))
+        .filter_map(|entry| entry.get("command").and_then(Item::as_str))
+        .any(runs_codex_hook)
+}
+
+fn runs_codex_hook(command: &str) -> bool {
+    let words: Vec<&str> = command.split_whitespace().collect();
+    words.windows(2).any(|pair| {
+        let program = pair[0].rsplit('/').next().unwrap_or_default();
+        matches!(program, "harbour" | "harbour-dev") && pair[1] == "codex-hook"
+    })
 }
 
 fn group() -> Table {
@@ -199,7 +223,10 @@ fn inline_group() -> InlineTable {
 
 fn staged(target: &Path, text: &str) -> io::Result<PathBuf> {
     let folder = target.parent().unwrap_or(Path::new("/"));
-    fs::create_dir_all(folder)?;
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder)?;
     let mode = fs::metadata(target).map_or(NEW_FILE, |meta| meta.permissions().mode() & 0o7777);
     let name = target.file_name().unwrap_or_default().to_string_lossy();
     let staged = folder.join(format!(".{name}.harbour-{}.tmp", std::process::id()));
@@ -243,14 +270,22 @@ fn status_written(statuses: &Path, id: &str, event: &str) -> io::Result<()> {
         .mode(0o700)
         .create(statuses)?;
     let staged = statuses.join(format!("{id}.{}.tmp", std::process::id()));
+    let written = status_staged(&staged, event)
+        .and_then(|()| fs::rename(&staged, statuses.join(format!("{id}.json"))));
+    if written.is_err() {
+        let _ = fs::remove_file(&staged);
+    }
+    written
+}
+
+fn status_staged(staged: &Path, event: &str) -> io::Result<()> {
     let mut file = OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
         .mode(NEW_FILE)
-        .open(&staged)?;
-    file.write_all(serde_json::json!({ "event": event }).to_string().as_bytes())?;
-    fs::rename(&staged, statuses.join(format!("{id}.json")))
+        .open(staged)?;
+    file.write_all(serde_json::json!({ "event": event }).to_string().as_bytes())
 }
 
 pub fn forget(statuses: &Path, id: &str) {

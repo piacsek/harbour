@@ -56,7 +56,7 @@ fn another_sessions_wait_is_not_this_ones() {
 }
 
 #[test]
-fn a_rollout_written_after_the_request_ends_the_wait() {
+fn codex_moving_on_after_the_request_ends_the_wait() {
     let state = tempfile::tempdir().unwrap();
     hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
     let asked = hook::waiting(state.path(), ID, None).unwrap();
@@ -120,6 +120,18 @@ fn the_status_folder_sits_beside_harbours_other_state() {
         hook::statuses(Path::new("/acme/state/harbour/status")),
         Path::new("/acme/state/harbour/codex")
     );
+}
+
+#[test]
+fn a_status_that_cannot_be_written_leaves_no_staged_file() {
+    let state = tempfile::tempdir().unwrap();
+    let taken = state.path().join(format!("{ID}.json"));
+    fs::create_dir(&taken).unwrap();
+    fs::write(taken.join("acme"), "").unwrap();
+
+    hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
+
+    assert_eq!(fs::read_dir(state.path()).unwrap().count(), 1);
 }
 
 fn event(name: &str, session_id: &str) -> String {

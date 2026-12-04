@@ -205,9 +205,15 @@ good; a finding on one still counts as must when it shows new impact.
   prompt; until then, and without `harbour` on the `PATH` Codex runs it from, the card shows the
   rollout's working and idle dots. Codex has no hook for a question it asks the user
   (`request_user_input`), so only an approval prompt shows as waiting. A wait ends at the next
-  hook or at the first rollout line written after it, so a line Codex writes while still asking
-  ends it early, and an approved command that writes no line keeps it until it finishes. The
-  status files under `harbour/codex/` are never swept (`plans/phase-70-codex-waiting.md`).
+  hook or at a rollout line written after it that shows a tool's output or the turn's end
+  (`function_call_output`, `task_complete`, `turn_aborted`), timed by the line's own `timestamp`
+  (when harbour read it for a line without one), so an approved command keeps the dot until it
+  finishes. The status files under `harbour/codex/` are never swept
+  (`plans/phase-70-codex-waiting.md`).
+- **The hook finds harbour's state folder only through the environment Codex gives it**: it
+  writes under `XDG_STATE_HOME`, else `HOME`. If Codex runs hooks with a filtered environment
+  that drops `XDG_STATE_HOME` while harbour runs with one, the hook writes where harbour does not
+  look and the card never shows waiting. Not checked without running Codex.
 - **Parallel approvals in one Codex session share one wait**: `PermissionRequest` carries no id
   of its call (`PostToolUse` has `tool_use_id`, the request does not), so harbour keeps one status
   a session and the latest event wins: a tool finishing while another prompt is still open ends

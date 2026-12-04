@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::App;
@@ -42,10 +41,7 @@ impl App {
 }
 
 pub(super) fn waited(record: &mut Record, transcript: &Transcript, statuses: &Path) {
-    let activity = transcript
-        .path()
-        .and_then(|rollout| fs::metadata(rollout).ok()?.modified().ok());
-    if let Some(at) = hook::waiting(statuses, transcript.session_id(), activity) {
+    if let Some(at) = hook::waiting(statuses, transcript.session_id(), transcript.moved_on()) {
         record.status = Status::Waiting;
         record.waiting_for = Some(hook::WAITING_FOR.to_string());
         record.status_since = Some(at);

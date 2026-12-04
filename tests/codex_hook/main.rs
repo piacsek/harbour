@@ -403,6 +403,93 @@ fn a_check_refuses_a_folder_it_could_not_write_the_hook_into() {
 }
 
 #[test]
+fn a_hook_line_the_user_pointed_at_another_harbour_counts_as_installed() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    let text = users_hooks("/opt/acme/bin/harbour codex-hook");
+    fs::write(&config, &text).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(fs::read_to_string(&config).unwrap(), text);
+}
+
+#[test]
+fn a_hook_line_running_harbour_dev_counts_as_installed() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    let text = users_hooks("harbour-dev codex-hook >/dev/null 2>&1");
+    fs::write(&config, &text).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(fs::read_to_string(&config).unwrap(), text);
+}
+
+#[test]
+fn a_hook_line_running_another_program_named_like_harbour_does_not_count() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(&config, users_hooks("acme-harbour codex-hook")).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(command_of(&parsed(&config), "Stop"), Some(hook::COMMAND));
+}
+
+#[test]
+fn a_read_only_file_is_refused_and_left_whole() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(&config, "model = \"acme-1\"\n").unwrap();
+    fs::set_permissions(&config, fs::Permissions::from_mode(0o444)).unwrap();
+
+    let installed = hook::install(&config);
+
+    let refused = Err(format!(
+        "{}: Permission denied (os error 13)",
+        config.display()
+    ));
+    assert_eq!(installed, refused);
+    assert_eq!(hook::check(&config), refused);
+    assert_eq!(fs::read_to_string(&config).unwrap(), "model = \"acme-1\"\n");
+    assert_eq!(mode(&config), 0o444);
+}
+
+#[test]
+fn a_chain_of_dangling_symlinks_is_followed_to_its_end() {
+    let home = tempfile::tempdir().unwrap();
+    let dotfiles = home.path().join("dotfiles");
+    fs::create_dir(&dotfiles).unwrap();
+    let config = home.path().join("config.toml");
+    symlink("dotfiles/link.toml", &config).unwrap();
+    symlink("codex.toml", dotfiles.join("link.toml")).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert!(fs::symlink_metadata(&config).unwrap().is_symlink());
+    assert!(
+        fs::symlink_metadata(dotfiles.join("link.toml"))
+            .unwrap()
+            .is_symlink()
+    );
+    assert_eq!(
+        command_of(&parsed(&dotfiles.join("codex.toml")), "Stop"),
+        Some(hook::COMMAND)
+    );
+}
+
+#[test]
+fn a_missing_codex_home_is_made_private() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex");
+
+    hook::install(&codex.join("config.toml")).unwrap();
+
+    assert_eq!(mode(&codex), 0o700);
+}
+
+#[test]
 fn the_config_file_lives_in_codex_home() {
     assert_eq!(
         hook::config_file(Path::new("/acme/.codex")),
@@ -422,6 +509,15 @@ fn command_of<'a>(table: &'a toml::Table, event: &str) -> Option<&'a str> {
         .flatten()
         .filter_map(|entry| entry["command"].as_str())
         .find(|command| *command == hook::COMMAND)
+}
+
+fn users_hooks(command: &str) -> String {
+    ["PermissionRequest", "PostToolUse", "Stop", "Interrupt"]
+        .iter()
+        .map(|event| {
+            format!("[[hooks.{event}]]\n[[hooks.{event}.hooks]]\ntype = \"command\"\ncommand = \"{command}\"\n")
+        })
+        .collect()
 }
 
 fn mode(path: &Path) -> u32 {

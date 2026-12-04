@@ -9,7 +9,7 @@ use harbour::agent::codex::hook;
 use harbour::app::App;
 use harbour::state::State;
 
-use crate::{Screen, below, in_order, script};
+use crate::{Screen, below, in_order, script, settled};
 
 const CODEX_AGENT: &str = concat!(
     "exec '",
@@ -51,7 +51,7 @@ fn a_codex_session_goes_back_to_its_rollouts_dot_once_the_wait_ends() {
 }
 
 #[test]
-fn a_rollout_line_written_after_the_request_ends_the_wait() {
+fn a_token_count_written_while_codex_asks_keeps_the_wait() {
     let codex = tempfile::tempdir().unwrap();
     let mut screen = Screen::of(hooked_app(codex.path(), CODEX_AGENT));
     screen.press('n');
@@ -60,15 +60,29 @@ fn a_rollout_line_written_after_the_request_ends_the_wait() {
     screen.wait_for(&titled(State::Blocked));
     sleep(FILE_CLOCK_TICK);
 
-    let mut file = fs::OpenOptions::new()
-        .append(true)
-        .open(rollout(codex.path()))
-        .unwrap();
-    writeln!(
-        file,
-        r#"{{"type":"event_msg","payload":{{"type":"token_count"}}}}"#
-    )
-    .unwrap();
+    appended(
+        codex.path(),
+        r#"{"type":"event_msg","payload":{"type":"token_count"}}"#,
+    );
+
+    let shown = settled(&mut screen, |shown| shown.contains(&titled(State::Working)));
+    assert!(shown.contains(&titled(State::Blocked)), "{shown}");
+}
+
+#[test]
+fn a_tool_output_written_after_the_request_ends_the_wait() {
+    let codex = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(hooked_app(codex.path(), CODEX_AGENT));
+    screen.press('n');
+    screen.wait_for(&titled(State::Working));
+    told(codex.path(), "PermissionRequest");
+    screen.wait_for(&titled(State::Blocked));
+    sleep(FILE_CLOCK_TICK);
+
+    appended(
+        codex.path(),
+        r#"{"type":"response_item","payload":{"type":"function_call_output","call_id":"acme-1"}}"#,
+    );
 
     let shown = screen.wait_for(&titled(State::Working));
     assert!(!shown.contains(hook::WAITING_FOR), "{shown}");
@@ -158,6 +172,14 @@ fn titled(state: State) -> String {
 fn rollout(codex: &Path) -> PathBuf {
     let day = codex.join("sessions/2026/12/04");
     fs::read_dir(day).unwrap().next().unwrap().unwrap().path()
+}
+
+fn appended(codex: &Path, line: &str) {
+    let mut file = fs::OpenOptions::new()
+        .append(true)
+        .open(rollout(codex))
+        .unwrap();
+    writeln!(file, "{line}").unwrap();
 }
 
 fn told(codex: &Path, event: &str) {

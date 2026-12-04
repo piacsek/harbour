@@ -85,7 +85,25 @@ No Codex session was run and nothing under the real `~/.codex` was read or writt
 - **`docs/details.png` is not rerendered**: the demo's Claude Code waiting card already shows the
   waiting dot and `permission prompt`, which is all a Codex card adds.
 
+## Decided in review round 3
+
+- **Any handler that runs `codex-hook` counts as harbour's**: a word whose last path part is
+  `harbour` or `harbour-dev` followed by `codex-hook`, so a line the user pointed at another
+  `harbour` gets no second entry.
+- **A `config.toml` that exists and cannot be written is refused** (`access` with `W_OK`) by
+  `install` and `check` alike, never renamed over.
+- **A wait ends only on a hook or on a rollout line showing that Codex moved on**
+  (`function_call_output`, `task_complete`, `turn_aborted`), timed by the line's `timestamp`, else
+  when harbour read it; a `token_count` no longer ends it.
+- A dangling symlink chain is followed for up to 40 hops, a missing `CODEX_HOME` is made 0700,
+  and a status that cannot be written leaves no staged file.
+- **A hook environment without `XDG_STATE_HOME`** stays a known limit, unchecked without Codex.
+
 ## Outcome
+
+- **Parked after review round 3**, the 3-round limit: round 3's two must findings are fixed in
+  the last commit, which no review round has seen, so the pull request stays a draft for the
+  owner; the dot's timing and the hook's environment need one real Codex run to confirm.
 
 ### Sweep
 
@@ -113,6 +131,12 @@ Skipped at the owner's word on 2026-12-04.
 - Review round 2: the two resume tests in `tests/app/codex_resume.rs` failed on their waits (no
   typed line reached the resumed session; the sidebar came back focused instead of side by side),
   and the split-arguments test in `tests/cli.rs` on its exit status.
+- Review round 3: in `tests/codex_hook/`, the two user-edited hook lines, the read-only file, the
+  dangling chain, the private `CODEX_HOME` and the staged status file failed on their
+  assertions; `tests/transcript/rollout.rs`'s tool output and finished turn failed against a stub
+  `moved_on`, and `tests/app/codex_waits.rs`'s token count (against the old mtime check) and tool
+  output (against the stub). Green on their first run, the token count transcript test and the
+  look-alike program were made red by breaking `moved_on` and the program match, then restored.
 - `kind: feat` fragment. `toml_edit` added; `nix` gains its `fs` feature for `access`.
 
 ## Hurdles

@@ -154,6 +154,22 @@ pub fn born(created: Option<SystemTime>, first_line: &Value) -> Option<SystemTim
     })
 }
 
+pub(crate) fn moved_on(fields: &Map<String, Value>) -> Option<SystemTime> {
+    let kind = fields.get("payload")?.get("type")?.as_str()?;
+    let moved = match fields.get("type")?.as_str()? {
+        "response_item" => kind == "function_call_output",
+        "event_msg" => matches!(kind, "task_complete" | "turn_aborted"),
+        _ => false,
+    };
+    moved.then(|| {
+        fields
+            .get("timestamp")
+            .and_then(Value::as_str)
+            .and_then(utc)
+            .unwrap_or_else(SystemTime::now)
+    })
+}
+
 pub(crate) fn learn(facts: &mut Facts, fields: &Map<String, Value>) -> Option<Status> {
     let payload = fields.get("payload")?.as_object()?;
     match fields.get("type").and_then(Value::as_str)? {
