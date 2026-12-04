@@ -1,6 +1,7 @@
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
 use harbour::editor::Program;
+use harbour::footer;
 use harbour::keymap::{Action, Keymap};
 use ratatui::style::{Color, Modifier};
 
@@ -89,9 +90,32 @@ fn the_sidebar_shows_the_way_to_the_help_on_its_bottom_border() {
 
     assert!(starts_focused(&bottom(&shown)), "{shown}");
     assert!(
-        before_corner(&region(&shown, 0, 40)).ends_with(" C-/ ? help "),
+        after_corner(&bottom(&region(&shown, 0, 40))).starts_with(" C-/ ? help "),
         "{shown}"
     );
+}
+
+#[test]
+fn the_sidebar_shows_the_version_at_the_right_of_its_bottom_border() {
+    let mut screen = started(App::new(reading_agent()));
+
+    let shown = screen.draw();
+
+    assert!(
+        before_corner(&bottom(&region(&shown, 0, 40))).ends_with(&format!(" {} ", built())),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_version_is_dimmed() {
+    let mut screen = started(App::new(reading_agent()));
+
+    screen.draw();
+
+    let first = 38 - u16::try_from(built().len()).unwrap();
+    assert_eq!(screen.cell(first, 19).symbol(), &built()[..1]);
+    assert!(screen.cell(first, 19).modifier.contains(Modifier::DIM));
 }
 
 #[test]
@@ -100,19 +124,23 @@ fn the_way_to_the_help_is_dimmed() {
 
     screen.draw();
 
-    assert_eq!(screen.cell(28, 19).symbol(), "C");
-    assert!(screen.cell(28, 19).modifier.contains(Modifier::DIM));
+    assert_eq!(screen.cell(2, 19).symbol(), "C");
+    assert!(screen.cell(2, 19).modifier.contains(Modifier::DIM));
 }
 
 #[test]
-fn the_way_to_the_help_fits_the_narrowest_sidebar_with_its_corners() {
+fn the_narrowest_sidebar_gives_the_way_to_the_help_up_for_the_version() {
     let mut screen = started(App::new(reading_agent()).with_sidebar_width(15));
 
     let shown = screen.draw();
 
     let border = bottom(&region(&shown, 0, 15));
     assert_eq!(border.chars().count(), 15, "{shown}");
-    assert_eq!(border.trim_matches(drawn), " C-/ ? help ", "{shown}");
+    assert_eq!(
+        border.trim_matches(drawn),
+        format!(" {} ", built()),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -128,7 +156,7 @@ fn the_way_to_the_help_is_left_out_when_the_sidebar_cannot_hold_it_whole() {
 
     let border = bottom(&region(&shown, 0, 15));
     assert_eq!(border.chars().count(), 15, "{shown}");
-    assert!(border.chars().all(drawn), "{shown}");
+    assert!(!border.contains("help"), "{shown}");
 }
 
 #[test]
@@ -142,7 +170,7 @@ fn the_way_to_the_help_names_the_configured_prefix_and_help_key() {
     let shown = screen.draw();
 
     assert!(
-        before_corner(&region(&shown, 0, 40)).ends_with(" C-] h help "),
+        after_corner(&bottom(&region(&shown, 0, 40))).starts_with(" C-] h help "),
         "{shown}"
     );
 }
@@ -171,6 +199,14 @@ fn started(app: App) -> Screen {
     screen.press('n');
     screen.wait_for("acme");
     screen
+}
+
+fn built() -> String {
+    footer::version(env!("CARGO_PKG_VERSION"))
+}
+
+fn after_corner(text: &str) -> &str {
+    text.strip_prefix(drawn).unwrap_or_default()
 }
 
 fn before_corner(text: &str) -> &str {

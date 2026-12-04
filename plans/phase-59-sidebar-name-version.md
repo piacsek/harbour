@@ -84,4 +84,26 @@ The hint is ` C-/ ? help ` (12 columns with its spaces) with the default prefix 
 
 ## Outcome
 
+- The sidebar's top border reads ` ≈ harbour ` (`md-anchor` with `nerd_font` on) before the
+  counts, the icon in the accent; `state::sidebar_title` owns it and its table is in
+  `tests/state.rs`. The zoomed top row and the side-by-side border keep ` sessions `
+  (`state::title`), since the issue asks for the sidebar's borders.
+- The bottom border holds the help hint on the left and the version on the right, both dimmed,
+  from `src/footer.rs` (`version`, `fitted`), its table in `tests/footer.rs`. The hint moved
+  from the right to the left, as in the issue's mock-up.
+- Smallest options picked: the hint and the version show together when their widths (each with
+  a space on either side) add up to the room, with no extra border column required between them;
+  the icon goes only when keeping it would cut a count that fits without it; the waiting mark,
+  when no pane shows, takes the whole bottom border, version included; the version uses the same
+  `DIM` as the hint.
+- At the narrowest sidebar (15 columns) a working-tree build shows ` dev ` and no hint, as the
+  issue's drop order says; a release shows ` v<version> ` while it fits whole.
+- Tests that found the sidebar by its old title word now build it from `state::sidebar_title`
+  (`sidebar_name` in `tests/app/main.rs` and `tests/e2e/borders.rs`); the finder popup keeps its
+  own ` sessions ` title.
+- Every screenshot showing the sidebar was rerendered.
+
 ## Hurdles
+
+- `test-seam` about forty tests found the sidebar by its title word `sessions`, so renaming it
+  touched thirteen test files; they now build the name from the production function → code
