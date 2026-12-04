@@ -93,4 +93,19 @@ A CJK title never reaches this row: it holds only keys and fixed words.
 
 ## Outcome
 
+- The bar is `src/hints.rs` (`sidebar`, `pane`), its table in `tests/hints.rs`; the sidebar draws
+  it on its last inside row (`src/app/draw.rs`), checked in `tests/app/hints.rs`; `hints` is read
+  in `src/config.rs`, listed by `harbour config` after `claude_icon`, named in `harbour --help`,
+  and proven end to end on and off in `tests/e2e/config.rs`.
+- The border's own ` C-/ ? help ` is dropped while the bar shows, since the bar ends with the
+  same hint one row above it; the version stays. With `hints = false` the border hint is back,
+  so the three tests of it in `tests/app/marks.rs` now run with the bar off.
+- The bar needs the sidebar's inside to be 3 rows: at 2, `cards::a_terminal_too_short_for_one_card_shows_the_top_of_the_selected_one`
+  showed the selected card losing its state line to the bar, so the cards keep 2 rows.
+- `help::prefix` and `help::key_style` became `pub` so the bar writes and styles keys as the box
+  does (`C-␣` for `C-Space`).
+- Every screenshot showing the sidebar was rerendered, and `docs/help.png` for the usage line.
+
 ## Hurdles
+
+- none recorded
