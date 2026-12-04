@@ -24,6 +24,11 @@ pub const KEYS: &[Group] = &[
             (Keys::Bound(Action::Close), "X", "end and forget"),
             (Keys::Fixed, "C-/ 1‥9", "jump to card (9 = last)"),
             (Keys::Prefix, "C-/ C-/", "previous session"),
+            (
+                Keys::Bound(Action::Mission),
+                "C-/ m",
+                "every session as a tile",
+            ),
         ],
     ),
     (

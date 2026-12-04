@@ -16,6 +16,7 @@ mod handoff;
 mod jump;
 mod key;
 mod logging;
+mod mission;
 mod navigate;
 mod prefix;
 mod previous;
@@ -87,6 +88,7 @@ pub struct App {
     sidebar_width: Option<u16>,
     pane_focused: bool,
     zoomed: bool,
+    mission: Option<previous::Card>,
     side_by_side: bool,
     swapped: bool,
     gesture: Gesture,
@@ -240,6 +242,7 @@ impl App {
             sidebar_width: None,
             pane_focused: false,
             zoomed: false,
+            mission: None,
             side_by_side: false,
             swapped: false,
             gesture: Gesture::Idle,
@@ -457,6 +460,9 @@ impl App {
 
     fn paste_handled(&mut self, text: &str) {
         self.cancel_prefix();
+        if self.mission.is_some() {
+            return;
+        }
         if self.rename_paste(text) {
             return;
         }
@@ -487,7 +493,7 @@ impl App {
         if matches!(event.kind, MouseEventKind::Down(_)) {
             self.cancel_prefix();
         }
-        if self.renaming() {
+        if self.renaming() || self.mission.is_some() {
             self.gesture = Gesture::Idle;
             return;
         }

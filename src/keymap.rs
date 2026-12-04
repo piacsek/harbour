@@ -3,6 +3,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Zoom,
+    Mission,
     Side,
     SwapLeft,
     SwapRight,
@@ -23,8 +24,9 @@ pub enum Action {
     SendPrefix,
 }
 
-pub const ACTIONS: [(Action, &str, char); 19] = [
+pub const ACTIONS: [(Action, &str, char); 20] = [
     (Action::Zoom, "zoom", 'z'),
+    (Action::Mission, "mission", 'm'),
     (Action::Side, "side", '\\'),
     (Action::SwapLeft, "swap_left", '{'),
     (Action::SwapRight, "swap_right", '}'),

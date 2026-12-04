@@ -23,6 +23,7 @@ mod editor;
 mod finding;
 mod keys;
 mod log;
+mod mission;
 mod moving;
 mod navigating;
 mod neovim;
@@ -611,17 +612,9 @@ fn harbour_line(home: &Path, before: &str, env: &[(&str, &str)], args: &[&str]) 
         before.to_string(),
         "env".to_string(),
     ];
-    for unset in [
-        "XDG_CONFIG_HOME",
-        "XDG_STATE_HOME",
-        DIR_PICKER,
-        SESSION_COMMAND,
-        EDITOR,
-        "CLAUDE_CONFIG_DIR",
-        "HARBOUR_TIDY_AFTER",
-        "HARBOUR_AGENT",
-        "CODEX_HOME",
-    ] {
+    let unset = "XDG_CONFIG_HOME XDG_STATE_HOME CLAUDE_CONFIG_DIR HARBOUR_TIDY_AFTER HARBOUR_AGENT";
+    let variables = [DIR_PICKER, SESSION_COMMAND, EDITOR, "CODEX_HOME"];
+    for unset in unset.split(' ').chain(variables) {
         words.extend(["-u".to_string(), unset.to_string()]);
     }
     words.extend([

@@ -1,0 +1,431 @@
+use std::fs;
+use std::path::Path;
+
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use harbour::app::App;
+use harbour::handoff::Verb;
+use harbour::mission;
+use harbour::state::State;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier};
+use ratatui::text::Line;
+
+use crate::directory::{cwd, recording_agent, repository, write_transcript};
+use crate::grouping::cycling;
+use crate::handing::answering;
+use crate::handoff::{file, harbour, soon, start_in};
+use crate::remembering::{ID, Scratch, TITLE};
+use crate::zoom::corners;
+use crate::{
+    Screen, in_order, needs_a_terminal, pane_corner, raw_reader, script, settled, sized_agent,
+};
+
+#[test]
+fn the_prefix_then_m_shows_a_tile_for_every_session_in_place_of_the_sidebar() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+
+    mission(&mut screen);
+
+    let shown = screen.wait_for_all(&["acme agent 1", "acme agent 2", "acme agent 3"]);
+    assert!(shown.starts_with(&heading()), "{shown}");
+    assert!(shown.contains(&footer()), "{shown}");
+    assert!(
+        shown.contains(&label(1, State::Unknown, "acme-home 1")),
+        "{shown}"
+    );
+    assert!(
+        shown.contains(&label(3, State::Unknown, "acme-home 3")),
+        "{shown}"
+    );
+}
+
+#[test]
+fn escape_goes_back_to_the_sidebar_and_the_pane() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+
+    assert_eq!(corners(&screen.draw()), 2);
+}
+
+#[test]
+fn the_prefix_then_m_again_goes_back() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+
+    mission(&mut screen);
+
+    assert_eq!(corners(&screen.draw()), 2);
+}
+
+#[test]
+fn escape_brings_back_the_zoom_it_came_from() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    screen.prefixed('z');
+    mission(&mut screen);
+
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+
+    let shown = screen.draw();
+    assert_eq!(corners(&shown), 0, "{shown}");
+    assert!(!shown.starts_with(&heading()), "{shown}");
+}
+
+#[test]
+fn the_prefix_then_m_with_no_session_does_nothing() {
+    let mut screen = Screen::new(script("exec sleep 600"));
+    let before = screen.draw();
+
+    mission(&mut screen);
+
+    assert_eq!(screen.draw(), before);
+}
+
+#[test]
+fn enter_opens_the_selected_tiles_session_focused() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+
+    screen.key(KeyCode::Char('k'), KeyModifiers::NONE);
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.type_text("hi\r");
+
+    let shown = screen.wait_for("acme agent 1 got:");
+    assert!(shown.contains("acme agent 1 got: hi"), "{shown}");
+    assert_eq!(corners(&shown), 2, "{shown}");
+}
+
+#[test]
+fn a_digit_selects_its_tile_and_an_arrow_moves_from_it() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+
+    screen.press('1');
+    screen.key(KeyCode::Right, KeyModifiers::NONE);
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.type_text("hi\r");
+
+    let shown = screen.wait_for("acme agent 2 got:");
+    assert!(shown.contains("acme agent 2 got: hi"), "{shown}");
+}
+
+#[test]
+fn the_selected_tile_is_bold_and_the_others_are_not() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 2);
+    mission(&mut screen);
+
+    screen.press('1');
+
+    let shown = screen.wait_for("acme agent 2");
+    let second = mission::tiles(Rect::new(0, 1, 120, 18), 2)[1].x;
+    assert!(
+        screen.cell(0, 1).modifier.contains(Modifier::BOLD),
+        "{shown}"
+    );
+    assert!(
+        !screen.cell(second, 1).modifier.contains(Modifier::BOLD),
+        "{shown}"
+    );
+}
+
+#[test]
+fn keys_typed_in_mission_control_reach_no_session() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 1);
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    mission(&mut screen);
+
+    screen.type_text("ab");
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+    screen.type_text("\r");
+
+    let shown = screen.wait_for("acme agent 1 got:");
+    assert!(!shown.contains("got: ab"), "{shown}");
+}
+
+#[test]
+fn only_the_first_nine_sessions_get_a_tile() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 10);
+
+    mission(&mut screen);
+
+    let shown = screen.wait_for("acme agent 9");
+    assert!(
+        shown.contains(&label(9, State::Unknown, "acme-home 9")),
+        "{shown}"
+    );
+    assert!(!shown.contains("acme agent 10"), "{shown}");
+}
+
+#[test]
+fn no_session_is_resized_while_mission_control_shows() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = Screen::new(sized_agent(scratch.path()));
+    screen.press('n');
+    screen.wait_for("acme agent 1");
+
+    mission(&mut screen);
+
+    let shown = settled(&mut screen, |shown| shown.contains("size:"));
+    assert!(!shown.contains("size:"), "{shown}");
+}
+
+#[test]
+fn an_exited_sessions_tile_shows_its_last_screen_dimmed() {
+    let mut screen = Screen::new(script("echo 'acme agent done'"));
+    screen.press('n');
+    screen.wait_for("exited");
+
+    mission(&mut screen);
+
+    let shown = screen.wait_for("acme agent done");
+    assert!(
+        screen.cell(1, 2).modifier.contains(Modifier::DIM),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_stopped_cards_tile_says_how_to_resume_it() {
+    let scratch = Scratch::new();
+    scratch.remember(ID, TITLE, 0);
+    scratch.transcript(ID, r#"{"type":"user","message":{}}"#);
+    let mut screen = scratch.watching(script("exec sleep 600"));
+    screen.wait_for(TITLE);
+
+    mission(&mut screen);
+
+    let shown = screen.wait_for("Stopped.");
+    assert!(shown.contains(&label(1, State::Exited, TITLE)), "{shown}");
+}
+
+#[test]
+fn another_prefix_action_leaves_mission_control_and_runs() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 2);
+    mission(&mut screen);
+
+    screen.prefixed('z');
+
+    let shown = screen.draw();
+    assert_eq!(corners(&shown), 0, "{shown}");
+    assert!(!shown.starts_with(&heading()), "{shown}");
+}
+
+#[test]
+fn the_width_keys_from_mission_control_leave_it_and_narrow_the_sidebar() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 2);
+    let before = pane_corner(&screen.draw());
+    mission(&mut screen);
+
+    screen.prefixed('-');
+
+    assert_eq!(pane_corner(&screen.draw()), before - 2);
+}
+
+#[test]
+fn harbour_edit_while_mission_control_shows_leaves_it_for_the_editor() {
+    let scratch = tempfile::tempdir().unwrap();
+    let _asked = answering(scratch.path());
+    let mut screen = harbour(scratch.path());
+    start_in(&mut screen, scratch.path(), "acme-api", 1);
+    mission(&mut screen);
+
+    screen
+        .app
+        .hand(Verb::Open, &file(scratch.path(), "acme-api"), soon());
+
+    let shown = screen.wait_for("acme nvim ready");
+    assert!(!shown.starts_with(&heading()), "{shown}");
+}
+
+#[test]
+fn the_prefix_waiting_shows_on_the_footer_row() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 1);
+    mission(&mut screen);
+
+    screen.key(KeyCode::Char('/'), KeyModifiers::CONTROL);
+
+    let shown = screen.draw();
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(in_order(last, &["C-/", &footer()]), "{shown}");
+}
+
+#[test]
+fn a_failure_shows_in_place_of_the_footer() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 1);
+    mission(&mut screen);
+
+    screen.prefixed('w');
+
+    let shown = screen.draw();
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(last.contains("C-/ w does nothing"), "{shown}");
+    assert!(!last.contains(&footer()), "{shown}");
+}
+
+#[test]
+fn the_selected_tile_follows_its_card_through_a_regroup() {
+    let scratch = tempfile::tempdir().unwrap();
+    let one = repository(scratch.path(), "acme-one");
+    let two = repository(scratch.path(), "acme-two");
+    let three = repository(scratch.path(), "acme-three");
+    let mut screen = Screen::of(
+        App::new(recording_agent(scratch.path()))
+            .with_picker(cycling(scratch.path(), &[&one, &two, &three]))
+            .with_transcripts(scratch.path().join("projects"))
+            .naming_sessions(),
+    );
+    let args = scratch.path().join("args");
+    for n in 1..=3 {
+        let _ = fs::remove_file(&args);
+        screen.press('n');
+        screen.wait_for(&format!("acme-{} {n}", ["one", "two", "three"][n - 1]));
+        screen.wait_until("the agent's arguments", |_| args.exists());
+        screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+    }
+    mission(&mut screen);
+    screen.press('3');
+
+    write_transcript(scratch.path(), &[&cwd(&one)]);
+    screen.wait_until("acme-three 3 to join acme-one", |shown| {
+        in_order(shown, &["acme-one 1", "acme-three 3", "acme-two 2"])
+    });
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+
+    let shown = screen.draw();
+    assert!(shown.contains("▌ · acme-three 3"), "{shown}");
+}
+
+#[test]
+fn the_prefix_then_m_with_no_session_lets_the_next_key_start_one() {
+    let mut screen = Screen::new(script("echo 'acme agent ready'; exec sleep 600"));
+
+    screen
+        .app
+        .key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::CONTROL));
+    screen
+        .app
+        .key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE));
+    screen
+        .app
+        .key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
+
+    let shown = screen.wait_for("acme agent ready");
+    assert!(shown.contains("acme agent ready"), "{shown}");
+}
+
+#[test]
+fn an_escape_typed_fast_before_the_prefix_leaves_mission_control_and_reaches_no_session() {
+    let mut screen = Screen::new(raw_reader(1));
+    screen.press('n');
+    screen.wait_for("acme agent ready");
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    mission(&mut screen);
+
+    screen.key(
+        KeyCode::Char('/'),
+        KeyModifiers::CONTROL | KeyModifiers::ALT,
+    );
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+    screen.press('a');
+
+    let shown = screen.wait_for("acme agent read:");
+    assert!(shown.contains("acme agent read: 61"), "{shown}");
+    assert!(!shown.starts_with(&heading()), "{shown}");
+}
+
+#[test]
+fn a_selected_card_regrouped_past_the_ninth_tile_hands_the_selection_to_the_first() {
+    let scratch = tempfile::tempdir().unwrap();
+    let one = repository(scratch.path(), "acme-one");
+    let two = repository(scratch.path(), "acme-two");
+    let three = repository(scratch.path(), "acme-three");
+    let mut places = vec![one.as_path()];
+    places.extend(std::iter::repeat_n(two.as_path(), 9));
+    places.push(three.as_path());
+    let mut screen = Screen::of(
+        App::new(recording_agent(scratch.path()))
+            .with_picker(cycling(scratch.path(), &places))
+            .with_transcripts(scratch.path().join("projects"))
+            .naming_sessions(),
+    );
+    let args = scratch.path().join("args");
+    for _ in 1..=11 {
+        let _ = fs::remove_file(&args);
+        screen.press('n');
+        screen.wait_until("the agent's arguments", |_| args.exists());
+        screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+    }
+    mission(&mut screen);
+    screen.press('9');
+
+    write_transcript(scratch.path(), &[&cwd(&one)]);
+    screen.wait_until("acme-three 11 to join acme-one", |shown| {
+        in_order(shown, &["acme-one 1", "acme-three 11", "acme-two 2"])
+    });
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+
+    let shown = screen.draw();
+    assert!(shown.contains("▌ · acme-one 1"), "{shown}");
+}
+
+fn mission(screen: &mut Screen) {
+    screen.prefixed('m');
+}
+
+fn sessions(scratch: &Path, count: usize) -> Screen {
+    let mut screen = Screen::new(lined_agent(scratch));
+    for n in 1..=count {
+        screen.press('n');
+        screen.wait_for(&format!("acme agent {n}"));
+    }
+    screen
+}
+
+fn lined_agent(scratch: &Path) -> Vec<String> {
+    let count = scratch.join("count");
+    script(&format!(
+        "n=$(($(cat '{count}' 2>/dev/null || echo 0) + 1)); echo $n > '{count}'; \
+         echo \"acme agent $n\"; \
+         while read -r line; do echo \"acme agent $n got: $line\"; done; exec sleep 600",
+        count = count.display()
+    ))
+}
+
+fn heading() -> String {
+    text(&mission::title(false, Color::Cyan, 120))
+}
+
+fn footer() -> String {
+    text(&mission::footer(120))
+}
+
+fn label(number: usize, state: State, title: &str) -> String {
+    text(&mission::label(number, state, title, 200))
+}
+
+fn text(line: &Line) -> String {
+    line.spans
+        .iter()
+        .map(|span| span.content.as_ref())
+        .collect()
+}

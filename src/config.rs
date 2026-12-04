@@ -194,13 +194,7 @@ impl Config {
             set_text(agent::AGENT_VARIABLE),
             reader.agent(written.agent)?,
         )?;
-        let command = set_text(SESSION_COMMAND).unwrap_or_else(|| {
-            session_command.map_or_else(
-                || default(vec![agent.value.program().to_string()]),
-                from_file,
-            )
-        });
-        agent::fits(&agent, &command)?;
+        let command = agent::command(set_text(SESSION_COMMAND), session_command, &agent)?;
         let colors = reader.colors(written.colors)?;
         let bindings = reader.bindings(written.keys)?;
         Ok(Config {
@@ -562,7 +556,12 @@ impl Reader<'_> {
             .fold(Keymap::default(), |keymap, (_, _, action, bound)| {
                 keymap.bind(*action, *bound)
             });
-        for yielding in [Action::Close, Action::Rename, Action::SendPrefix] {
+        for yielding in [
+            Action::Close,
+            Action::Rename,
+            Action::Mission,
+            Action::SendPrefix,
+        ] {
             let unwritten = written.iter().all(|(_, _, action, _)| *action != yielding);
             let taker = match yielding {
                 Action::SendPrefix => keymap.clash_as_typed(yielding),

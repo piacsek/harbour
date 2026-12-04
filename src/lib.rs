@@ -20,6 +20,7 @@ pub mod keymap;
 pub mod keys;
 pub mod log;
 pub mod memory;
+pub mod mission;
 pub mod mouse;
 pub mod nvim;
 pub mod picker;

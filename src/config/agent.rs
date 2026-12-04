@@ -29,7 +29,22 @@ pub(super) fn chosen(
     }
 }
 
-pub(super) fn fits(agent: &Setting<Agent>, command: &Setting<Vec<String>>) -> Result<(), Refusal> {
+pub(super) fn command(
+    variable: Option<Setting<Vec<String>>>,
+    written: Option<Vec<String>>,
+    agent: &Setting<Agent>,
+) -> Result<Setting<Vec<String>>, Refusal> {
+    let command = variable.unwrap_or_else(|| {
+        written.map_or_else(
+            || default(vec![agent.value.program().to_string()]),
+            from_file,
+        )
+    });
+    fits(agent, &command)?;
+    Ok(command)
+}
+
+fn fits(agent: &Setting<Agent>, command: &Setting<Vec<String>>) -> Result<(), Refusal> {
     let program = command.value.first().map_or("", String::as_str);
     let Some(other) = [Agent::ClaudeCode, Agent::Codex]
         .into_iter()
