@@ -15,6 +15,7 @@ mod keyboard;
 mod pipes;
 mod slots;
 mod synchronized;
+mod tail;
 
 #[path = "../support/pty_slots.rs"]
 mod pty_slots;

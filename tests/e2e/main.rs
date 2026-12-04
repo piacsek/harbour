@@ -23,6 +23,7 @@ mod editor;
 mod finding;
 mod keys;
 mod log;
+mod mission;
 mod moving;
 mod navigating;
 mod neovim;

@@ -10,13 +10,13 @@ pub(super) struct Recent {
     cards: Vec<Card>,
 }
 
-struct Card {
+pub(super) struct Card {
     id: usize,
     remembered: Option<String>,
 }
 
 impl Card {
-    fn of(entry: &Entry) -> Card {
+    pub(super) fn of(entry: &Entry) -> Card {
         Card {
             id: entry.id,
             remembered: entry.remembered.clone(),
@@ -68,7 +68,7 @@ impl App {
         }
     }
 
-    fn index_of(&self, card: &Card) -> Option<usize> {
+    pub(super) fn index_of(&self, card: &Card) -> Option<usize> {
         self.sessions.iter().position(|entry| card.is(entry))
     }
 }

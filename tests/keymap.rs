@@ -7,6 +7,11 @@ fn a_bare_key_after_the_prefix_runs_its_action() {
 }
 
 #[test]
+fn m_after_the_prefix_shows_mission_control() {
+    assert_eq!(after('m', KeyModifiers::NONE), After::Act(Action::Mission));
+}
+
+#[test]
 fn a_key_with_ctrl_held_after_the_prefix_runs_the_same_action() {
     assert_eq!(after('s', KeyModifiers::CONTROL), After::Act(Action::Find));
 }

@@ -45,6 +45,7 @@ harbour config      # the settings file's path and where each setting comes from
 | `X` | end and forget |
 | `C-/ 1‥9` | jump to card (9 = last) |
 | `C-/ C-/` | previous session |
+| `C-/ m` | every session as a tile |
 | `j k` | select down / up |
 | `J K` | move card down / up |
 | `⏎  C-l` | focus or resume |

@@ -1,0 +1,185 @@
+use harbour::icons;
+use harbour::mission::{Move, footer, grid, label, step, tiles, title};
+use harbour::state::State;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier};
+use ratatui::text::Line;
+
+#[test]
+fn one_or_two_sessions_sit_side_by_side() {
+    assert_eq!(grid(1), (1, 1));
+    assert_eq!(grid(2), (2, 1));
+}
+
+#[test]
+fn three_or_four_sessions_make_two_by_two() {
+    assert_eq!(grid(3), (2, 2));
+    assert_eq!(grid(4), (2, 2));
+}
+
+#[test]
+fn five_or_six_sessions_make_three_by_two() {
+    assert_eq!(grid(5), (3, 2));
+    assert_eq!(grid(6), (3, 2));
+}
+
+#[test]
+fn seven_to_nine_sessions_make_three_by_three() {
+    assert_eq!(grid(7), (3, 3));
+    assert_eq!(grid(9), (3, 3));
+}
+
+#[test]
+fn more_than_nine_sessions_keep_three_by_three() {
+    assert_eq!(grid(12), (3, 3));
+}
+
+#[test]
+fn tiles_fill_rows_left_to_right() {
+    let shown = tiles(Rect::new(0, 1, 160, 30), 3);
+
+    assert_eq!(shown.len(), 3);
+    assert_eq!(shown[0], Rect::new(0, 1, 80, 15));
+    assert_eq!(shown[1], Rect::new(80, 1, 80, 15));
+    assert_eq!(shown[2], Rect::new(0, 16, 80, 15));
+}
+
+#[test]
+fn the_last_column_and_row_take_the_cells_left_over() {
+    let shown = tiles(Rect::new(0, 1, 20, 8), 9);
+
+    assert_eq!(shown[0], Rect::new(0, 1, 6, 2));
+    assert_eq!(shown[2], Rect::new(12, 1, 8, 2));
+    assert_eq!(shown[8], Rect::new(12, 5, 8, 4));
+}
+
+#[test]
+fn only_the_first_nine_sessions_get_a_tile() {
+    assert_eq!(tiles(Rect::new(0, 0, 90, 30), 12).len(), 9);
+}
+
+#[test]
+fn a_wide_label_holds_the_number_the_dot_and_the_title() {
+    assert_eq!(
+        text(&label(1, State::Working, "api-fix", 44)),
+        " 1 ● api-fix "
+    );
+}
+
+#[test]
+fn the_dot_takes_its_states_colour() {
+    let shown = label(2, State::Blocked, "billing", 44);
+
+    assert_eq!(shown.spans[1].content, "◉");
+    assert_eq!(shown.spans[1].style, State::Blocked.style());
+}
+
+#[test]
+fn a_long_title_is_cut_to_the_room() {
+    assert_eq!(
+        text(&label(2, State::Working, "Fix the flaky retry test", 12)),
+        " 2 ● Fix t… "
+    );
+}
+
+#[test]
+fn a_cjk_title_is_cut_between_wide_characters() {
+    assert_eq!(
+        text(&label(3, State::Idle, "修复不稳定的重试测试", 12)),
+        " 3 ○ 修复… "
+    );
+}
+
+#[test]
+fn six_columns_hold_the_number_and_the_dot() {
+    assert_eq!(text(&label(4, State::Working, "api-fix", 6)), " 4 ● ");
+}
+
+#[test]
+fn five_columns_hold_the_number_and_the_dot() {
+    assert_eq!(text(&label(4, State::Working, "api-fix", 5)), " 4 ● ");
+}
+
+#[test]
+fn seven_columns_hold_an_ellipsis_of_the_title() {
+    assert_eq!(text(&label(4, State::Working, "api-fix", 7)), " 4 ● … ");
+}
+
+#[test]
+fn four_columns_hold_the_number_alone() {
+    assert_eq!(text(&label(5, State::Working, "api-fix", 4)), " 5 ");
+}
+
+#[test]
+fn two_columns_hold_no_label() {
+    assert_eq!(text(&label(6, State::Working, "api-fix", 2)), "");
+}
+
+#[test]
+fn h_and_l_move_along_a_row_and_stop_at_its_ends() {
+    assert_eq!(step(1, 6, Move::Left), 0);
+    assert_eq!(step(0, 6, Move::Left), 0);
+    assert_eq!(step(1, 6, Move::Right), 2);
+    assert_eq!(step(2, 6, Move::Right), 2);
+}
+
+#[test]
+fn j_and_k_move_between_rows_and_stop_at_the_edges() {
+    assert_eq!(step(1, 6, Move::Down), 4);
+    assert_eq!(step(4, 6, Move::Down), 4);
+    assert_eq!(step(4, 6, Move::Up), 1);
+    assert_eq!(step(1, 6, Move::Up), 1);
+}
+
+#[test]
+fn down_into_an_empty_cell_lands_on_the_last_tile() {
+    assert_eq!(step(2, 5, Move::Down), 4);
+}
+
+#[test]
+fn right_past_the_last_tile_stays() {
+    assert_eq!(step(4, 5, Move::Right), 4);
+}
+
+#[test]
+fn the_footer_lists_the_keys_dimmed() {
+    let shown = footer(80);
+
+    assert_eq!(text(&shown), "hjkl move · 1-9 select · ⏎ open · Esc back");
+    assert_eq!(shown.style.add_modifier, Modifier::DIM);
+}
+
+#[test]
+fn a_narrow_footer_drops_hints_from_the_right() {
+    assert_eq!(text(&footer(30)), "hjkl move · 1-9 select");
+    assert_eq!(text(&footer(20)), "hjkl move");
+    assert_eq!(text(&footer(8)), "");
+}
+
+#[test]
+fn the_title_names_mission_control_after_the_icon_in_the_accent() {
+    let shown = title(false, Color::Magenta, 40);
+
+    assert_eq!(text(&shown), " ≈ mission control");
+    assert_eq!(shown.spans[1].style.fg, Some(Color::Magenta));
+}
+
+#[test]
+fn with_a_nerd_font_the_title_shows_the_anchor() {
+    assert_eq!(
+        text(&title(true, Color::Cyan, 40)),
+        format!(" {} mission control", icons::ANCHOR)
+    );
+}
+
+#[test]
+fn a_narrow_title_keeps_the_icon_alone() {
+    assert_eq!(text(&title(false, Color::Cyan, 10)), " ≈");
+}
+
+fn text(line: &Line) -> String {
+    line.spans
+        .iter()
+        .map(|span| span.content.as_ref())
+        .collect()
+}

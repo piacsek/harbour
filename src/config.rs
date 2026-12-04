@@ -530,7 +530,12 @@ impl Reader<'_> {
             .fold(Keymap::default(), |keymap, (_, _, action, bound)| {
                 keymap.bind(*action, *bound)
             });
-        for yielding in [Action::Close, Action::Rename, Action::SendPrefix] {
+        for yielding in [
+            Action::Close,
+            Action::Rename,
+            Action::Mission,
+            Action::SendPrefix,
+        ] {
             let unwritten = written.iter().all(|(_, _, action, _)| *action != yielding);
             let taker = match yielding {
                 Action::SendPrefix => keymap.clash_as_typed(yielding),

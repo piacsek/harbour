@@ -49,6 +49,9 @@ impl App {
         if self.prefix_key(key) {
             return;
         }
+        if self.mission_key(key) {
+            return;
+        }
         if self.navigate_by_key(acted) {
             return;
         }
