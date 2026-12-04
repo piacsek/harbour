@@ -72,7 +72,7 @@ and every key goes to the zoomed session (#281).
 | --- | --- |
 | 80 | ` 1 ● api-fix   [2 ◉ billing]   3 ● docs   4 ○ scratch` |
 | 36 | ` 1 ● api-fix   [2 ◉ billing]   …` |
-| 20 | ` …   [2 ◉ billing]   …` cut to fit |
+| 20 | ` …   [2 ◉ bill…]   …` |
 
 A CJK title is measured by `text::columns`, so a chip never splits a wide character; the
 narrowest sidebar does not apply (no sidebar shows).
@@ -88,4 +88,19 @@ narrowest sidebar does not apply (no sidebar shows).
 
 ## Outcome
 
+- Built as decided, the whole issue in one pull request (#299): the zoom, the strip, typing,
+  `C-/ z`, the flips of `C-/ h` and `C-/ l` and the chip cutting; nothing went to a follow-up.
+- Red runs: `tests/mission.rs` (`zoom_areas`, `strip`, `zoom_footer`, `⏎ zoom`) failed against
+  stubs; `tests/app/mission_zoom.rs` failed before each wiring (the zoom by Enter and `z`, the
+  resize, the cursor, `C-/ z`, `C-/ h` and `C-/ l`, Esc before the prefix). Tests green on their
+  first run went red with their code broken, then were restored: typing, Esc, paste and a
+  stopped card's Enter with `zoomed_key` and the paste made to send nothing; the size given
+  back with the restore removed.
+- Tests that said Enter opens a session now zoom and type to it, or read the zoomed footer.
+- `docs/mission-control.png` rerendered for `⏎ zoom`; `docs/mission-zoom.png` added.
+- The review skill's key list zooms, types, flips and goes back to the grid; it ran at every
+  size with no panic.
+
 ## Hurdles
+
+- `test-seam` a new session in the demo and the app's tests selects itself, so Mission Control opens on the last tile and a test meaning the first presses `1` first → none
