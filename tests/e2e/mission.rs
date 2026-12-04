@@ -3,7 +3,7 @@ use harbour::state::Counts;
 use ratatui::style::Color;
 use ratatui::text::Line;
 
-use crate::{Server, sidebar_name};
+use crate::{Server, in_order, sidebar_name};
 
 #[test]
 #[ignore]
@@ -27,6 +27,32 @@ fn the_prefix_then_m_in_the_demo_shows_every_session_as_a_tile() {
     assert!(screen.contains(&footer), "{screen}");
     assert!(screen.contains("Do you want to proceed?"), "{screen}");
     assert!(!screen.contains(&sidebar_name()), "{screen}");
+}
+
+#[test]
+#[ignore]
+fn the_demos_waiting_session_comes_first_and_s_switches_to_the_sidebars_order() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("mission-order", 160, 34);
+    server.run(home.path(), &[], &["--demo"]);
+    server.wait_for_screen("permission prompt");
+
+    server.send_keys(&["C-/", "m"]);
+    let screen =
+        server.wait_for_screen_all(&["Publish the acme-api crate", "Fix the flaky retry test"]);
+    assert!(
+        in_order(
+            &screen,
+            &["Publish the acme-api crate", "Fix the flaky retry test"]
+        ),
+        "{screen}"
+    );
+
+    server.send_keys(&["s"]);
+
+    let mark = text(&mission::sidebar_mark(&Line::default(), 160));
+    let screen = server.wait_for_screen(mark.trim_end());
+    assert!(screen.contains(mark.trim_end()), "{screen}");
 }
 
 fn text(line: &Line) -> String {

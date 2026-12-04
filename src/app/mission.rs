@@ -10,7 +10,7 @@ use ratatui::widgets::{Block, Paragraph, Wrap};
 use super::previous::Card;
 use super::{App, remember};
 use crate::card::Ended;
-use crate::mission::{MOST, Move, border, footer, label, note, step, tiles, title};
+use crate::mission::{Move, border, footer, label, note, order, sidebar_mark, step, tiles, title};
 use crate::state::{Counts, State};
 use crate::text::fit;
 
@@ -19,15 +19,38 @@ impl App {
         if self.mission.take().is_some() {
             return;
         }
-        let tile = if self.selected < MOST {
-            self.selected
-        } else {
-            0
-        };
-        if let Some(entry) = self.sessions.get(tile) {
+        let shown = self.shown();
+        let tile = shown
+            .iter()
+            .position(|index| *index == self.selected)
+            .unwrap_or(0);
+        if let Some(entry) = shown.get(tile).and_then(|index| self.sessions.get(*index)) {
             self.mission = Some(Card::of(entry));
             self.failed = None;
         }
+    }
+
+    pub(super) fn jump_tile(&mut self, shown: &[usize], position: usize) {
+        let tile = match position {
+            9 => shown.len().saturating_sub(1),
+            position => position - 1,
+        };
+        if let Some(index) = shown.get(tile) {
+            self.jump(*index);
+        }
+    }
+
+    pub(super) fn shown(&self) -> Vec<usize> {
+        let waits: Vec<_> = self
+            .sessions
+            .iter()
+            .map(|entry| {
+                let record = entry.record.as_ref();
+                (State::of(entry.ended(), record) == State::Blocked)
+                    .then(|| record.and_then(|record| record.status_since))
+            })
+            .collect();
+        order(&waits, self.mission_sidebar_order)
     }
 
     pub(super) fn leave_mission(&mut self) {
@@ -35,33 +58,35 @@ impl App {
     }
 
     pub(super) fn settle_mission(&mut self) {
-        let Some(tile) = self.tile() else {
+        let shown = self.shown();
+        let Some(tile) = self.tile(&shown) else {
             return;
         };
-        let last = self.sessions.len().min(MOST).saturating_sub(1);
-        self.mission = self.sessions.get(tile.min(last)).map(Card::of);
+        self.select_tile(&shown, tile);
     }
 
-    fn tile(&self) -> Option<usize> {
+    fn tile(&self, shown: &[usize]) -> Option<usize> {
         let card = self.mission.as_ref()?;
         Some(
             self.index_of(card)
-                .filter(|index| *index < MOST)
+                .and_then(|index| shown.iter().position(|shown| *shown == index))
                 .unwrap_or(0),
         )
     }
 
-    fn select_tile(&mut self, tile: usize) {
-        if let Some(entry) = self.sessions.get(tile) {
-            self.mission = Some(Card::of(entry));
-        }
+    fn select_tile(&mut self, shown: &[usize], tile: usize) {
+        self.mission = shown
+            .get(tile)
+            .and_then(|index| self.sessions.get(*index))
+            .map(Card::of);
     }
 
     pub(super) fn mission_key(&mut self, key: KeyEvent) -> bool {
-        let Some(tile) = self.tile() else {
+        let shown = self.shown();
+        let Some(tile) = self.tile(&shown) else {
             return false;
         };
-        let count = self.sessions.len();
+        let count = shown.len();
         let plain = key.modifiers - KeyModifiers::SHIFT == KeyModifiers::NONE;
         let direction = match key.code {
             KeyCode::Left | KeyCode::Char('h') if plain => Some(Move::Left),
@@ -72,19 +97,20 @@ impl App {
         };
         match key.code {
             KeyCode::Esc => self.mission = None,
+            KeyCode::Char('s') if plain => self.mission_sidebar_order = !self.mission_sidebar_order,
             KeyCode::Enter => {
                 self.mission = None;
-                self.jump(tile);
+                self.jump(shown[tile]);
             }
             KeyCode::Char(digit @ '1'..='9') if plain => {
                 let chosen = usize::from(digit as u8 - b'1');
-                if chosen < count.min(MOST) {
-                    self.select_tile(chosen);
+                if chosen < count {
+                    self.select_tile(&shown, chosen);
                 }
             }
             _ => {
                 if let Some(direction) = direction {
-                    self.select_tile(step(tile, count, direction));
+                    self.select_tile(&shown, step(tile, count, direction));
                 }
             }
         }
@@ -113,7 +139,8 @@ impl App {
         counts: Counts,
         ended: &[Option<Ended>],
     ) -> bool {
-        let Some(selected) = self.tile() else {
+        let shown = self.shown();
+        let Some(selected) = self.tile(&shown) else {
             return false;
         };
         let area = frame.area();
@@ -122,7 +149,14 @@ impl App {
             height: 1.min(area.height),
             ..area
         };
-        frame.render_widget(title(self.nerd_font, self.accent, counts, room), top);
+        let titled = title(self.nerd_font, self.accent, counts, room);
+        let mark = if self.mission_sidebar_order {
+            sidebar_mark(&titled, room)
+        } else {
+            Line::default()
+        };
+        frame.render_widget(titled, top);
+        frame.render_widget(mark.right_aligned(), top);
         let bottom = Rect {
             y: area.bottom().saturating_sub(1),
             height: 1.min(area.height.saturating_sub(1)),
@@ -134,7 +168,12 @@ impl App {
             height: area.height - top.height - bottom.height,
             ..area
         };
-        for (index, tile) in tiles(grid, self.sessions.len()).into_iter().enumerate() {
+        for ((position, index), tile) in shown
+            .iter()
+            .copied()
+            .enumerate()
+            .zip(tiles(grid, shown.len()))
+        {
             let Some(entry) = self.sessions.get(index) else {
                 continue;
             };
@@ -142,10 +181,10 @@ impl App {
             let width = usize::from(tile.width.saturating_sub(2));
             let named = headline
                 .as_ref()
-                .map(|headline| label(index + 1, headline, width, &self.colors, self.nerd_font))
+                .map(|headline| label(position + 1, headline, width, &self.colors, self.nerd_font))
                 .unwrap_or_default();
             let state = State::of(entry.ended(), entry.record.as_ref());
-            let (kind, style) = border(state, index == selected, self.accent);
+            let (kind, style) = border(state, position == selected, self.accent);
             let noted = headline
                 .as_ref()
                 .filter(|_| tile.height >= 2)

@@ -48,6 +48,7 @@ impl App {
         let after = self.keymap.after(key);
         self.prefixing.ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         self.log_prefix(&logged(after));
+        let tiles = self.mission.is_some().then(|| self.shown());
         if !matches!(
             after,
             After::Act(Action::Mission) | After::Cancel | After::Unknown
@@ -57,7 +58,10 @@ impl App {
         match after {
             After::Act(action) if closed == Some(action) => {}
             After::Act(action) => self.act(action),
-            After::Jump(position) => self.jump_to(position),
+            After::Jump(position) => match tiles {
+                Some(shown) => self.jump_tile(&shown, position),
+                None => self.jump_to(position),
+            },
             After::Prefix => self.switch_to_previous(),
             After::Cancel => {}
             After::Unknown => {

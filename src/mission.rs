@@ -1,3 +1,5 @@
+use std::time::SystemTime;
+
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -11,7 +13,8 @@ use crate::zoom::{Headline, info};
 
 pub const MOST: usize = 9;
 
-const HINTS: [&str; 4] = ["hjkl move", "1-9 select", "⏎ open", "Esc back"];
+const HINTS: [&str; 5] = ["hjkl move", "1-9 select", "⏎ open", "Esc back", "s order"];
+const SIDEBAR_ORDER: &str = "sidebar order";
 const NAME: &str = "mission control";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,6 +116,18 @@ pub fn note(headline: &Headline, ended: Option<&Ended>, room: usize) -> Line<'st
     .right_aligned()
 }
 
+pub fn order(waits: &[Option<Option<SystemTime>>], sidebar: bool) -> Vec<usize> {
+    let mut shown: Vec<usize> = (0..waits.len()).collect();
+    if !sidebar {
+        shown.sort_by_key(|&index| match waits[index] {
+            Some(since) => (false, since.is_none(), since),
+            None => (true, false, None),
+        });
+    }
+    shown.truncate(MOST);
+    shown
+}
+
 pub fn step(selected: usize, count: usize, direction: Move) -> usize {
     let count = count.min(MOST);
     let (wide, _) = grid(count);
@@ -134,6 +149,14 @@ pub fn footer(room: usize) -> Line<'static> {
         .find(|text| columns(text) <= room)
         .unwrap_or_default();
     Line::styled(shown, Modifier::DIM)
+}
+
+pub fn sidebar_mark(title: &Line, room: usize) -> Line<'static> {
+    let mark = format!(" {SIDEBAR_ORDER} ");
+    if title.width() + columns(&mark) > room {
+        return Line::default();
+    }
+    Line::from(mark)
 }
 
 pub fn title(nerd_font: bool, accent: Color, counts: Counts, room: usize) -> Line<'static> {

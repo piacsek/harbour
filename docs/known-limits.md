@@ -174,6 +174,9 @@ good; a finding on one still counts as must when it shows new impact.
 - **Ctrl+z never reaches any program harbour runs**, nor do Ctrl+Shift+z and Ctrl+Alt+z, in
   every form: an editor where Ctrl+z is undo (micro, or a Neovim mapping) loses it, an editor's
   Ctrl+Shift+z redo is lost as well, and a C-z prefix sent with `send_prefix` sends nothing (`src/keys.rs`).
+- **Mission Control's tile numbers follow the live order**: a session that starts or stops
+  waiting between the frame you read and the digit you press moves the tiles, so the digit can
+  pick a different session than the one you saw under it (`plans/phase-66-waiting-first.md`).
 - **The help shows two columns from 79 columns; narrower, it is one column clipped at the
   bottom** (on 24 rows its last groups and the legend do not show), its legend line cut below 74
   columns and its key rows only below about 42 (`plans/phase-58-help-overlay.md`).
