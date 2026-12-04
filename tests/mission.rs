@@ -1,11 +1,12 @@
 use harbour::facts::Colors;
 use harbour::icons::{self, BRANCH, REPOSITORY};
-use harbour::mission::{Move, footer, grid, label, step, tiles, title};
-use harbour::state::State;
+use harbour::mission::{Move, border, footer, grid, label, note, step, tiles, title};
+use harbour::state::{Counts, State};
 use harbour::zoom::Headline;
-use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier};
+use ratatui::layout::{Alignment, Rect};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+use ratatui::widgets::BorderType;
 
 #[test]
 fn one_or_two_sessions_sit_side_by_side() {
@@ -219,23 +220,166 @@ fn a_narrow_footer_drops_hints_from_the_right() {
 
 #[test]
 fn the_title_names_mission_control_after_the_icon_in_the_accent() {
-    let shown = title(false, Color::Magenta, 40);
+    let shown = title(false, Color::Magenta, Counts::default(), 40);
 
-    assert_eq!(text(&shown), " ≈ mission control");
+    assert_eq!(text(&shown), " ≈ mission control ");
     assert_eq!(shown.spans[1].style.fg, Some(Color::Magenta));
 }
 
 #[test]
 fn with_a_nerd_font_the_title_shows_the_anchor() {
     assert_eq!(
-        text(&title(true, Color::Cyan, 40)),
-        format!(" {} mission control", icons::ANCHOR)
+        text(&title(true, Color::Cyan, Counts::default(), 40)),
+        format!(" {} mission control ", icons::ANCHOR)
     );
 }
 
 #[test]
 fn a_narrow_title_keeps_the_icon_alone() {
-    assert_eq!(text(&title(false, Color::Cyan, 10)), " ≈");
+    assert_eq!(
+        text(&title(false, Color::Cyan, Counts::default(), 10)),
+        " ≈ "
+    );
+}
+
+#[test]
+fn the_title_counts_the_sessions_by_dot_after_the_name() {
+    assert_eq!(
+        text(&title(false, Color::Cyan, waiting_two(), 40)),
+        " ≈ mission control ● 1 ◉ 2 "
+    );
+}
+
+#[test]
+fn a_narrow_title_drops_the_name_before_the_counts() {
+    assert_eq!(
+        text(&title(false, Color::Cyan, waiting_two(), 12)),
+        " ≈ ● 1 ◉ 2 "
+    );
+}
+
+#[test]
+fn a_working_tile_has_a_plain_border() {
+    let (kind, style) = border(State::Working, false, Color::Cyan);
+    assert_eq!(kind, BorderType::Plain);
+    assert_eq!(style, Style::new());
+}
+
+#[test]
+fn an_unknown_tile_has_a_plain_border() {
+    let (kind, style) = border(State::Unknown, false, Color::Cyan);
+    assert_eq!(kind, BorderType::Plain);
+    assert_eq!(style, Style::new());
+}
+
+#[test]
+fn a_waiting_tile_has_a_heavy_border_in_the_waiting_colour() {
+    let (kind, style) = border(State::Blocked, false, Color::Cyan);
+    assert_eq!(kind, BorderType::Thick);
+    assert_eq!(style, State::Blocked.style());
+}
+
+#[test]
+fn an_idle_tile_has_a_dimmed_plain_border() {
+    let (kind, style) = border(State::Idle, false, Color::Cyan);
+    assert_eq!(kind, BorderType::Plain);
+    assert_eq!(style, Style::new().add_modifier(Modifier::DIM));
+}
+
+#[test]
+fn an_exited_tile_has_a_dimmed_plain_border() {
+    let (kind, style) = border(State::Exited, false, Color::Cyan);
+    assert_eq!(kind, BorderType::Plain);
+    assert_eq!(style, Style::new().add_modifier(Modifier::DIM));
+}
+
+#[test]
+fn a_selected_tile_has_a_bold_border_in_the_accent() {
+    let (kind, style) = border(State::Idle, true, Color::Magenta);
+    assert_eq!(kind, BorderType::Plain);
+    assert_eq!(
+        style,
+        Style::new().fg(Color::Magenta).add_modifier(Modifier::BOLD)
+    );
+}
+
+#[test]
+fn a_selected_waiting_tile_keeps_its_heavy_border_in_the_accent() {
+    let (kind, style) = border(State::Blocked, true, Color::Magenta);
+    assert_eq!(kind, BorderType::Thick);
+    assert_eq!(
+        style,
+        Style::new().fg(Color::Magenta).add_modifier(Modifier::BOLD)
+    );
+}
+
+#[test]
+fn a_waiting_tiles_note_says_it_waits_on_you_at_the_right() {
+    let shown = note(&titled(State::Blocked, "billing"), false, 40);
+    assert_eq!(text(&shown), " waiting on you ");
+    assert_eq!(shown.alignment, Some(Alignment::Right));
+}
+
+#[test]
+fn an_idle_tiles_note_says_how_long_it_has_been_idle() {
+    let mut idle = titled(State::Idle, "scratch");
+    idle.age = Some("2h".to_string());
+    assert_eq!(text(&note(&idle, false, 40)), " idle 2h ");
+}
+
+#[test]
+fn an_idle_tiles_note_with_no_time_says_idle() {
+    assert_eq!(
+        text(&note(&titled(State::Idle, "scratch"), false, 40)),
+        " idle "
+    );
+}
+
+#[test]
+fn an_exited_tiles_note_says_exited() {
+    let mut exited = titled(State::Exited, "scratch");
+    exited.age = Some("5m".to_string());
+    assert_eq!(text(&note(&exited, false, 40)), " exited ");
+}
+
+#[test]
+fn a_stopped_tiles_note_says_stopped() {
+    assert_eq!(
+        text(&note(&titled(State::Exited, "scratch"), true, 40)),
+        " stopped "
+    );
+}
+
+#[test]
+fn a_working_tile_has_no_note() {
+    assert_eq!(
+        text(&note(&titled(State::Working, "api-fix"), false, 40)),
+        ""
+    );
+}
+
+#[test]
+fn an_unknown_tile_has_no_note() {
+    assert_eq!(
+        text(&note(&titled(State::Unknown, "api-fix"), false, 40)),
+        ""
+    );
+}
+
+#[test]
+fn a_note_wider_than_the_room_is_left_out() {
+    assert_eq!(
+        text(&note(&titled(State::Blocked, "billing"), false, 15)),
+        ""
+    );
+}
+
+#[test]
+fn a_note_as_wide_as_the_room_shows_whole() {
+    assert_eq!(
+        text(&note(&titled(State::Blocked, "billing"), false, 16)),
+        " waiting on you "
+    );
 }
 
 fn text(line: &Line) -> String {
@@ -274,4 +418,13 @@ fn span<'a>(line: &'a Line<'static>, content: &str) -> &'a Span<'static> {
         .iter()
         .find(|span| span.content == content)
         .unwrap()
+}
+
+fn waiting_two() -> Counts {
+    Counts {
+        blocked: 2,
+        working: 1,
+        idle: 0,
+        unknown: 0,
+    }
 }
