@@ -36,6 +36,9 @@ impl App {
         if self.prefix_closes_view(key) {
             return;
         }
+        if self.help_key(key) {
+            return;
+        }
         if self.changelog_key(key) {
             return;
         }
@@ -119,6 +122,32 @@ impl App {
             KeyCode::Char('k') => self.select(self.selected.saturating_sub(1)),
             _ => {}
         }
+    }
+
+    fn help_key(&mut self, key: KeyEvent) -> bool {
+        let help = self.keymap.key_of(Action::Help);
+        let Some(query) = &mut self.helping else {
+            return false;
+        };
+        let typing = !key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER);
+        match key.code {
+            KeyCode::Esc if !query.is_empty() => query.clear(),
+            KeyCode::Backspace => {
+                query.pop();
+            }
+            KeyCode::Char(c) if typing => {
+                let c = typed(key, c);
+                if query.is_empty() && help == Some(c) {
+                    self.helping = None;
+                } else {
+                    query.push(c);
+                }
+            }
+            _ => return false,
+        }
+        true
     }
 
     pub(super) fn forward(&mut self, key: KeyEvent) -> bool {

@@ -132,7 +132,7 @@ impl App {
         }
         match self.show_editor(holder, root, Some((file, deadline))) {
             Ok(()) => {
-                self.helping = false;
+                self.helping = None;
                 self.close_changelog();
                 self.leave_mission();
                 self.selected = holder;

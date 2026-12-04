@@ -89,7 +89,7 @@ impl App {
     }
 
     pub(super) fn prefix_closes_view(&mut self, key: KeyEvent) -> bool {
-        let closed = match (self.helping, &self.reading) {
+        let closed = match (self.helping.is_some(), &self.reading) {
             (true, _) => Action::Help,
             (false, Some(_)) => Action::Changelog,
             (false, None) => return false,
@@ -97,7 +97,7 @@ impl App {
         if !self.keymap.is_prefix(key) {
             return false;
         }
-        self.helping = false;
+        self.helping = None;
         self.close_changelog();
         self.prefixing.waiting = true;
         self.prefixing.closed = Some(closed);
@@ -184,7 +184,7 @@ impl App {
             Action::Wider => self.resize_again(true),
             Action::Usage => self.open_usage(),
             Action::Changelog => self.show_changelog(),
-            Action::Help => self.helping = true,
+            Action::Help => self.helping = Some(String::new()),
             Action::Quit => self.quit(),
             Action::SendPrefix => {
                 self.forward(self.keymap.prefix_key());

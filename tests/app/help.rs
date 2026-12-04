@@ -1,7 +1,7 @@
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::app::App;
 use harbour::help;
-use harbour::keymap::Keymap;
+use harbour::keymap::{Action, Keymap};
 use harbour::state::{self, State};
 use ratatui::style::Color;
 
@@ -274,11 +274,11 @@ fn no_note_shows_in_the_help() {
 }
 
 #[test]
-fn the_next_key_hides_the_help_and_does_nothing_else() {
+fn a_key_that_types_nothing_hides_the_help_and_does_nothing_else() {
     let mut screen = Screen::new(reading_agent());
     screen.prefixed('?');
 
-    screen.press('n');
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
     let shown = screen.draw();
     assert!(!shown.contains(&last()), "{shown}");
@@ -311,6 +311,192 @@ fn a_paste_hides_the_help() {
 
     let shown = screen.draw();
     assert!(!shown.contains(&last()), "{shown}");
+}
+
+#[test]
+fn typing_in_the_help_narrows_it_to_the_matching_actions() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+
+    typed(&mut screen, "zoom");
+
+    let shown = screen.draw();
+    assert!(shown.contains(described(2, 0)), "{shown}");
+    assert!(!shown.contains(described(0, 0)), "{shown}");
+    assert!(!shown.contains(&last()), "{shown}");
+}
+
+#[test]
+fn the_query_shows_in_the_bottom_border() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+
+    typed(&mut screen, "zoom");
+
+    let shown = screen.draw();
+    let bottom = shown.lines().find(|line| line.contains('╰')).unwrap();
+    assert!(
+        bottom.contains(&text(&help::search_footer("zoom"))),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_letter_typed_in_the_help_starts_no_session() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+
+    screen.press('n');
+
+    let shown = screen.draw();
+    assert!(shown.contains(&text(&help::search_footer("n"))), "{shown}");
+    assert!(!shown.contains(&format!("{} 1", directory())), "{shown}");
+}
+
+#[test]
+fn a_query_that_matches_nothing_says_so_in_the_box() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+
+    typed(&mut screen, "qqq");
+
+    let shown = screen.draw();
+    let said = text(&help::found(&Keymap::default(), Color::Cyan, 120, "qqq")[0]);
+    assert!(shown.contains(said.trim()), "{shown}");
+}
+
+#[test]
+fn backspace_takes_the_last_character_off_the_query() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+    typed(&mut screen, "zoomx");
+
+    screen.key(KeyCode::Backspace, KeyModifiers::NONE);
+
+    let shown = screen.draw();
+    assert!(
+        shown.contains(&text(&help::search_footer("zoom"))),
+        "{shown}"
+    );
+}
+
+#[test]
+fn backspace_on_an_empty_query_keeps_the_help_open() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+
+    screen.key(KeyCode::Backspace, KeyModifiers::NONE);
+
+    let shown = screen.draw();
+    assert!(shown.contains(&last()), "{shown}");
+}
+
+#[test]
+fn esc_clears_the_query_and_shows_the_whole_help() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+    typed(&mut screen, "zoom");
+
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+
+    let shown = screen.draw();
+    assert!(shown.contains(described(0, 0)), "{shown}");
+    assert!(shown.contains(&last()), "{shown}");
+}
+
+#[test]
+fn esc_with_an_empty_query_closes_the_help() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+    typed(&mut screen, "zoom");
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+
+    let shown = screen.draw();
+    assert!(!shown.contains(help::TITLE), "{shown}");
+}
+
+#[test]
+fn question_mark_with_a_query_is_typed() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+    typed(&mut screen, "zoom");
+
+    screen.press('?');
+
+    let shown = screen.draw();
+    assert!(
+        shown.contains(&text(&help::search_footer("zoom?"))),
+        "{shown}"
+    );
+}
+
+#[test]
+fn question_mark_with_an_empty_query_closes_the_help() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+
+    screen.press('?');
+
+    let shown = screen.draw();
+    assert!(!shown.contains(help::TITLE), "{shown}");
+}
+
+#[test]
+fn a_rebound_help_key_is_typed_once_a_query_is_there() {
+    let keymap = Keymap::default().bind(Action::Help, Some('H'));
+    let mut screen = Screen::of(App::new(reading_agent()).with_keymap(keymap));
+    screen.prefixed('H');
+    typed(&mut screen, "zoom");
+
+    screen.press('H');
+
+    let shown = screen.draw();
+    assert!(
+        shown.contains(&text(&help::search_footer("zoomH"))),
+        "{shown}"
+    );
+}
+
+#[test]
+fn reopening_the_help_starts_with_an_empty_query() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+    typed(&mut screen, "zoom");
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    assert!(shown.contains(&last()), "{shown}");
+}
+
+#[test]
+fn the_box_keeps_its_width_while_a_query_narrows_it() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+    let before = box_columns(&screen.draw());
+
+    typed(&mut screen, "zoom");
+
+    let shown = screen.draw();
+    let after = shown
+        .lines()
+        .find(|line| line.contains('╭'))
+        .map(|top| {
+            let left = top.chars().position(|c| c == '╭').unwrap();
+            let right = top.chars().position(|c| c == '╮').unwrap();
+            (left, right)
+        })
+        .unwrap();
+    assert_eq!(after, before, "{shown}");
+}
+
+fn typed(screen: &mut Screen, query: &str) {
+    for c in query.chars() {
+        screen.press(c);
+    }
 }
 
 fn described(group: usize, row: usize) -> &'static str {

@@ -152,12 +152,56 @@ pub fn lines(keymap: &Keymap, accent: Color, room: usize) -> Vec<Line<'static>> 
     }
 }
 
+pub fn matching(keymap: &Keymap, query: &str) -> Vec<(&'static str, Vec<Row>)> {
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    groups(keymap)
+        .into_iter()
+        .map(|(title, rows)| {
+            let rows = rows
+                .into_iter()
+                .filter(|row| words.is_empty() || words.iter().any(|word| holds(row, word)))
+                .collect();
+            (title, rows)
+        })
+        .filter(|(_, rows): &(&str, Vec<Row>)| !rows.is_empty())
+        .collect()
+}
+
+pub fn found(keymap: &Keymap, accent: Color, room: usize, query: &str) -> Vec<Line<'static>> {
+    let groups = matching(keymap, query);
+    if groups.is_empty() {
+        return vec![Line::from(format!("{MARGIN}no action matches \"{query}\""))];
+    }
+    let wide = arranged(&groups, accent, true);
+    if width(&wide) <= room {
+        wide
+    } else {
+        arranged(&groups, accent, false)
+    }
+}
+
+pub fn search_footer(query: &str) -> Line<'static> {
+    Line::from(format!(" / {query}\u{258f}  Esc clear \u{b7} Esc close "))
+}
+
+fn holds(row: &Row, word: &str) -> bool {
+    row.what.to_lowercase().contains(word) || row.keys.to_lowercase().contains(word)
+}
+
 pub fn width(lines: &[Line]) -> usize {
     lines.iter().map(Line::width).max().unwrap_or_default() + MARGIN.len() + 2
 }
 
 fn laid_out(keymap: &Keymap, accent: Color, wide: bool) -> Vec<Line<'static>> {
-    let groups = groups(keymap);
+    let mut lines = arranged(&groups(keymap), accent, wide);
+    let mut legend = vec![Span::from(MARGIN)];
+    legend.extend(state::legend().spans);
+    lines.push(Line::default());
+    lines.push(Line::from(legend));
+    lines
+}
+
+fn arranged(groups: &[(&'static str, Vec<Row>)], accent: Color, wide: bool) -> Vec<Line<'static>> {
     let keys = groups
         .iter()
         .flat_map(|(_, rows)| rows)
@@ -166,11 +210,11 @@ fn laid_out(keymap: &Keymap, accent: Color, wide: bool) -> Vec<Line<'static>> {
         .unwrap_or_default()
         .max(NARROWEST_KEYS)
         + 1;
-    let split = if wide { split(&groups) } else { groups.len() };
+    let split = if wide { split(groups) } else { groups.len() };
     let left = column(&groups[..split], keys, accent);
     let right = column(&groups[split..], keys, accent);
     let width = left.iter().map(cell_width).max().unwrap_or_default();
-    let mut lines: Vec<Line<'static>> = (0..left.len().max(right.len()))
+    (0..left.len().max(right.len()))
         .map(|at| {
             let mut spans = vec![Span::from(MARGIN)];
             let left = left.get(at).cloned().unwrap_or_default();
@@ -187,12 +231,7 @@ fn laid_out(keymap: &Keymap, accent: Color, wide: bool) -> Vec<Line<'static>> {
             }
             Line::from(spans)
         })
-        .collect();
-    let mut legend = vec![Span::from(MARGIN)];
-    legend.extend(state::legend().spans);
-    lines.push(Line::default());
-    lines.push(Line::from(legend));
-    lines
+        .collect()
 }
 
 pub fn prefix_title(keymap: &Keymap, accent: Color) -> Line<'static> {

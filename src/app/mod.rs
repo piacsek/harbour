@@ -98,7 +98,7 @@ pub struct App {
     failed: Option<String>,
     asking: Option<Question>,
     closing: bool,
-    helping: bool,
+    helping: Option<String>,
     changelog: String,
     reading: Option<changelog::Reading>,
     quitting: bool,
@@ -256,7 +256,7 @@ impl App {
             failed: None,
             asking: None,
             closing: false,
-            helping: false,
+            helping: None,
             changelog: crate::changelog::CHANGELOG.to_string(),
             reading: None,
             quitting: false,
@@ -526,7 +526,7 @@ impl App {
             self.gesture = Gesture::Idle;
             return;
         }
-        if self.helping || self.asking.is_some() {
+        if self.helping.is_some() || self.asking.is_some() {
             self.gesture = Gesture::Idle;
             if matches!(event.kind, MouseEventKind::Down(_)) {
                 self.dismiss(false);
@@ -565,8 +565,8 @@ impl App {
     }
 
     fn dismiss(&mut self, yes: bool) -> bool {
-        if self.helping || self.reading.is_some() {
-            self.helping = false;
+        if self.helping.is_some() || self.reading.is_some() {
+            self.helping = None;
             self.close_changelog();
             return true;
         }
