@@ -160,6 +160,16 @@ fn the_demos_codex_session_writes_a_working_rollout_of_its_checkout() {
     );
 }
 
+#[test]
+fn the_demos_update_is_one_minor_release_above_the_running_one() {
+    assert_eq!(demo::update("0.59.2"), "0.60.0");
+}
+
+#[test]
+fn a_dev_builds_demo_update_is_the_first_minor_release() {
+    assert_eq!(demo::update("0.0.0"), "0.1.0");
+}
+
 fn subagents_of(registry: &Path, command: &[String], id: &str) -> usize {
     let mut transcript = Transcript::new(&Agent::ClaudeCode.transcripts(registry), id);
     let mut child = Command::new(&command[0])
