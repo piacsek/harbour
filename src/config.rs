@@ -11,6 +11,7 @@ use ratatui::style::Color;
 use serde::Deserialize;
 use toml::{Spanned, Value};
 
+use crate::agent::Agent;
 use crate::editor::EditorDir;
 use crate::facts::Colors;
 use crate::icons::ClaudeIcon;
@@ -24,6 +25,7 @@ const PROGRAM: &str = "expected a list of strings: the program, then its argumen
 const WIDTH: &str = "expected a whole number of columns above 0";
 const ACCENT: &str = "expected one of the 16 colour names or #rrggbb";
 const BOOLEAN: &str = "expected true or false";
+const AGENT: Agent = Agent::ClaudeCode;
 const CLAUDE_ICON: &str = "expected \"sparkle\" or \"clawd\"";
 const EDITOR_DIR: &str = "expected \"root\", \"exact\" or \"mirror\"";
 const TIDY: &str = "expected a whole number of hours above 0, as \"6h\", or \"off\"";
@@ -200,7 +202,8 @@ impl Config {
                 None => default(None),
             },
             session_command: set_text(SESSION_COMMAND).unwrap_or_else(|| {
-                session_command.map_or_else(|| default(vec!["claude".to_string()]), from_file)
+                session_command
+                    .map_or_else(|| default(vec![AGENT.program().to_string()]), from_file)
             }),
             sidebar_width: match reader.width(written.sidebar_width)? {
                 Some(width) => from_file(Some(width)),
@@ -255,10 +258,10 @@ impl Config {
     pub fn names_sessions(&self) -> bool {
         let command = &self.session_command;
         !matches!(command.source, Source::Variable(_))
-            && Path::new(&command.value[0]).file_name() == Some("claude".as_ref())
+            && AGENT.runs(&command.value[0])
             && !command.value[1..]
                 .iter()
-                .any(|word| chooses_a_conversation(word))
+                .any(|word| AGENT.chooses_a_conversation(word))
     }
 
     pub fn sidebar_width(&self) -> &Setting<Option<u16>> {
@@ -631,11 +634,6 @@ fn parse_tidy(text: &str) -> Result<Option<Duration>, String> {
 fn no_such_action() -> String {
     let names: Vec<&str> = ACTIONS.iter().map(|(_, name, _)| *name).collect();
     format!("no such action; the actions are {}", names.join(", "))
-}
-
-fn chooses_a_conversation(word: &str) -> bool {
-    let flag = word.split_once('=').map_or(word, |(flag, _)| flag);
-    matches!(flag, "--continue" | "--resume" | "--session-id") || matches!(word, "-c" | "-r")
 }
 
 fn absolute(value: Option<OsString>) -> Option<PathBuf> {
