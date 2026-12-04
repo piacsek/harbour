@@ -15,11 +15,20 @@ use crate::card::Ended;
 use crate::keymap::Action;
 use crate::keys;
 use crate::mission::{
-    Move, border, footer, input_box, label, note, order, sidebar_mark, step, strip, tiles, title,
-    zoom_areas, zoom_footer,
+    Marks, Move, border, dots, footer, input_box, label, marks, matches, note, nothing, order,
+    page, step, strip, tiles, title, turn, typing, zoom_areas, zoom_footer,
 };
 use crate::state::{Counts, State};
 use crate::text::fit;
+
+const QUERY_MOST: usize = 64;
+
+#[derive(Default)]
+pub(super) struct Filter {
+    waiting: bool,
+    query: String,
+    typing: bool,
+}
 
 impl App {
     pub(super) fn toggle_mission(&mut self) {
@@ -27,12 +36,16 @@ impl App {
         if self.mission.take().is_some() {
             return;
         }
+        self.mission_filter.query.clear();
+        self.mission_filter.typing = false;
         let shown = self.shown();
-        let tile = shown
+        let index = shown
             .iter()
-            .position(|index| *index == self.selected)
-            .unwrap_or(0);
-        if let Some(entry) = shown.get(tile).and_then(|index| self.sessions.get(*index)) {
+            .find(|index| **index == self.selected)
+            .or(shown.first())
+            .copied()
+            .unwrap_or(self.selected);
+        if let Some(entry) = self.sessions.get(index) {
             self.mission = Some(Card::of(entry));
             self.failed = None;
         }
@@ -58,7 +71,41 @@ impl App {
                     .then(|| record.and_then(|record| record.status_since))
             })
             .collect();
+        let filter = &self.mission_filter;
         order(&waits, self.mission_sidebar_order)
+            .into_iter()
+            .filter(|index| !filter.waiting || waits[*index].is_some())
+            .filter(|index| {
+                filter.query.is_empty()
+                    || self
+                        .headline_of(*index)
+                        .is_some_and(|headline| matches(&filter.query, &headline))
+            })
+            .collect()
+    }
+
+    fn filter_key(&mut self, key: KeyEvent) {
+        let filter = &mut self.mission_filter;
+        let typed = !key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        match key.code {
+            KeyCode::Esc => {
+                filter.query.clear();
+                filter.typing = false;
+            }
+            KeyCode::Enter => filter.typing = false,
+            KeyCode::Backspace => {
+                filter.query.pop();
+            }
+            KeyCode::Char('h') if key.modifiers == KeyModifiers::CONTROL => {
+                filter.query.pop();
+            }
+            KeyCode::Char(c) if typed && filter.query.chars().count() < QUERY_MOST => {
+                filter.query.push(c);
+            }
+            _ => {}
+        }
     }
 
     pub(super) fn leave_mission(&mut self) {
@@ -139,7 +186,11 @@ impl App {
 
     fn zoomed_strip(&self) -> Option<(Vec<usize>, usize)> {
         let index = self.zoomed_index()?;
-        let mut chips = self.shown();
+        let shown = self.shown();
+        let mut chips = match shown.iter().position(|shown| *shown == index) {
+            Some(at) => shown[page(at, shown.len())].to_vec(),
+            None => shown[page(0, shown.len())].to_vec(),
+        };
         if !chips.contains(&index) {
             chips.push(index);
         }
@@ -163,16 +214,24 @@ impl App {
         true
     }
 
-    pub(super) fn settle_mission(&mut self) {
+    pub(super) fn page_tiles(&self) -> Vec<usize> {
         let shown = self.shown();
-        let Some(tile) = self.tile(&shown) else {
-            return;
-        };
+        let tile = self.tile(&shown).unwrap_or(0);
+        shown[page(tile, shown.len())].to_vec()
+    }
+
+    pub(super) fn settle_mission(&mut self) {
         if self.zoomed_index().is_some() {
             return;
         }
         self.mission_zoomed = false;
-        self.select_tile(&shown, tile);
+        let shown = self.shown();
+        if shown.is_empty() {
+            return;
+        }
+        if let Some(tile) = self.tile(&shown) {
+            self.select_tile(&shown, tile);
+        }
     }
 
     fn tile(&self, shown: &[usize]) -> Option<usize> {
@@ -200,7 +259,14 @@ impl App {
             self.zoomed_key(key);
             return true;
         }
+        if self.mission_filter.typing {
+            self.filter_key(key);
+            return true;
+        }
         let count = shown.len();
+        let range = page(tile, count);
+        let on_page = &shown[range.clone()];
+        let at = tile - range.start;
         let plain = key.modifiers - KeyModifiers::SHIFT == KeyModifiers::NONE;
         let direction = match key.code {
             KeyCode::Left | KeyCode::Char('h') if plain => Some(Move::Left),
@@ -209,20 +275,35 @@ impl App {
             KeyCode::Right | KeyCode::Char('l') if plain => Some(Move::Right),
             _ => None,
         };
+        if count == 0 && (direction.is_some() || matches!(key.code, KeyCode::Char('[' | ']'))) {
+            return true;
+        }
         match key.code {
+            KeyCode::Esc if !self.mission_filter.query.is_empty() => {
+                self.mission_filter.query.clear();
+            }
             KeyCode::Esc => self.mission = None,
+            KeyCode::Char('/') if plain => {
+                self.mission_filter.typing = true;
+                self.failed = None;
+            }
+            KeyCode::Char('w') if plain => {
+                self.mission_filter.waiting = !self.mission_filter.waiting;
+            }
             KeyCode::Char('s') if plain => self.mission_sidebar_order = !self.mission_sidebar_order,
-            KeyCode::Enter => self.mission_zoomed = true,
-            KeyCode::Char('z') if plain => self.mission_zoomed = true,
+            KeyCode::Enter => self.mission_zoomed = count > 0,
+            KeyCode::Char('z') if plain => self.mission_zoomed = count > 0,
+            KeyCode::Char('[') if plain => self.select_tile(&shown, turn(tile, count, false)),
+            KeyCode::Char(']') if plain => self.select_tile(&shown, turn(tile, count, true)),
             KeyCode::Char(digit @ '1'..='9') if plain => {
                 let chosen = usize::from(digit as u8 - b'1');
-                if chosen < count {
-                    self.select_tile(&shown, chosen);
+                if chosen < on_page.len() {
+                    self.select_tile(on_page, chosen);
                 }
             }
             _ => {
                 if let Some(direction) = direction {
-                    self.select_tile(&shown, step(tile, count, direction));
+                    self.select_tile(on_page, step(at, on_page.len(), direction));
                 }
             }
         }
@@ -230,7 +311,7 @@ impl App {
     }
 
     fn mission_bottom(&self, room: usize, hints: impl Fn(usize) -> Line<'static>) -> Line<'static> {
-        if let Some(failed) = &self.failed {
+        if let Some(failed) = self.failed.as_ref().filter(|_| !self.mission_filter.typing) {
             return Line::from(fit(failed, room));
         }
         let Some(mark) = self.waiting_mark() else {
@@ -260,11 +341,13 @@ impl App {
             ..area
         };
         let titled = title(self.nerd_font, self.accent, counts, room);
-        let mark = if self.mission_sidebar_order {
-            sidebar_mark(&titled, room)
-        } else {
-            Line::default()
+        let filter = &self.mission_filter;
+        let shown_marks = Marks {
+            waiting: filter.waiting,
+            query: if filter.typing { "" } else { &filter.query },
+            sidebar: self.mission_sidebar_order,
         };
+        let mark = marks(&titled, &shown_marks, self.accent, room);
         frame.render_widget(titled, top);
         frame.render_widget(mark.right_aligned(), top);
         let bottom = Rect {
@@ -289,12 +372,39 @@ impl App {
             frame.render_widget(self.mission_bottom(room, hints), bottom);
             return Some(self.draw_tile(frame, tile, (chip, index), true, ended, now));
         }
-        frame.render_widget(self.mission_bottom(room, footer), bottom);
-        for ((position, index), tile) in shown
+        let paged = dots(selected, shown.len());
+        let reserved = match paged.width() {
+            0 => 0,
+            wide => u16::try_from(wide + 1).unwrap_or(u16::MAX),
+        };
+        let left = Rect {
+            width: bottom.width.saturating_sub(reserved),
+            ..bottom
+        };
+        let bottom_room = usize::from(left.width);
+        let bottom_line = if filter.typing {
+            self.mission_bottom(bottom_room, |room| typing(&filter.query, room))
+        } else {
+            self.mission_bottom(bottom_room, footer)
+        };
+        frame.render_widget(bottom_line, left);
+        if shown.is_empty() {
+            let middle = Rect {
+                y: grid.y + grid.height / 2,
+                height: 1.min(grid.height),
+                ..grid
+            };
+            frame.render_widget(nothing(&filter.query).centered(), middle);
+        }
+        frame.render_widget(paged.right_aligned(), bottom);
+        let range = page(selected, shown.len());
+        let selected = selected - range.start;
+        let on_page = &shown[range];
+        for ((position, index), tile) in on_page
             .iter()
             .copied()
             .enumerate()
-            .zip(tiles(grid, shown.len()))
+            .zip(tiles(grid, on_page.len()))
         {
             self.draw_tile(
                 frame,

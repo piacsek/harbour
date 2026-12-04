@@ -7,12 +7,13 @@ use std::time::{Duration, SystemTime};
 
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
+use harbour::mission::nothing;
 use harbour::picker::Picker;
 
 use crate::logging::{logged, only, read};
 use crate::remembering::{ID, OTHER_ID, Scratch};
 use crate::{
-    Screen, deadline, directory, mission, mission_footer, needs_a_terminal, script, settled,
+    Screen, deadline, directory, mission, mission_footer, needs_a_terminal, script, settled, text,
     zoomed_footer,
 };
 
@@ -280,6 +281,27 @@ fn a_zoomed_card_tidied_away_leaves_the_zoom_for_the_grid() {
 
     let shown = screen.draw();
     assert!(shown.contains(&zoomed_footer(&card(2))), "{shown}");
+}
+
+#[test]
+fn a_zoomed_card_tidied_away_with_nothing_else_shown_gives_the_keys_back_to_the_grid() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(tidying(exiting_agent(scratch.path(), 1), deadline()));
+    screen.press('n');
+    screen.wait_for("exited");
+    screen.press('n');
+    screen.wait_for("acme agent 2 ready");
+    mission(&mut screen);
+    screen.type_text(&format!("/{}\r", card(1)));
+    screen.press('z');
+    screen.wait_until("the zoomed card removed", |shown| {
+        shown.contains(&text(&nothing(&card(1))))
+    });
+
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+
+    let shown = screen.wait_for("acme agent 2 ready");
+    assert!(shown.contains(&mission_footer()), "{shown}");
 }
 
 fn tidying(command: Vec<String>, after: Duration) -> App {
