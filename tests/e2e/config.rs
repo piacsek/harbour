@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use harbour::icons::ClaudeIcon;
+use harbour::agent::Agent;
+use harbour::icons::{ClaudeIcon, CodexIcon};
 use harbour::keymap;
 use harbour::picker;
 use harbour::tabs;
@@ -421,6 +422,35 @@ fn the_sidebar_width_from_the_file_sets_the_sidebar_columns() {
 
 #[test]
 #[ignore]
+fn the_openai_icon_from_the_file_leads_the_codex_name_in_the_pane_border() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "nerd_font = true\nagent = \"codex\"\ncodex_icon = \"openai\"\n",
+    );
+    let server = Server::start("config-openai-icon", 160, 20);
+    server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
+    server.wait_for_screen("press n to start one");
+
+    server.send_keys(&["n"]);
+
+    let screen = server.wait_for_screen("acme agent in acme-api");
+    let top = screen.lines().next().unwrap_or_default();
+    let pane = pane_corner(&screen).unwrap();
+    let room = top.chars().count() - pane - 2;
+    let [codex, editor] = tabs::iconed(
+        Agent::Codex,
+        CodexIcon::Openai.glyph(),
+        "nvim",
+        true,
+        None,
+        room,
+    );
+    assert!(in_order(top, &[&codex, &editor]), "{top}");
+}
+
+#[test]
+#[ignore]
 fn the_clawd_icon_from_the_file_leads_the_claude_name_in_the_pane_border() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "nerd_font = true\nclaude_icon = \"clawd\"\n");
@@ -434,7 +464,14 @@ fn the_clawd_icon_from_the_file_leads_the_claude_name_in_the_pane_border() {
     let top = screen.lines().next().unwrap_or_default();
     let pane = pane_corner(&screen).unwrap();
     let room = top.chars().count() - pane - 2;
-    let [claude, editor] = tabs::iconed(ClaudeIcon::Clawd, "nvim", true, None, room);
+    let [claude, editor] = tabs::iconed(
+        Agent::ClaudeCode,
+        ClaudeIcon::Clawd.glyph(),
+        "nvim",
+        true,
+        None,
+        room,
+    );
     assert!(in_order(top, &[&claude, &editor]), "{top}");
 }
 

@@ -7,7 +7,6 @@ use ratatui::widgets::Block;
 use super::App;
 use super::key::beside;
 use super::logging::Input;
-use crate::icons::ClaudeIcon;
 use crate::mouse::{self, Gesture, Target};
 use crate::state::{self, Counts};
 use crate::tabs;
@@ -188,7 +187,7 @@ impl App {
         let right_room = usize::from(right_width.saturating_sub(2));
         let counted = state::title(counts, right_room);
         let named_room = right_room.saturating_sub(counted.width());
-        let claude_left = claude_title(self.shown_claude_icon(), left_room - kept, claude_style);
+        let claude_left = self.agent_title(left_room - kept, claude_style);
         let mut spans = headline
             .map(|headline| {
                 info(
@@ -203,7 +202,7 @@ impl App {
             let used = Line::from(spans.clone()).width();
             (
                 self.editor_title(left_room - used, editor_style),
-                claude_title(self.shown_claude_icon(), named_room, claude_style),
+                self.agent_title(named_room, claude_style),
             )
         } else {
             (claude_left, self.editor_title(named_room, editor_style))
@@ -216,8 +215,15 @@ impl App {
         ])
     }
 
-    fn shown_claude_icon(&self) -> Option<ClaudeIcon> {
-        self.nerd_font.then_some(self.claude_icon)
+    fn agent_title(&self, room: usize, style: Modifier) -> Line<'static> {
+        let agent = self.shown_agent();
+        let glyph = self.nerd_font.then(|| self.glyph(agent));
+        let claude = named(tabs::named(agent, glyph), style);
+        if claude.width() <= room {
+            claude
+        } else {
+            Line::default()
+        }
     }
 
     fn editor_title(&self, room: usize, style: Modifier) -> Line<'static> {
@@ -268,15 +274,6 @@ impl App {
             self.side_by_side = false;
             self.zoomed = true;
         }
-    }
-}
-
-fn claude_title(icon: Option<ClaudeIcon>, room: usize, style: Modifier) -> Line<'static> {
-    let claude = named(tabs::claude(icon), style);
-    if claude.width() <= room {
-        claude
-    } else {
-        Line::default()
     }
 }
 

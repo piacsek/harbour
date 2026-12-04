@@ -299,16 +299,18 @@ impl App {
         let program = self.editor.as_ref()?;
         let entry = self.sessions.get(self.selected)?;
         let directory = entry.editor().map(|editor| editor.label.as_str());
+        let agent = entry.agent;
         let [claude, editor] = if self.nerd_font {
             tabs::iconed(
-                self.claude_icon,
+                agent,
+                self.glyph(agent),
                 program.name(),
                 program.is_neovim(),
                 directory,
                 room,
             )
         } else {
-            tabs::strip(program.name(), directory, room)
+            tabs::strip(agent, program.name(), directory, room)
         };
         if claude.is_empty() {
             return None;

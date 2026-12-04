@@ -610,25 +610,26 @@ fn harbour_line(home: &Path, before: &str, env: &[(&str, &str)], args: &[&str]) 
         "&&".to_string(),
         before.to_string(),
         "env".to_string(),
-        "-u".to_string(),
-        "XDG_CONFIG_HOME".to_string(),
-        "-u".to_string(),
-        "XDG_STATE_HOME".to_string(),
-        "-u".to_string(),
-        DIR_PICKER.to_string(),
-        "-u".to_string(),
-        SESSION_COMMAND.to_string(),
-        "-u".to_string(),
-        EDITOR.to_string(),
-        "-u".to_string(),
-        "CLAUDE_CONFIG_DIR".to_string(),
-        "-u".to_string(),
-        "HARBOUR_TIDY_AFTER".to_string(),
+    ];
+    for unset in [
+        "XDG_CONFIG_HOME",
+        "XDG_STATE_HOME",
+        DIR_PICKER,
+        SESSION_COMMAND,
+        EDITOR,
+        "CLAUDE_CONFIG_DIR",
+        "HARBOUR_TIDY_AFTER",
+        "HARBOUR_AGENT",
+        "CODEX_HOME",
+    ] {
+        words.extend(["-u".to_string(), unset.to_string()]);
+    }
+    words.extend([
         quoted(&format!("HOME={}", home.display())),
         quoted(&format!("TMPDIR={}", scratch_tmp(home).display())),
         quoted(&format!("PATH={}", tools(home))),
         quoted("HARBOUR_LOG=1"),
-    ];
+    ]);
     words.extend(
         env.iter()
             .map(|(key, value)| quoted(&format!("{key}={value}"))),

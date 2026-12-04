@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use harbour::agent::Agent;
 use harbour::demo::{self, Registry};
+use harbour::registry::Status;
 use harbour::transcript::{Tasks, Transcript};
 
 #[test]
@@ -123,6 +124,40 @@ fn the_demos_working_session_runs_two_subagents() {
     );
 
     assert_eq!(subagents, 2);
+}
+
+#[test]
+fn the_demos_codex_session_writes_a_working_rollout_of_its_checkout() {
+    let scratch = tempfile::tempdir().unwrap();
+    let registry = Registry::create_in(scratch.path()).unwrap();
+    let root = registry.path();
+    let checkout = demo::checkout(root, "acme-cli", "json-output");
+    let command = demo::codex(root);
+    let mut transcript = Transcript::rollout(&demo::rollouts(root), &checkout);
+    let mut child = Command::new(&command[0])
+        .args(&command[1..])
+        .current_dir(&checkout)
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    for _ in 0..100 {
+        transcript.read_now();
+        if transcript.facts().title.is_some() {
+            break;
+        }
+        sleep(Duration::from_millis(50));
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+
+    assert_eq!(
+        transcript.facts().title.as_deref(),
+        Some("Add a --json flag to acme-cli")
+    );
+    assert_eq!(
+        transcript.record().map(|record| record.status),
+        Some(Status::Busy)
+    );
 }
 
 fn subagents_of(registry: &Path, command: &[String], id: &str) -> usize {

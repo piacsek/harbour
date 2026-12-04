@@ -2,6 +2,7 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use super::{App, Entry, folder_name, refusal, remember, user_home};
+use crate::agent::Agent;
 use crate::repo;
 use crate::session::{Role, Session};
 use crate::transcript::{self, Transcript};
@@ -16,18 +17,22 @@ impl App {
     }
 
     pub(super) fn start_in(&mut self, command: &[String], directory: &Path) {
+        self.start_as(self.agent, command, directory);
+    }
+
+    pub(super) fn start_as(&mut self, agent: Agent, command: &[String], directory: &Path) {
         let started_at = SystemTime::now();
         let transcript = self
             .transcripts
             .as_deref()
-            .filter(|_| self.naming)
+            .filter(|_| self.naming && agent.names_sessions())
             .and_then(|projects| {
                 let id = transcript::new_session_id().ok()?;
                 Some(Transcript::new(projects, &id).since(started_at))
             });
         let mut command = command.to_vec();
         if let Some(transcript) = &transcript {
-            command.extend(self.agent.start_arguments(transcript.session_id()));
+            command.extend(agent.start_arguments(transcript.session_id()));
         }
         match Session::start(
             self.transport,
@@ -43,6 +48,7 @@ impl App {
                 self.named += 1;
                 self.sessions.push(Entry {
                     id: self.started,
+                    agent,
                     name: format!("{} {}", folder_name(directory), self.named),
                     given: None,
                     session: Some(session),

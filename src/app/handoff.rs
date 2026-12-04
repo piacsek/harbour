@@ -86,13 +86,9 @@ impl App {
     }
 
     fn fresh_root(&mut self, index: usize) -> PathBuf {
+        let mut folders = self.folders();
         let entry = &mut self.sessions[index];
-        read::read_entry(
-            entry,
-            self.registry.as_deref(),
-            self.transcripts.as_deref(),
-            Reading::Now,
-        );
+        read::read_entry(entry, &mut folders, Reading::Now);
         editor::directory(
             &entry.seen,
             &entry.directory,

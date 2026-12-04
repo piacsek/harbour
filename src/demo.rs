@@ -195,6 +195,28 @@ pub fn usage() -> Vec<String> {
     script(USAGE)
 }
 
+const CODEX: &str = r#"day="$CODEX_SESSIONS/2026/12/04"
+file="$day/rollout-2026-12-04T09-15-00-3f6a9c2e-7b14-4d58-a0e3-9c5b2d7f1e84.jsonl"
+mkdir -p "$day"
+printf '{"type":"session_meta","payload":{"id":"3f6a9c2e-7b14-4d58-a0e3-9c5b2d7f1e84","cwd":"%s","source":"cli","originator":"acme","git":{"branch":"json-output"}}}\n' "$(pwd -P)" > "$file"
+printf '{"type":"event_msg","payload":{"type":"task_started"}}\n' >> "$file"
+printf '{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"UserMessage","content":[{"type":"text","text":"Add a --json flag to acme-cli"}]}}}\n' >> "$file"
+printf '\033[1m>_ acme codex\033[0m in ~/%s\n\n' "${PWD##*/}"
+printf '\033[2m>\033[0m Add a --json flag to acme-cli\n\n'
+printf '\033[38;5;114m*\033[0m Ran cargo test -p acme-cli\n'
+printf '  \033[2m31 passed, 0 failed\033[0m\n\n'
+printf 'Working: the list command prints one JSON object a line.\n'
+exec sleep 86400"#;
+
+pub fn rollouts(registry: &Path) -> PathBuf {
+    Agent::Codex.transcripts(&registry.join("codex"))
+}
+
+pub fn codex(registry: &Path) -> Vec<String> {
+    let sessions = quoted(&rollouts(registry));
+    script(&format!("CODEX_SESSIONS={sessions}\n{CODEX}"))
+}
+
 pub fn failed() -> Vec<String> {
     script(FAILED)
 }

@@ -62,6 +62,7 @@ impl App {
         for remembered in recalled {
             self.sessions.push(Entry {
                 id: 0,
+                agent: self.agent,
                 name: remembered.title,
                 given: remembered.given_title,
                 session: None,
