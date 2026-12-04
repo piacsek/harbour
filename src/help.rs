@@ -1,142 +1,274 @@
-use crate::keymap::{Action, Keymap};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
 
-pub const KEYS: &[(&str, &str)] = &[
-    ("j/k J/K", "select / move the card down / up"),
-    ("Enter/C-l", "focus or resume; C-l in Claude Code: editor"),
-    ("C-h", "focus the sidebar; from an editor, Claude Code"),
-    ("n/x/X", "start / end or forget / end & forget, C-/ too"),
-    ("C-/ 1..9", "focus or resume that card; 9 the last"),
-    ("C-/ z", "zoom the session to the whole screen, or back"),
-    ("C-/ \\ {}", "side by side (120+ columns); swap the halves"),
-    ("C-/ s/r", "jump to a session by name / rename the card"),
-    ("C-/ e", "show the next editor, one per directory"),
-    ("C-/ h/l", "focus the sidebar / the pane"),
-    ("C-/ -/=", "narrow / widen the sidebar by 2 columns"),
-    ("C-/ u/c", "Claude Code's usage / the changelog"),
-    ("C-/ ?/q", "this help / quit, asking while anything runs"),
+use crate::keymap::{Action, Keymap};
+use crate::state;
+use crate::text;
+
+pub enum Keys {
+    Fixed,
+    Footer,
+    Bound(Action),
+    Pair(Action, Action, &'static str, &'static str),
+    Prefix,
+}
+
+pub type Group = (&'static str, &'static [(Keys, &'static str, &'static str)]);
+
+pub const KEYS: &[Group] = &[
     (
-        "C-/ C-//p",
-        "the previous session / send C-/ to the program",
+        "SESSIONS",
+        &[
+            (Keys::Bound(Action::New), "n", "start a session"),
+            (Keys::Bound(Action::End), "x", "end, or forget if ended"),
+            (Keys::Bound(Action::Close), "X", "end and forget"),
+            (Keys::Fixed, "C-/ 1‥9", "jump to card (9 = last)"),
+            (Keys::Prefix, "C-/ C-/", "previous session"),
+        ],
+    ),
+    (
+        "MOVE",
+        &[
+            (Keys::Fixed, "j k", "select down / up"),
+            (Keys::Fixed, "J K", "move card down / up"),
+            (Keys::Fixed, "⏎  C-l", "focus or resume"),
+            (Keys::Fixed, "C-l", "editor, from Claude Code"),
+            (Keys::Fixed, "C-h", "back to sidebar / Claude Code"),
+            (
+                Keys::Pair(
+                    Action::Sidebar,
+                    Action::Pane,
+                    "focus the sidebar",
+                    "focus the pane",
+                ),
+                "C-/ h l",
+                "sidebar / pane",
+            ),
+        ],
+    ),
+    (
+        "LAYOUT",
+        &[
+            (
+                Keys::Bound(Action::Zoom),
+                "C-/ z",
+                "zoom to full screen / back",
+            ),
+            (
+                Keys::Bound(Action::Side),
+                "C-/ \\",
+                "side by side (120+ cols)",
+            ),
+            (
+                Keys::Pair(
+                    Action::SwapLeft,
+                    Action::SwapRight,
+                    "swap the halves",
+                    "swap the halves",
+                ),
+                "C-/ { }",
+                "swap the halves",
+            ),
+            (
+                Keys::Pair(
+                    Action::Narrower,
+                    Action::Wider,
+                    "sidebar narrower",
+                    "sidebar wider",
+                ),
+                "C-/ - =",
+                "sidebar narrower / wider",
+            ),
+        ],
+    ),
+    (
+        "FIND & EDIT",
+        &[
+            (Keys::Bound(Action::Find), "C-/ s", "find a session by name"),
+            (Keys::Bound(Action::Rename), "C-/ r", "rename the card"),
+            (
+                Keys::Bound(Action::Editor),
+                "C-/ e",
+                "next editor (one per dir)",
+            ),
+        ],
+    ),
+    (
+        "OTHER",
+        &[
+            (Keys::Bound(Action::Usage), "C-/ u", "Claude Code usage"),
+            (Keys::Bound(Action::Changelog), "C-/ c", "changelog"),
+            (
+                Keys::Bound(Action::SendPrefix),
+                "C-/ p",
+                "send C-/ to the program",
+            ),
+            (Keys::Bound(Action::Quit), "C-/ q", "quit (asks if busy)"),
+            (Keys::Footer, "C-/ ?", "this help"),
+        ],
     ),
 ];
 
-pub fn rows(keymap: &Keymap) -> Vec<(String, String)> {
-    let prefix = keymap.prefix_name().replace("Space", "\u{2423}");
-    let key = |action| keymap.key_of(action);
-    let mut rows = vec![owned(KEYS[0]), owned(KEYS[1]), owned(KEYS[2])];
-    rows.extend(sessions(keymap).map(|(keys, what)| (keys, format!("{what}, {prefix} too"))));
-    rows.push((format!("{prefix} 1..9"), KEYS[4].1.to_string()));
-    rows.extend(single(&prefix, key(Action::Zoom), KEYS[5].1));
-    rows.extend(side(&prefix, keymap));
-    rows.extend(pair(
-        &prefix,
-        [key(Action::Find), key(Action::Rename)],
-        [
-            KEYS[7].1,
-            "jump to a session by part of its name",
-            "rename the selected card",
-        ],
-    ));
-    rows.extend(single(&prefix, key(Action::Editor), KEYS[8].1));
-    rows.extend(pair(
-        &prefix,
-        [key(Action::Sidebar), key(Action::Pane)],
-        [KEYS[9].1, "focus the sidebar", "focus the pane"],
-    ));
-    rows.extend(pair(
-        &prefix,
-        [key(Action::Narrower), key(Action::Wider)],
-        [
-            KEYS[10].1,
-            "narrow the sidebar by 2 columns",
-            "widen the sidebar by 2 columns",
-        ],
-    ));
-    rows.extend(pair(
-        &prefix,
-        [key(Action::Usage), key(Action::Changelog)],
-        [KEYS[11].1, "Claude Code's usage", "the changelog"],
-    ));
-    rows.extend(pair(
-        &prefix,
-        [key(Action::Help), key(Action::Quit)],
-        [KEYS[12].1, "this help", "quit, asking while anything runs"],
-    ));
-    rows.push(match key(Action::SendPrefix) {
-        Some(send) => (
-            format!("{prefix} {prefix}/{send}"),
-            format!("the previous session / send {prefix} to the program"),
-        ),
-        None => (
-            format!("{prefix} {prefix}"),
-            "the previous session".to_string(),
-        ),
-    });
-    rows
+pub const TITLE: &str = " harbour help ";
+const MARGIN: &str = "  ";
+const DEFAULT_PREFIX: &str = "C-/";
+const GAP: usize = 4;
+const NARROWEST_KEYS: usize = 6;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Row {
+    pub keys: String,
+    pub what: String,
+    pub prefixed: bool,
 }
 
-fn sessions(keymap: &Keymap) -> Option<(String, String)> {
-    let bound: Vec<(char, &str)> = [
-        (Action::New, "start"),
-        (Action::End, "end or forget"),
-        (Action::Close, "end & forget"),
-    ]
-    .into_iter()
-    .filter_map(|(action, what)| keymap.key_of(action).map(|key| (key, what)))
-    .collect();
-    if bound.is_empty() {
-        return None;
-    }
-    let keys: Vec<String> = bound.iter().map(|(key, _)| key.to_string()).collect();
-    let what: Vec<&str> = bound.iter().map(|(_, what)| *what).collect();
-    let closing = keymap.key_of(Action::Close).is_some();
-    let noun = if closing && bound.len() > 1 {
-        ""
+type Cell = Vec<Span<'static>>;
+
+pub fn groups(keymap: &Keymap) -> Vec<(&'static str, Vec<Row>)> {
+    let prefix = prefix(keymap);
+    KEYS.iter()
+        .map(|(title, rows)| {
+            let rows = rows
+                .iter()
+                .filter_map(|(keys, written, what)| row(keymap, &prefix, keys, written, what))
+                .collect();
+            (*title, rows)
+        })
+        .filter(|(_, rows): &(&str, Vec<Row>)| !rows.is_empty())
+        .collect()
+}
+
+pub fn lines(keymap: &Keymap, accent: Color, room: usize) -> Vec<Line<'static>> {
+    let wide = laid_out(keymap, accent, true);
+    if width(&wide) <= room {
+        wide
     } else {
-        " a session"
-    };
-    Some((keys.join("/"), format!("{}{noun}", what.join(" / "))))
+        laid_out(keymap, accent, false)
+    }
 }
 
-fn side(prefix: &str, keymap: &Keymap) -> Option<(String, String)> {
-    let swaps: String = [Action::SwapLeft, Action::SwapRight]
-        .into_iter()
-        .filter_map(|action| keymap.key_of(action))
+pub fn width(lines: &[Line]) -> usize {
+    lines.iter().map(Line::width).max().unwrap_or_default() + MARGIN.len() + 2
+}
+
+fn laid_out(keymap: &Keymap, accent: Color, wide: bool) -> Vec<Line<'static>> {
+    let groups = groups(keymap);
+    let keys = groups
+        .iter()
+        .flat_map(|(_, rows)| rows)
+        .map(|row| text::columns(&row.keys))
+        .max()
+        .unwrap_or_default()
+        .max(NARROWEST_KEYS)
+        + 1;
+    let split = if wide { split(&groups) } else { groups.len() };
+    let left = column(&groups[..split], keys, accent);
+    let right = column(&groups[split..], keys, accent);
+    let width = left.iter().map(cell_width).max().unwrap_or_default();
+    let mut lines: Vec<Line<'static>> = (0..left.len().max(right.len()))
+        .map(|at| {
+            let mut spans = vec![Span::from(MARGIN)];
+            let left = left.get(at).cloned().unwrap_or_default();
+            let right = right.get(at).cloned().unwrap_or_default();
+            if !right.is_empty() {
+                let pad = width - cell_width(&left) + GAP;
+                spans.extend(left);
+                spans.push(Span::from(" ".repeat(pad)));
+                spans.extend(right);
+            } else if !left.is_empty() {
+                spans.extend(left);
+            } else {
+                return Line::default();
+            }
+            Line::from(spans)
+        })
         .collect();
-    match (keymap.key_of(Action::Side), swaps.is_empty()) {
-        (Some(side), false) => Some((format!("{prefix} {side} {swaps}"), KEYS[6].1.to_string())),
-        (Some(side), true) => Some((
-            format!("{prefix} {side}"),
-            "side by side (120+ columns)".to_string(),
-        )),
-        (None, false) => Some((format!("{prefix} {swaps}"), "swap the halves".to_string())),
-        (None, true) => None,
+    let mut legend = vec![Span::from(MARGIN)];
+    legend.extend(state::legend().spans);
+    lines.push(Line::default());
+    lines.push(Line::from(legend));
+    lines
+}
+
+pub fn prefix_title(keymap: &Keymap, accent: Color) -> Line<'static> {
+    Line::from(vec![
+        Span::from(" "),
+        Span::styled(prefix(keymap), key_style(true, accent)),
+        Span::from(" is the prefix "),
+    ])
+}
+
+pub fn footer(keymap: &Keymap) -> Line<'static> {
+    match keymap.key_of(Action::Help) {
+        Some(help) => Line::from(format!(" {help} or Esc to close ")),
+        None => Line::from(" Esc to close "),
     }
 }
 
-fn single(prefix: &str, key: Option<char>, what: &str) -> Option<(String, String)> {
-    key.map(|key| (format!("{prefix} {key}"), what.to_string()))
+fn prefix(keymap: &Keymap) -> String {
+    keymap.prefix_name().replace("Space", "\u{2423}")
 }
 
-fn pair(
-    prefix: &str,
-    keys: [Option<char>; 2],
-    [both, first, second]: [&str; 3],
-) -> Option<(String, String)> {
-    let lead = if prefix.is_empty() {
-        String::new()
-    } else {
-        format!("{prefix} ")
+fn row(keymap: &Keymap, prefix: &str, keys: &Keys, written: &str, what: &str) -> Option<Row> {
+    let (prefixed, fixed) = match written.strip_prefix(DEFAULT_PREFIX) {
+        Some(rest) => (true, rest.trim_start()),
+        None => (false, written),
     };
     let (keys, what) = match keys {
-        [Some(a), Some(b)] => (format!("{a}/{b}"), both),
-        [Some(a), None] => (a.to_string(), first),
-        [None, Some(b)] => (b.to_string(), second),
-        [None, None] => return None,
+        Keys::Fixed => (fixed.to_string(), what),
+        Keys::Footer => return None,
+        Keys::Bound(action) => (keymap.key_of(*action)?.to_string(), what),
+        Keys::Pair(first, second, alone_first, alone_second) => {
+            match (keymap.key_of(*first), keymap.key_of(*second)) {
+                (Some(a), Some(b)) => (format!("{a} {b}"), what),
+                (Some(a), None) => (a.to_string(), *alone_first),
+                (None, Some(b)) => (b.to_string(), *alone_second),
+                (None, None) => return None,
+            }
+        }
+        Keys::Prefix => (prefix.to_string(), what),
     };
-    Some((format!("{lead}{keys}"), what.to_string()))
+    Some(Row {
+        keys,
+        what: what.replace(DEFAULT_PREFIX, prefix),
+        prefixed,
+    })
 }
 
-fn owned((key, what): (&str, &str)) -> (String, String) {
-    (key.to_string(), what.to_string())
+fn split(groups: &[(&str, Vec<Row>)]) -> usize {
+    (1..groups.len())
+        .min_by_key(|at| height(&groups[..*at]).max(height(&groups[*at..])))
+        .unwrap_or(groups.len())
+}
+
+fn height(groups: &[(&str, Vec<Row>)]) -> usize {
+    groups.iter().map(|(_, rows)| rows.len() + 2).sum::<usize>() - 1
+}
+
+fn column(groups: &[(&'static str, Vec<Row>)], keys: usize, accent: Color) -> Vec<Cell> {
+    let mut cells = Vec::new();
+    for (title, rows) in groups {
+        if !cells.is_empty() {
+            cells.push(Cell::new());
+        }
+        cells.push(vec![Span::styled(*title, Modifier::BOLD)]);
+        for row in rows {
+            let pad = keys - text::columns(&row.keys);
+            cells.push(vec![
+                Span::styled(row.keys.clone(), key_style(row.prefixed, accent)),
+                Span::from(" ".repeat(pad)),
+                Span::styled(row.what.clone(), Modifier::DIM),
+            ]);
+        }
+    }
+    cells
+}
+
+fn cell_width(cell: &Cell) -> usize {
+    cell.iter().map(|span| text::columns(&span.content)).sum()
+}
+
+fn key_style(prefixed: bool, accent: Color) -> Style {
+    let bold = Style::default().add_modifier(Modifier::BOLD);
+    if prefixed { bold.fg(accent) } else { bold }
 }

@@ -1,8 +1,8 @@
 use harbour::registry::{Record, Status};
-use harbour::state::{Counts, State, counts, sidebar_title, title};
+use harbour::state::{Counts, State, counts, legend, sidebar_title, title};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::Color;
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Widget};
 
@@ -235,6 +235,32 @@ fn each_state_has_the_terminal_colour_code_of_its_dot() {
     assert_eq!(State::Unknown.sgr(), None);
 }
 
+#[test]
+fn the_legend_is_one_line_naming_each_dot() {
+    assert_eq!(
+        text(&legend()),
+        "● working   ◉ waiting on you   ○ idle / exited / stopped   · unknown"
+    );
+}
+
+#[test]
+fn the_legend_draws_each_dot_in_its_states_colour() {
+    let legend = legend();
+
+    assert_eq!(styled(&legend, "●"), State::Working.style());
+    assert_eq!(styled(&legend, "◉"), State::Blocked.style());
+    assert_eq!(styled(&legend, "○"), State::Idle.style());
+    assert_eq!(styled(&legend, "·"), State::Unknown.style());
+}
+
+#[test]
+fn the_legend_dims_what_each_dot_means() {
+    assert_eq!(
+        styled(&legend(), " waiting on you"),
+        Style::default().add_modifier(Modifier::DIM)
+    );
+}
+
 fn record(status: Status) -> Record {
     Record {
         status,
@@ -262,6 +288,14 @@ fn row(buffer: &Buffer, y: u16) -> String {
     (0..buffer.area.width)
         .map(|x| buffer[(x, y)].symbol())
         .collect()
+}
+
+fn styled(line: &Line, content: &str) -> Style {
+    line.spans
+        .iter()
+        .find(|span| span.content == content)
+        .map(|span| span.style)
+        .unwrap_or_default()
 }
 
 fn four() -> Counts {

@@ -5,6 +5,7 @@ use std::time::Duration;
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::app::App;
 use harbour::editor::Program;
+use harbour::help;
 use harbour::keymap::{Action, Keymap};
 use harbour::picker::Picker;
 
@@ -356,7 +357,7 @@ fn question_mark_after_the_prefix_from_a_pane_shows_the_help() {
 
     screen.prefixed('?');
 
-    screen.wait_for("zoom the session to the whole screen");
+    screen.wait_for(help::KEYS[2].1[0].2);
 }
 
 #[test]
@@ -504,17 +505,14 @@ fn c_after_the_prefix_from_claude_code_shows_the_changelog() {
 fn the_prefix_then_question_mark_closes_the_help_and_sends_nothing() {
     let mut screen = focused(raw_reader(1));
     screen.prefixed('?');
-    screen.wait_for("zoom the session to the whole screen");
+    screen.wait_for(help::KEYS[2].1[0].2);
 
     screen.prefixed('?');
     screen.press('z');
 
     let shown = screen.wait_for("acme agent read:");
     assert!(shown.contains("acme agent read: 7a"), "{shown}");
-    assert!(
-        !shown.contains("zoom the session to the whole screen"),
-        "{shown}"
-    );
+    assert!(!shown.contains(help::KEYS[2].1[0].2), "{shown}");
 }
 
 #[test]
@@ -537,15 +535,12 @@ fn the_prefix_then_c_closes_the_changelog_and_sends_nothing() {
 fn the_prefix_then_z_closes_the_help_and_zooms() {
     let mut screen = focused(raw_reader(1));
     screen.prefixed('?');
-    screen.wait_for("zoom the session to the whole screen");
+    screen.wait_for(help::KEYS[2].1[0].2);
 
     screen.prefixed('z');
 
     let shown = screen.draw();
-    assert!(
-        !shown.contains("zoom the session to the whole screen"),
-        "{shown}"
-    );
+    assert!(!shown.contains(help::KEYS[2].1[0].2), "{shown}");
     assert_eq!(corners(&shown), 0, "{shown}");
 }
 

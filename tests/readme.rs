@@ -141,7 +141,8 @@ fn readme_key_rows() -> String {
 
 fn help_key_rows() -> String {
     KEYS.iter()
-        .map(|(key, what)| format!("| `{key}` | {what} |"))
+        .flat_map(|(_, rows)| rows.iter())
+        .map(|(_, key, what)| format!("| `{key}` | {what} |"))
         .collect::<Vec<_>>()
         .join("\n")
 }
