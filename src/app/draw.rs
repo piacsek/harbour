@@ -74,7 +74,7 @@ impl App {
         if let Some(summary) = &mut self.summary {
             summary.publish(counts);
         }
-        if self.draw_mission(frame, now) {
+        if self.draw_mission(frame, now, counts, &notes) {
             self.shown_pane = pane;
             (self.cursor, self.shape) = (None, 0);
             return;

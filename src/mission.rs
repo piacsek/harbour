@@ -1,16 +1,18 @@
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+use ratatui::widgets::BorderType;
 
+use crate::card::{Ended, exited};
 use crate::facts::Colors;
-use crate::icons;
+use crate::state::{Counts, State, named_title};
 use crate::text::columns;
 use crate::zoom::{Headline, info};
 
 pub const MOST: usize = 9;
 
 const HINTS: [&str; 4] = ["hjkl move", "1-9 select", "⏎ open", "Esc back"];
-const NAME: &str = " mission control";
+const NAME: &str = "mission control";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Move {
@@ -77,6 +79,40 @@ pub fn label(
     Line::from(spans)
 }
 
+pub fn border(state: State, selected: bool, accent: Color) -> (BorderType, Style) {
+    let kind = match state {
+        State::Blocked => BorderType::Thick,
+        _ => BorderType::Plain,
+    };
+    let style = match state {
+        _ if selected => Style::new().fg(accent).add_modifier(Modifier::BOLD),
+        State::Blocked | State::Idle | State::Exited => state.style(),
+        State::Working | State::Unknown => Style::new(),
+    };
+    (kind, style)
+}
+
+pub fn note(headline: &Headline, ended: Option<&Ended>, room: usize) -> Line<'static> {
+    let (text, style) = match (ended, headline.state, &headline.age) {
+        (Some(Ended::Stopped(_)), _, _) => ("stopped".to_string(), Style::new()),
+        (Some(Ended::Exited(code)), _, _) => exited(code),
+        (None, State::Blocked, _) => ("waiting on you".to_string(), Style::new()),
+        (None, State::Idle, Some(age)) => (format!("idle {age}"), Style::new()),
+        (None, State::Idle, None) => ("idle".to_string(), Style::new()),
+        (None, State::Exited, _) => ("exited".to_string(), Style::new()),
+        (None, State::Working | State::Unknown, _) => return Line::default(),
+    };
+    if columns(&text) + 2 > room {
+        return Line::default();
+    }
+    Line::from(vec![
+        Span::from(" "),
+        Span::styled(text, style),
+        Span::from(" "),
+    ])
+    .right_aligned()
+}
+
 pub fn step(selected: usize, count: usize, direction: Move) -> usize {
     let count = count.min(MOST);
     let (wide, _) = grid(count);
@@ -100,11 +136,6 @@ pub fn footer(room: usize) -> Line<'static> {
     Line::styled(shown, Modifier::DIM)
 }
 
-pub fn title(nerd_font: bool, accent: Color, room: usize) -> Line<'static> {
-    let icon = if nerd_font { icons::ANCHOR } else { "≈" };
-    let mut spans = vec![Span::from(" "), Span::styled(icon, accent)];
-    if 1 + columns(icon) + columns(NAME) <= room {
-        spans.push(Span::from(NAME));
-    }
-    Line::from(spans)
+pub fn title(nerd_font: bool, accent: Color, counts: Counts, room: usize) -> Line<'static> {
+    named_title(NAME, counts, room, nerd_font, accent)
 }
