@@ -234,9 +234,10 @@ good; a finding on one still counts as must when it shows new impact.
   version's schema, and an older Codex might refuse a config naming events it does not know, in
   every session. So harbour asks the session command's `codex` for `--version` in the
   background, once a run (again at the next Codex start when it gave no answer within 2 s), and
-  installs the hook only for 0.156.1 or newer; an older Codex, one whose version does not parse,
-  a session command with no word named `codex` (a wrapper script) or a relative `CODEX_HOME`
-  gets no hook, and its cards never show waiting. A Codex started before the answer comes gets
+  installs the hook only for 0.156.1 or newer, read from the first `x.y.z` word it prints; an
+  older Codex, a session command with no word named `codex` (a wrapper script) or a relative
+  `CODEX_HOME` gets no hook, and its cards never show waiting. A Codex that prints no version is
+  asked again at the next Codex start. A Codex started before the answer comes gets
   the hook only once it comes, so that first session may run without it.
 - **Status files untouched for 30 days are removed** by the next hook run; a wait older than that
   is long over.

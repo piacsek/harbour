@@ -38,15 +38,19 @@ pub fn config_for(codex_home: Option<PathBuf>, home: Option<PathBuf>) -> Option<
     Some(config_file(&Agent::Codex.home(codex_home, home)?)).filter(|config| config.is_absolute())
 }
 
-pub fn supports(version: &str) -> bool {
-    let Some(number) = version.split_whitespace().last() else {
-        return false;
-    };
-    let release = number.split(['-', '+']).next().unwrap_or_default();
-    let parts: Vec<Option<u64>> = release.split('.').map(|part| part.parse().ok()).collect();
+pub fn supports(version: &str) -> Option<bool> {
+    version
+        .split_whitespace()
+        .find_map(release)
+        .map(|number| number >= CHECKED)
+}
+
+fn release(word: &str) -> Option<(u64, u64, u64)> {
+    let number = word.split(['-', '+']).next().unwrap_or_default();
+    let parts: Vec<Option<u64>> = number.split('.').map(|part| part.parse().ok()).collect();
     match parts[..] {
-        [Some(major), Some(minor), Some(patch)] => (major, minor, patch) >= CHECKED,
-        _ => false,
+        [Some(major), Some(minor), Some(patch)] => Some((major, minor, patch)),
+        _ => None,
     }
 }
 
@@ -62,6 +66,10 @@ pub fn version_command(command: &[String]) -> Option<Vec<String>> {
 pub const NOT_SUPPORTED: &str =
     "Codex hook not installed: harbour adds it only for a Codex that says it is 0.156.1 or newer";
 
+pub const VERSION_UNKNOWN: &str = "Codex hook not installed: Codex did not say its version";
+pub const RELATIVE_HOME: &str =
+    "Codex hook not installed: CODEX_HOME, or HOME without it, is not an absolute path";
+
 pub fn version_known(command: &[String]) -> Option<bool> {
     let Some(asked) = version_command(command) else {
         return Some(false);
@@ -76,14 +84,14 @@ pub fn version_known(command: &[String]) -> Option<bool> {
     let out = child.stdout.take()?;
     let (sent, printed) = mpsc::channel();
     thread::spawn(move || {
-        let mut text = String::new();
-        let _ = out.take(LONGEST_STATUS).read_to_string(&mut text);
-        let _ = sent.send(text);
+        let mut bytes = Vec::new();
+        let _ = out.take(LONGEST_STATUS).read_to_end(&mut bytes);
+        let _ = sent.send(String::from_utf8_lossy(&bytes).into_owned());
     });
     let answer = printed.recv_timeout(VERSION_PATIENCE);
     let _ = child.kill();
     let _ = child.wait();
-    answer.ok().map(|text| supports(&text))
+    answer.ok().and_then(|text| supports(&text))
 }
 
 pub fn config_file(codex_home: &Path) -> PathBuf {

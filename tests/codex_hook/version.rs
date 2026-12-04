@@ -7,28 +7,58 @@ use crate::{CODEX_SH, words};
 
 #[test]
 fn the_codex_version_the_hook_was_checked_against_is_supported() {
-    assert!(hook::supports("codex-cli 0.156.1"));
+    assert_eq!(hook::supports("codex-cli 0.156.1"), Some(true));
 }
 
 #[test]
 fn a_newer_codex_is_supported() {
-    assert!(hook::supports("codex-cli 0.157.0"));
-    assert!(hook::supports("codex-cli 0.156.2\n"));
-    assert!(hook::supports("codex-cli 1.0.0"));
+    assert_eq!(hook::supports("codex-cli 0.157.0"), Some(true));
+    assert_eq!(hook::supports("codex-cli 0.156.2\n"), Some(true));
+    assert_eq!(hook::supports("codex-cli 1.0.0"), Some(true));
 }
 
 #[test]
 fn an_older_codex_is_not_supported() {
-    assert!(!hook::supports("codex-cli 0.156.0"));
-    assert!(!hook::supports("codex-cli 0.99.9"));
+    assert_eq!(hook::supports("codex-cli 0.156.0"), Some(false));
+    assert_eq!(hook::supports("codex-cli 0.99.9"), Some(false));
 }
 
 #[test]
-fn a_version_that_does_not_parse_is_not_supported() {
-    assert!(!hook::supports(""));
-    assert!(!hook::supports("codex-cli"));
-    assert!(!hook::supports("codex-cli 0.156"));
-    assert!(!hook::supports("codex-cli acme"));
+fn a_version_that_does_not_parse_is_unknown() {
+    assert_eq!(hook::supports(""), None);
+    assert_eq!(hook::supports("codex-cli"), None);
+    assert_eq!(hook::supports("codex-cli 0.156"), None);
+    assert_eq!(hook::supports("codex-cli acme"), None);
+}
+
+#[test]
+fn the_first_version_shaped_word_is_the_version() {
+    assert_eq!(
+        hook::supports("codex-cli 0.157.0\nacme 0.1.0\n"),
+        Some(true)
+    );
+    assert_eq!(
+        hook::supports("codex-cli 0.150.0 (acme 1.0.0)"),
+        Some(false)
+    );
+    assert_eq!(
+        hook::supports("acme notice\ncodex-cli 0.157.0\n"),
+        Some(true)
+    );
+}
+
+#[test]
+fn a_codex_that_prints_no_version_is_asked_again_later() {
+    let command = words(&["/usr/bin/env", "ACME_CODEX_VERSION=acme", CODEX_SH]);
+
+    assert_eq!(hook::version_known(&command), None);
+}
+
+#[test]
+fn a_version_after_bytes_that_are_not_utf8_is_read() {
+    let command = words(&["/usr/bin/env", "ACME_VERSION_NOT_UTF8=1", CODEX_SH]);
+
+    assert_eq!(hook::version_known(&command), Some(true));
 }
 
 #[test]
@@ -76,9 +106,9 @@ fn a_codex_that_cannot_run_is_asked_again_later() {
 
 #[test]
 fn a_pre_release_counts_as_its_release() {
-    assert!(hook::supports("codex-cli 0.157.0-alpha.2"));
-    assert!(hook::supports("codex-cli 0.156.1+acme"));
-    assert!(!hook::supports("codex-cli 0.156.0-rc.1"));
+    assert_eq!(hook::supports("codex-cli 0.157.0-alpha.2"), Some(true));
+    assert_eq!(hook::supports("codex-cli 0.156.1+acme"), Some(true));
+    assert_eq!(hook::supports("codex-cli 0.156.0-rc.1"), Some(false));
 }
 
 #[test]

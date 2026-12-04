@@ -152,11 +152,19 @@ No Codex session was run and nothing under the real `~/.codex` was read or writt
 - **Status files untouched for 30 days are removed** at each hook run, the smallest sweep, as
   remembered files age out.
 
+## Decided in review round 8
+
+- **The version is the first `x.y.z` word Codex prints**, read as lossy UTF-8; output with none
+  is unknown, asked again at the next Codex start, not older.
+- **`harbour config` says why it adds no hook**: `VERSION_UNKNOWN` for a Codex that does not say
+  its version, `NOT_SUPPORTED` for an older one, `RELATIVE_HOME` when `CODEX_HOME` (or `HOME`
+  without it) is not absolute.
+
 ## Outcome
 
-- **Parked after review round 3**, the 3-round limit, with round 3's two must findings fixed;
-  the owner then granted rounds 4 to 8, so review continued on the draft. The dot's timing and the
-  hook's environment need one real Codex run to confirm.
+- **Review finished clean at round 8** (nits only, fixed), after a park at round 3, the 3-round
+  limit, and the owner's grant of rounds 4 to 8. The dot's timing and the hook's environment are
+  still unverified against a real Codex run.
 
 ### Sweep
 
@@ -210,6 +218,13 @@ Skipped at the owner's word on 2026-12-04.
   the warning lost with a refused resume failed before the change. Green on their first run, the
   Codex that does not answer in time, the one that cannot run and the recent status kept were
   made red by breaking each, then restored.
+- Review round 8: in `tests/codex_hook/version.rs`, the output without a version, the first
+  version word, the Codex printing no version and the byte that is not UTF-8 failed against stubs
+  (`supports` wrapped the old reading, the new constants empty); `tests/config/agent.rs`'s Codex
+  that does not say its version and the relative home failed before the change. The config tests
+  now write `session_command` to the file: `HARBOUR_SESSION_COMMAND` is one word, so the round 7
+  older-Codex test had passed on a Codex that could not run. Swapping the unknown and older lines
+  made both config tests red, then was restored.
 
 ## Hurdles
 

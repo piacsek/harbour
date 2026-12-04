@@ -179,18 +179,28 @@ fn print_config() -> ExitCode {
             for line in config.report().lines() {
                 println!("{}", escaped(line));
             }
-            if config.agent().value == Agent::Codex
-                && let Some(file) = hook::config_from_env()
-            {
-                if hook::version_known(&config.session_command().value) != Some(true) {
-                    println!("{}", escaped(hook::NOT_SUPPORTED));
-                } else if let Err(failure) = hook::check(&file) {
-                    println!("{}", escaped(&hook::not_installed(&failure)));
-                }
+            if config.agent().value == Agent::Codex {
+                print_codex_hook(&config);
             }
             ExitCode::SUCCESS
         }
         Err(refusal) => refused(&refusal),
+    }
+}
+
+fn print_codex_hook(config: &Config) {
+    let Some(file) = hook::config_from_env() else {
+        println!("{}", escaped(hook::RELATIVE_HOME));
+        return;
+    };
+    match hook::version_known(&config.session_command().value) {
+        None => println!("{}", escaped(hook::VERSION_UNKNOWN)),
+        Some(false) => println!("{}", escaped(hook::NOT_SUPPORTED)),
+        Some(true) => {
+            if let Err(failure) = hook::check(&file) {
+                println!("{}", escaped(&hook::not_installed(&failure)));
+            }
+        }
     }
 }
 
