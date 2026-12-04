@@ -31,7 +31,7 @@ it moves behind one `Agent` type, Claude Code its only value. Nothing on screen 
 - The app holds the agent (`App.agent`) and asks it when it starts, resumes and opens the usage
   popup. A module with no agent to ask names `Agent::ClaudeCode` itself: the config's default
   command and `names_sessions`, `src/tui.rs`'s folders, `src/registry.rs`'s folder helpers,
-  `src/tabs.rs`'s name, `src/demo.rs`, and a new `Transcript`. #273 replaces those with the agent
+  `src/tabs.rs`'s name, `src/demo.rs` (its stopped card and its setup script), and a new `Transcript`. #273 replaces those with the agent
   it reads from the config.
 - Left as they are, since they are Claude Code's formats rather than where they live: the
   registry file's fields, the transcript's JSON lines, the `places` script that reads `cwd` from
@@ -49,7 +49,16 @@ Skipped at the owner's word on 2026-12-04.
 
 - `Agent` in `src/agent.rs`; `tests/agent.rs` pins what it says for Claude Code. Its first run
   failed to compile (`could not find agent in harbour`), then passed once the module existed.
-- Every existing test passes unchanged; no screenshot moves, since nothing drawn changed.
+- Each method production code calls was broken once and an existing test went red: `program`
+  (`tests/tabs.rs`), `runs` and `chooses_a_conversation` (`tests/config/naming.rs`), `registry`,
+  `transcripts` and `home` (`tests/registry.rs`), `transcript_file`, `tasks` and `subagents`
+  (`tests/transcript/`), `start_arguments`, `resume`, `usage`, `name` and `transcript_id`
+  (`tests/app/`), `home_variable` (`tests/e2e/cards.rs`).
+- The demo's setup script builds its transcript, tasks and subagents paths from `Agent` too. The
+  demo had no test of its subagents, so `the_demos_working_session_runs_two_subagents` came first,
+  red against a broken `Agent::subagents` while the script still spelled the path.
+- Every existing test passes unchanged, resting on CI run 47276102167 (every job green on the
+  restructure's head, 449cbe4). No screenshot moves, since nothing drawn changed.
 - `kind: internal` fragment.
 
 ## Hurdles

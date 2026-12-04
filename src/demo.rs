@@ -234,20 +234,33 @@ fn carded(registry: &Path, card: Card, text: &str) -> Vec<String> {
         .map(|line| format!("'{}'", line.replace('\'', r"'\''")))
         .collect::<Vec<_>>()
         .join(" ");
+    let agent = Agent::ClaudeCode;
+    let transcripts = agent.transcripts(registry);
+    let folder = transcripts.join("demo");
+    let file = folder.join(agent.transcript_file(id));
     let mut setup = String::new();
-    for (number, status) in tasks.iter().enumerate() {
-        setup.push_str(&format!(
-            "mkdir -p '{dir}'/tasks/{id}\nprintf '%s' '{{\"id\":\"{task}\",\"status\":\"{status}\"}}' > '{dir}'/tasks/{id}/{task}.json\n",
-            task = number + 1
-        ));
+    if let Some(list) = agent.tasks(&transcripts, id) {
+        let list = quoted(&list);
+        for (number, status) in tasks.iter().enumerate() {
+            setup.push_str(&format!(
+                "mkdir -p {list}\nprintf '%s' '{{\"id\":\"{task}\",\"status\":\"{status}\"}}' > {list}/{task}.json\n",
+                task = number + 1
+            ));
+        }
     }
     setup.push_str(&format!(
-        "mkdir -p '{dir}'/projects/demo/{id}/subagents\nprintf '%s\\n' {lines} > '{dir}'/projects/demo/{id}.jsonl\n"
+        "mkdir -p {}\nprintf '%s\\n' {lines} > {}\n",
+        quoted(&folder),
+        quoted(&file)
     ));
-    for agent in 1..=subagents {
-        setup.push_str(&format!(
-            "printf '%s' '{{\"agentType\":\"Explore\"}}' > '{dir}'/projects/demo/{id}/subagents/agent-{agent}.meta.json\n"
-        ));
+    if let Some(running) = agent.subagents(&file) {
+        let running = quoted(&running);
+        setup.push_str(&format!("mkdir -p {running}\n"));
+        for number in 1..=subagents {
+            setup.push_str(&format!(
+                "printf '%s' '{{\"agentType\":\"Explore\"}}' > {running}/agent-{number}.meta.json\n"
+            ));
+        }
     }
     let since = SystemTime::now()
         .checked_sub(Duration::from_secs(minutes * 60))
@@ -256,6 +269,10 @@ fn carded(registry: &Path, card: Card, text: &str) -> Vec<String> {
     script(&format!(
         "{setup}printf '%s' '{{{record},\"sessionId\":\"{id}\",\"statusUpdatedAt\":{since}}}' > '{dir}'/$$.json\n{text}"
     ))
+}
+
+fn quoted(path: &Path) -> String {
+    format!("'{}'", path.display().to_string().replace('\'', r"'\''"))
 }
 
 fn script(text: &str) -> Vec<String> {

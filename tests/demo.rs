@@ -5,6 +5,7 @@ use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::Duration;
 
+use harbour::agent::Agent;
 use harbour::demo::{self, Registry};
 use harbour::transcript::{Tasks, Transcript};
 
@@ -107,6 +108,41 @@ fn the_demo_shows_a_session_with_open_tasks_and_one_with_every_task_done() {
 
     assert_eq!(working, Some(Tasks { done: 3, total: 7 }));
     assert_eq!(idle, Some(Tasks { done: 4, total: 4 }));
+}
+
+#[test]
+fn the_demos_working_session_runs_two_subagents() {
+    let scratch = tempfile::tempdir().unwrap();
+    let registry = Registry::create_in(scratch.path()).unwrap();
+    let root = registry.path();
+
+    let subagents = subagents_of(
+        root,
+        &demo::working(root),
+        "6f0c2a9e-31d4-4b7a-9e58-0d2c7f41a3b6",
+    );
+
+    assert_eq!(subagents, 2);
+}
+
+fn subagents_of(registry: &Path, command: &[String], id: &str) -> usize {
+    let mut transcript = Transcript::new(&Agent::ClaudeCode.transcripts(registry), id);
+    let mut child = Command::new(&command[0])
+        .args(&command[1..])
+        .current_dir(registry)
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    for _ in 0..100 {
+        transcript.read_now();
+        if transcript.facts().subagents == 2 {
+            break;
+        }
+        sleep(Duration::from_millis(50));
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    transcript.facts().subagents
 }
 
 fn tasks_of(registry: &Path, command: &[String], id: &str) -> Option<Tasks> {
