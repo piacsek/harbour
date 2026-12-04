@@ -305,8 +305,10 @@ impl App {
             != Some(wanted.session_id.as_str()))
         .then(|| memory.reserve(&wanted.session_id).ok().flatten());
         let kept = match &old {
-            Some(old) => memory.replace(old, &wanted),
-            None => memory.keep(&wanted),
+            Some(old) if self.sessions[index].agent == Agent::ClaudeCode => {
+                memory.replace(old, &wanted)
+            }
+            _ => memory.keep(&wanted),
         };
         if kept.is_ok() {
             let entry = &mut self.sessions[index];

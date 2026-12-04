@@ -129,6 +129,20 @@ fn id_of(name: &str) -> Option<&str> {
     shaped.then_some(id)
 }
 
+pub(crate) fn head(path: &Path, limit: u64, facts: &mut Facts) {
+    let Ok(file) = File::open(path) else {
+        return;
+    };
+    for line in BufReader::new(file.take(limit))
+        .split(b'\n')
+        .map_while(Result::ok)
+    {
+        if let Ok(Value::Object(fields)) = serde_json::from_slice(&line) {
+            learn(facts, &fields);
+        }
+    }
+}
+
 pub fn born(created: Option<SystemTime>, first_line: &Value) -> Option<SystemTime> {
     created.or_else(|| {
         let stamp = first_line.get("payload")?.get("timestamp")?.as_str()?;

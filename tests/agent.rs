@@ -150,3 +150,29 @@ fn codex_resumes_a_conversation_with_its_resume_subcommand() {
         claude::resume(&command, "abc")
     );
 }
+
+#[test]
+fn codex_resumes_with_only_the_options_of_a_command_that_picks_a_conversation() {
+    let words = |text: &str| text.split(' ').map(String::from).collect::<Vec<_>>();
+
+    assert_eq!(
+        Agent::Codex.resume(&words("codex -m o3 resume --last"), "abc"),
+        ["codex", "-m", "o3", "resume", "abc"]
+    );
+    assert_eq!(
+        Agent::Codex.resume(&words("codex --search fix-the-login"), "abc"),
+        ["codex", "--search", "resume", "abc"]
+    );
+    assert_eq!(
+        Agent::Codex.resume(&words("codex --model=o3 -c model=o3 --oss"), "abc"),
+        [
+            "codex",
+            "--model=o3",
+            "-c",
+            "model=o3",
+            "--oss",
+            "resume",
+            "abc"
+        ]
+    );
+}

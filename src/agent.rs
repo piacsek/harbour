@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 pub mod claude;
+pub mod codex;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Agent {
@@ -61,11 +62,7 @@ impl Agent {
     pub fn resume(self, command: &[String], session_id: &str) -> Vec<String> {
         match self {
             Agent::ClaudeCode => claude::resume(command, session_id),
-            Agent::Codex => {
-                let mut resumed = command.to_vec();
-                resumed.extend(["resume".to_string(), session_id.to_string()]);
-                resumed
-            }
+            Agent::Codex => codex::resume(command, session_id),
         }
     }
 

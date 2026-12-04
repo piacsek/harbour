@@ -115,6 +115,34 @@ fn a_codex_session_is_remembered_by_its_rollouts_id_once_found() {
 }
 
 #[test]
+fn a_codex_card_that_moves_to_a_newer_rollout_keeps_the_first_remembered() {
+    let codex = Codex::new();
+    let mut screen = Screen::of(codex.app(script("echo 'acme codex ready'; exec sleep 600")));
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    codex.rollout("2026/12/04", ID, TITLE);
+    screen.wait_for(TITLE);
+    let first = remembered_after_a_while(&mut screen, &codex.memory());
+    assert_eq!(first.len(), 1);
+    std::thread::sleep(Duration::from_millis(300));
+
+    codex.rollout("2026/12/04", OTHER_ID, "acme newer task");
+    screen.wait_until("the newer task alone", |shown| {
+        shown.contains("acme newer task") && !shown.contains(TITLE)
+    });
+
+    let kept = remembered_when(&mut screen, &codex.memory(), |kept| {
+        kept.iter()
+            .any(|remembered| remembered.session_id == OTHER_ID)
+    });
+    assert!(kept.iter().any(|remembered| remembered.session_id == ID));
+    assert!(
+        kept.iter()
+            .any(|remembered| remembered.session_id == OTHER_ID)
+    );
+}
+
+#[test]
 fn x_forgets_a_stopped_codex_card() {
     let codex = Codex::new();
     codex.rollout(OLD_DAY, ID, TITLE);
@@ -212,4 +240,21 @@ fn rollout_in(day: &Path, id: &str, title: &str) -> PathBuf {
     let file = day.join(format!("rollout-2026-11-01T09-15-00-{id}.jsonl"));
     fs::write(&file, format!("{meta}\n{user}\n")).unwrap();
     file
+}
+
+fn remembered_when(
+    screen: &mut Screen,
+    memory: &Memory,
+    done: impl Fn(&[Remembered]) -> bool,
+) -> Vec<Remembered> {
+    let deadline = std::time::Instant::now() + 5 * crate::timing::deadline();
+    loop {
+        screen.draw();
+        let kept = memory.recall();
+        if done(&kept) {
+            return kept;
+        }
+        assert!(std::time::Instant::now() < deadline, "remembered {kept:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }

@@ -573,11 +573,11 @@ pub(crate) fn user(text: &str) -> String {
     .to_string()
 }
 
-fn event(kind: &str) -> String {
+pub(crate) fn event(kind: &str) -> String {
     serde_json::json!({"type": "event_msg", "payload": {"type": kind}}).to_string()
 }
 
-fn append(file: &Path, line: &str) {
+pub(crate) fn append(file: &Path, line: &str) {
     let mut text = fs::read_to_string(file).unwrap();
     text.push_str(line);
     text.push('\n');

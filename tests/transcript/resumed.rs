@@ -1,10 +1,13 @@
 use std::fs;
+use std::thread::sleep;
 use std::time::{Duration, SystemTime};
+
+use harbour::registry::Status;
 
 use harbour::rollout;
 use harbour::transcript::Transcript;
 
-use crate::rollout::{Codex, user};
+use crate::rollout::{Codex, append, event, user};
 
 const FIRST: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const SECOND: &str = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9";
@@ -50,9 +53,91 @@ fn a_resumed_rollout_not_written_yet_is_found_once_it_is() {
     assert!(!transcript.is_found());
 
     codex.rollout("2026/11/01", FIRST, &[&codex.meta("cli", None)]);
-    transcript.read();
+    transcript.read_now();
 
     assert!(transcript.is_found());
+}
+
+#[test]
+fn a_resumed_rollout_is_looked_for_again_only_after_a_while() {
+    let codex = Codex::new();
+    let mut transcript = resumed(&codex, FIRST);
+    transcript.read();
+    codex.rollout("2026/11/01", FIRST, &[&codex.meta("cli", None)]);
+
+    transcript.read();
+
+    assert!(!transcript.is_found());
+}
+
+#[test]
+fn a_long_resumed_rollout_keeps_its_first_message_and_branch() {
+    let codex = Codex::new();
+    let filler = serde_json::json!({
+        "type": "event_msg",
+        "payload": {"type": "token_count", "pad": "x".repeat(1024)},
+    })
+    .to_string();
+    let mut lines = vec![codex.meta("cli", Some("fix-login")), user("acme first ask")];
+    lines.extend(std::iter::repeat_n(filler, 1100));
+    lines.push(user("acme latest ask"));
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    codex.rollout("2026/11/01", FIRST, &refs);
+    let mut transcript = resumed(&codex, FIRST);
+
+    transcript.read_now();
+
+    let facts = transcript.facts();
+    assert_eq!(facts.title.as_deref(), Some("acme first ask"));
+    assert_eq!(facts.branch.as_deref(), Some("fix-login"));
+    assert_eq!(facts.prompt.as_deref(), Some("acme latest ask"));
+}
+
+#[test]
+fn a_resumed_rollout_is_idle_until_a_turn_starts_after_the_resume() {
+    let codex = Codex::new();
+    let file = codex.rollout(
+        "2026/11/01",
+        FIRST,
+        &[&codex.meta("cli", None), &event("task_started")],
+    );
+    let mut transcript = resumed(&codex, FIRST);
+    transcript.read_now();
+    assert_eq!(
+        transcript.record().map(|record| record.status),
+        Some(Status::Idle)
+    );
+
+    append(&file, &event("task_started"));
+    transcript.read_now();
+
+    assert_eq!(
+        transcript.record().map(|record| record.status),
+        Some(Status::Busy)
+    );
+}
+
+#[test]
+fn a_switch_to_a_rollout_without_an_id_leaves_no_id() {
+    let codex = Codex::new();
+    codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    assert_eq!(transcript.session_id(), FIRST);
+    sleep(Duration::from_millis(300));
+    let anonymous = codex
+        .meta("cli", None)
+        .replace(&format!("\"id\":\"{FIRST}\","), "");
+    codex.rollout("2026/12/04", SECOND, &[&anonymous]);
+
+    transcript.read_now();
+
+    assert!(
+        transcript
+            .path()
+            .is_some_and(|path| path.to_string_lossy().contains(SECOND))
+    );
+    assert_eq!(transcript.session_id(), "");
 }
 
 #[test]
