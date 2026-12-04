@@ -120,6 +120,8 @@ narrowest sidebar does not apply (no sidebar shows).
   resize; the footer shows `C-/ h flip` or `C-/ l flip` when only one is bound; the States
   table matches; an exited zoomed session keeping the zoomed size was declined as phase 27's
   decided limit and written into `docs/known-limits.md`.
+- Review round 3, the last allowed, found no must; its should (zooming a session that already
+  exited cuts its last rows) became #304, and the minor findings are listed in the PR body.
 - The review skill's key list zooms, types, flips and goes back to the grid; it ran at every
   size with no panic.
 
