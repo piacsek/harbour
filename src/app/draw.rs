@@ -376,6 +376,12 @@ impl App {
         let whole = help::lines(&self.keymap, self.accent, usize::from(area.width));
         let width = help::width(&whole);
         let lines = if query.is_empty() {
+            let mut whole = whole;
+            if let Some(newer) = self.update.available() {
+                let room = width.saturating_sub(2);
+                let running = env!("CARGO_PKG_VERSION");
+                whole.extend(help::upgrade(running, newer, self.accent, room));
+            }
             whole
         } else {
             help::found(

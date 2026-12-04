@@ -1,5 +1,6 @@
 use harbour::help::{
-    KEYS, Row, TITLE, footer, found, groups, lines, matching, prefix_title, search_footer, width,
+    KEYS, Row, TITLE, footer, found, groups, lines, matching, prefix_title, search_footer, upgrade,
+    width,
 };
 use harbour::keymap::{Action, Keymap};
 use harbour::state;
@@ -584,6 +585,51 @@ fn written(groups: &[(&str, Vec<Row>)], group: usize, row: usize) -> (String, St
         row.keys.clone()
     };
     (keys, row.what.clone())
+}
+
+#[test]
+fn the_upgrade_line_says_which_release_is_out_and_how_to_get_it() {
+    let lines = upgrade("0.41.2", "0.42.0", ACCENT, TWO_COLUMNS);
+
+    assert_eq!(
+        text(&lines[1]),
+        "  harbour v0.41.2 \u{b7} v0.42.0 available: brew upgrade harbour"
+    );
+}
+
+#[test]
+fn the_upgrade_line_follows_a_blank_line() {
+    let lines = upgrade("0.41.2", "0.42.0", ACCENT, TWO_COLUMNS);
+
+    assert_eq!(lines.len(), 2);
+    assert_eq!(text(&lines[0]), "");
+}
+
+#[test]
+fn the_upgrade_line_names_a_dev_build_as_the_sidebar_does() {
+    let lines = upgrade("0.0.0", "0.1.0", ACCENT, TWO_COLUMNS);
+
+    assert_eq!(
+        text(&lines[1]),
+        "  harbour dev \u{b7} v0.1.0 available: brew upgrade harbour"
+    );
+}
+
+#[test]
+fn the_upgrade_line_is_in_the_accent() {
+    let lines = upgrade("0.41.2", "0.42.0", ACCENT, TWO_COLUMNS);
+
+    assert_eq!(lines[1].style.fg, Some(ACCENT));
+}
+
+#[test]
+fn a_narrow_help_cuts_the_upgrade_line() {
+    let lines = upgrade("0.41.2", "0.42.0", ACCENT, 30);
+
+    assert_eq!(
+        text(&lines[1]),
+        "  harbour v0.41.2 \u{b7} v0.42.0 a\u{2026}"
+    );
 }
 
 fn text(line: &Line) -> String {
