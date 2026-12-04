@@ -208,8 +208,8 @@ good; a finding on one still counts as must when it shows new impact.
   hook or at a rollout line written after it that shows a tool's output or the turn's end
   (`function_call_output`, `custom_tool_call_output`, `mcp_tool_call_output`, `task_complete`,
   `turn_aborted`), timed by the line's own `timestamp` (when harbour read it for a line without
-  one), so an approved command keeps the dot until it finishes. The status files under
-  `harbour/codex/` are never swept (`plans/phase-70-codex-waiting.md`).
+  one), so an approved command keeps the dot until it finishes
+  (`plans/phase-70-codex-waiting.md`).
 - **A tool the user's own hook approves may still show waiting until it finishes**: if another
   `PermissionRequest` hook approves the call, Codex shows no prompt, yet harbour's hook (if Codex
   runs it too) marks the card waiting until the tool's output line. The tool's call line comes
@@ -232,10 +232,14 @@ good; a finding on one still counts as must when it shows new impact.
   the wait the card shows.
 - **Only Codex 0.156.1 or newer gets harbour's hook**: its hook events were checked against that
   version's schema, and an older Codex might refuse a config naming events it does not know, in
-  every session. So harbour asks the session command's `codex` for `--version` once a run and
+  every session. So harbour asks the session command's `codex` for `--version` in the
+  background, once a run (again at the next Codex start when it gave no answer within 2 s), and
   installs the hook only for 0.156.1 or newer; an older Codex, one whose version does not parse,
   a session command with no word named `codex` (a wrapper script) or a relative `CODEX_HOME`
-  gets no hook, and its cards never show waiting.
+  gets no hook, and its cards never show waiting. A Codex started before the answer comes gets
+  the hook only once it comes, so that first session may run without it.
+- **Status files untouched for 30 days are removed** by the next hook run; a wait older than that
+  is long over.
 - **A hook that cannot be installed is said once a run**: the message line names it at the
   first Codex start or resume that fails, with the command to add by hand, and later starts stay
   quiet until harbour restarts; `harbour config` says it every time.

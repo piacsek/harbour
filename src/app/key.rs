@@ -203,6 +203,7 @@ impl App {
     }
 
     pub(super) fn warn(&mut self, warning: Option<String>) {
+        let warning = self.told_codex(warning);
         self.failed = match (self.failed.take(), warning) {
             (Some(failed), Some(warning)) => Some(format!("{failed} {warning}")),
             (failed, warning) => failed.or(warning),

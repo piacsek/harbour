@@ -8,6 +8,8 @@ use harbour::icons::CodexIcon;
 
 use crate::{read_at, read_with, words, write_config};
 
+const CODEX_SH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-sh/codex");
+
 #[test]
 fn without_a_setting_the_agent_is_claude_code() {
     let home = tempfile::tempdir().unwrap();
@@ -263,10 +265,10 @@ fn harbour_config_under_claude_code_leaves_codexs_hook_out() {
     std::fs::create_dir(&codex).unwrap();
     std::fs::write(hook::config_file(&codex), "hooks = 1\n").unwrap();
 
-    let output = config_with_codex(home.path(), &codex, "claude");
+    let output = config_running(home.path(), &codex, "claude", "/bin/sh");
 
     let printed = String::from_utf8_lossy(&output.stdout).into_owned();
-    assert!(!printed.contains(&hook::not_installed("")), "{printed}");
+    assert!(!printed.contains(&not_installed()), "{printed}");
 }
 
 #[test]
@@ -277,8 +279,32 @@ fn harbour_config_under_codex_says_nothing_of_a_hook_it_can_install() {
     let output = config_with_codex(home.path(), &codex, "codex");
 
     let printed = String::from_utf8_lossy(&output.stdout).into_owned();
-    assert!(!printed.contains(&hook::not_installed("")), "{printed}");
+    assert!(!printed.contains(&not_installed()), "{printed}");
     assert!(!codex.exists());
+}
+
+#[test]
+fn harbour_config_under_an_older_codex_says_it_adds_no_hook_to_it() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex");
+    std::fs::create_dir(&codex).unwrap();
+    std::fs::write(hook::config_file(&codex), "hooks = 1\n").unwrap();
+    let session = format!("/usr/bin/env ACME_CODEX_VERSION=0.150.0 {CODEX_SH}");
+
+    let output = config_running(home.path(), &codex, "codex", &session);
+
+    let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert_eq!(
+        printed.lines().last(),
+        Some(hook::NOT_SUPPORTED),
+        "{printed}"
+    );
+    assert!(output.status.success());
+}
+
+fn not_installed() -> String {
+    let line = hook::not_installed("");
+    line.split(':').next().unwrap_or_default().to_string()
 }
 
 fn refused_with(home: &Path, agent: &str) -> String {
@@ -295,13 +321,17 @@ fn refused_with(home: &Path, agent: &str) -> String {
 }
 
 fn config_with_codex(home: &Path, codex: &Path, agent: &str) -> std::process::Output {
+    config_running(home, codex, agent, CODEX_SH)
+}
+
+fn config_running(home: &Path, codex: &Path, agent: &str, session: &str) -> std::process::Output {
     std::process::Command::new(env!("CARGO_BIN_EXE_harbour"))
         .arg("config")
         .env("HOME", home)
         .env_remove("XDG_CONFIG_HOME")
         .env_remove("HARBOUR_EDITOR")
         .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
+        .env("HARBOUR_SESSION_COMMAND", session)
         .env("HARBOUR_AGENT", agent)
         .env("CODEX_HOME", codex)
         .output()

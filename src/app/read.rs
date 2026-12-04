@@ -9,6 +9,7 @@ use crate::transcript::Transcript;
 
 impl App {
     pub(super) fn read_files(&mut self) {
+        self.hear_codex_version();
         if self.read_at.is_some_and(|at| at.elapsed() < READ_EVERY) {
             return;
         }

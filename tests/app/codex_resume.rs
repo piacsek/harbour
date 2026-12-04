@@ -11,6 +11,7 @@ use harbour::memory::{Memory, Remembered};
 use harbour::state::State;
 use tempfile::TempDir;
 
+use crate::codex_waits::installed;
 use crate::keeping::remembered_after_a_while;
 use crate::side::{agent, editor, side};
 use crate::{Screen, below, home, in_order, needs_a_terminal, pane_corner, region, script};
@@ -78,7 +79,7 @@ fn resuming_a_stopped_codex_card_installs_harbours_hook() {
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
     screen.wait_for("acme codex resumed");
-    let written = fs::read_to_string(&config).unwrap();
+    let written = installed(&mut screen, &config);
     assert!(written.contains(hook::COMMAND), "{written}");
 }
 
@@ -211,6 +212,33 @@ fn a_jump_side_by_side_whose_hook_and_editor_both_fail_says_both() {
         "{shown}"
     );
     assert!(in_order(&shown, &hook_words), "{shown}");
+}
+
+#[test]
+fn a_hook_warning_lost_with_a_refused_resume_is_said_at_the_next_start() {
+    let codex = Codex::new();
+    let gone = codex.dir.path().join("acme-gone");
+    fs::create_dir(&gone).unwrap();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember_in(&gone, ID, TITLE, 0);
+    let config = codex.broken_config();
+    let app = codex
+        .hooked_app(script("echo 'acme codex ready'; exec sleep 600"))
+        .with_codex_hooks(config.clone(), codex.dir.path().join("state/harbour/codex"))
+        .with_sidebar_width(100);
+    let mut screen = Screen::wide(app);
+    screen.wait_for(TITLE);
+    crate::settled(&mut screen, |_| false);
+    fs::remove_dir(&gone).unwrap();
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.wait_for("Not a directory");
+
+    screen.press('n');
+
+    let message = not_installed(&config);
+    let words = words_of(&message);
+    let shown = screen.wait_until(&message, |shown| in_order(shown, &words));
+    assert!(in_order(&shown, &words), "{shown}");
 }
 
 #[test]
@@ -387,10 +415,14 @@ impl Codex {
     }
 
     fn remember(&self, id: &str, title: &str, position: usize) {
+        self.remember_in(&home(), id, title, position);
+    }
+
+    fn remember_in(&self, directory: &Path, id: &str, title: &str, position: usize) {
         self.memory()
             .keep(&Remembered {
                 session_id: id.to_string(),
-                directory: home(),
+                directory: directory.to_path_buf(),
                 title: title.to_string(),
                 given_title: None,
                 position,

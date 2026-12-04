@@ -1,5 +1,9 @@
 #!/bin/sh
 if [ "$1" = --version ]; then
+  if [ -n "$ACME_VERSION_HANG_ONCE" ] && [ ! -e "$ACME_VERSION_HANG_ONCE" ]; then
+    : > "$ACME_VERSION_HANG_ONCE"
+    exec sleep 600
+  fi
   if [ -n "$ACME_VERSION_LOG" ]; then
     echo asked >> "$ACME_VERSION_LOG"
   fi

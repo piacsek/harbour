@@ -181,9 +181,12 @@ fn print_config() -> ExitCode {
             }
             if config.agent().value == Agent::Codex
                 && let Some(file) = hook::config_from_env()
-                && let Err(failure) = hook::check(&file)
             {
-                println!("{}", escaped(&hook::not_installed(&failure)));
+                if hook::version_known(&config.session_command().value) != Some(true) {
+                    println!("{}", escaped(hook::NOT_SUPPORTED));
+                } else if let Err(failure) = hook::check(&file) {
+                    println!("{}", escaped(&hook::not_installed(&failure)));
+                }
             }
             ExitCode::SUCCESS
         }

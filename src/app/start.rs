@@ -44,7 +44,7 @@ impl App {
             self.pane.width,
         ) {
             Ok(session) => {
-                self.failed = hook_failure;
+                self.failed = self.told_codex(hook_failure);
                 self.started += 1;
                 self.named += 1;
                 self.sessions.push(Entry {

@@ -2,13 +2,14 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use harbour::agent::Agent;
 use harbour::agent::codex::hook;
 use harbour::app::App;
 use harbour::state::State;
 
+use crate::timing::deadline;
 use crate::{Screen, below, in_order, settled};
 
 const CODEX_SH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-sh/codex");
@@ -18,6 +19,7 @@ const CODEX: &str = concat!(
 );
 const TITLE: &str = "Fix the flaky login test";
 const FILE_CLOCK_TICK: Duration = Duration::from_millis(100);
+const VERSION_PATIENCE: Duration = Duration::from_secs(2);
 
 #[test]
 fn a_codex_session_waiting_on_a_permission_shows_the_waiting_dot_and_what_it_waits_for() {
@@ -96,7 +98,7 @@ fn starting_a_codex_session_installs_harbours_hook() {
     screen.press('n');
 
     screen.wait_for(&titled(State::Working));
-    let written = fs::read_to_string(config(codex.path())).unwrap();
+    let written = installed(&mut screen, &config(codex.path()));
     assert!(written.contains(hook::COMMAND), "{written}");
 }
 
@@ -116,7 +118,7 @@ fn a_hook_removed_while_harbour_runs_is_installed_at_the_next_codex_start() {
         State::Unknown.glyph(),
         crate::directory()
     ));
-    let written = fs::read_to_string(config(codex.path())).unwrap();
+    let written = installed(&mut screen, &config(codex.path()));
     assert!(written.contains(hook::COMMAND), "{written}");
 }
 
@@ -205,6 +207,62 @@ fn codex_is_asked_its_version_once_a_run() {
 
     screen.wait_for(&format!("{} 2", crate::directory()));
     assert_eq!(fs::read_to_string(&log).unwrap(), "asked\n");
+}
+
+#[test]
+fn a_codex_slow_to_say_its_version_does_not_hold_harbour_up() {
+    let codex = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(hanging_once(codex.path()));
+    let began = Instant::now();
+
+    screen.press('n');
+
+    screen.wait_for("acme codex ready");
+    assert!(began.elapsed() < deadline());
+}
+
+#[test]
+fn a_codex_that_did_not_say_its_version_in_time_is_asked_again_at_the_next_start() {
+    let codex = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(hanging_once(codex.path()));
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    sleep(VERSION_PATIENCE + FILE_CLOCK_TICK);
+    screen.draw();
+
+    screen.press('n');
+
+    let written = installed(&mut screen, &config(codex.path()));
+    assert!(written.contains(hook::COMMAND), "{written}");
+}
+
+pub(crate) fn installed(screen: &mut Screen, config: &Path) -> String {
+    let until = Instant::now() + 5 * deadline();
+    loop {
+        screen.draw();
+        let written = fs::read_to_string(config).unwrap_or_default();
+        if written.contains(hook::COMMAND) {
+            return written;
+        }
+        assert!(
+            Instant::now() < until,
+            "no hook in {}: {written}",
+            config.display()
+        );
+        sleep(Duration::from_millis(20));
+    }
+}
+
+fn hanging_once(codex: &Path) -> App {
+    let marker = codex.join("hung");
+    let command = vec![
+        "/usr/bin/env".to_string(),
+        format!("ACME_VERSION_HANG_ONCE={}", marker.display()),
+        CODEX_SH.to_string(),
+        "-c".to_string(),
+        "echo 'acme codex ready'; exec sleep 600".to_string(),
+    ];
+    hooked(codex, command)
 }
 
 fn scripted_app(codex: &Path, text: &str) -> App {

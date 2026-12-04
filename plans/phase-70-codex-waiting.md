@@ -138,6 +138,20 @@ No Codex session was run and nothing under the real `~/.codex` was read or writt
   makes a folder under where it was opened.
 - **The install failure shows once a run** and names the command to add by hand and its events.
 
+## Decided in review round 7
+
+- **Codex is asked its version on a thread of its own**, started when the first frame reads the
+  files under the Codex agent; its output is read for 2 s at most. No answer in time, or a Codex
+  that cannot run, is not cached: the next Codex start asks again. A Codex started before the
+  answer comes gets the hook once it comes, its failure said if the message line is free.
+- **A pre-release counts as its release** (`0.157.0-alpha.2` as `0.157.0`).
+- **A failure counts as said only once it shows**: a warning dropped with a refused start or
+  resume is said at the next one.
+- **`harbour config` applies the same gate** and says `NOT_SUPPORTED` for a Codex it adds no hook
+  to, in place of the hand edit.
+- **Status files untouched for 30 days are removed** at each hook run, the smallest sweep, as
+  remembered files age out.
+
 ## Outcome
 
 - **Parked after review round 3**, the 3-round limit, with round 3's two must findings fixed;
@@ -190,6 +204,12 @@ Skipped at the owner's word on 2026-12-04.
   failed before the app changed. Green on their first run against the stubs, the older and
   unparsable versions, the command without `codex`, the Codex that cannot run and the absolute
   `CODEX_HOME` were made red by breaking each, then restored.
+- Review round 7: in `tests/codex_hook/`, the pre-release, the shim's answer, the older shim, the
+  command without `codex` and the month-old status failed against stubs; `tests/config/agent.rs`'s
+  older Codex and `tests/app/`'s slow Codex (blocked 2 s), the timed-out version asked again, and
+  the warning lost with a refused resume failed before the change. Green on their first run, the
+  Codex that does not answer in time, the one that cannot run and the recent status kept were
+  made red by breaking each, then restored.
 
 ## Hurdles
 

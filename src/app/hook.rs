@@ -1,4 +1,6 @@
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::thread;
 
 use super::App;
 use crate::agent::Agent;
@@ -9,8 +11,42 @@ use crate::transcript::Transcript;
 pub(super) struct CodexHooks {
     config: PathBuf,
     statuses: PathBuf,
-    supported: Option<bool>,
+    version: Version,
+    waiting_install: bool,
     told: bool,
+}
+
+enum Version {
+    Unasked,
+    Asking(Receiver<Option<bool>>),
+    Unknown,
+    Known(bool),
+}
+
+impl CodexHooks {
+    fn ask(&mut self, command: &[String]) {
+        let (sent, answer) = mpsc::channel();
+        let command = command.to_vec();
+        thread::spawn(move || sent.send(hook::version_known(&command)));
+        self.version = Version::Asking(answer);
+    }
+
+    fn hear(&mut self) -> bool {
+        let Version::Asking(answer) = &self.version else {
+            return false;
+        };
+        self.version = match answer.try_recv() {
+            Ok(Some(known)) => Version::Known(known),
+            Ok(None) | Err(TryRecvError::Disconnected) => Version::Unknown,
+            Err(TryRecvError::Empty) => return false,
+        };
+        true
+    }
+
+    fn installed(&mut self) -> Option<String> {
+        let failure = hook::install(&self.config).err()?;
+        (!self.told).then(|| hook::not_installed(&failure))
+    }
 }
 
 impl App {
@@ -23,7 +59,8 @@ impl App {
         self.codex_hooks = Some(CodexHooks {
             config,
             statuses,
-            supported: None,
+            version: Version::Unasked,
+            waiting_install: false,
             told: false,
         });
         self
@@ -35,17 +72,56 @@ impl App {
             .codex_hooks
             .as_mut()
             .filter(|_| agent == Agent::Codex)?;
-        if !*hooks
-            .supported
-            .get_or_insert_with(|| hook::supported(command))
+        hooks.hear();
+        match hooks.version {
+            Version::Known(true) => {
+                hooks.waiting_install = false;
+                hooks.installed()
+            }
+            Version::Known(false) => None,
+            Version::Asking(_) => {
+                hooks.waiting_install = true;
+                None
+            }
+            Version::Unasked | Version::Unknown => {
+                hooks.ask(command);
+                hooks.waiting_install = true;
+                None
+            }
+        }
+    }
+
+    pub(super) fn told_codex(&mut self, warning: Option<String>) -> Option<String> {
+        if warning.is_some()
+            && let Some(hooks) = &mut self.codex_hooks
         {
-            return None;
+            hooks.told = true;
         }
-        let failure = hook::install(&hooks.config).err()?;
-        if std::mem::replace(&mut hooks.told, true) {
-            return None;
+        warning
+    }
+
+    pub(super) fn hear_codex_version(&mut self) {
+        let command = &self.command;
+        let Some(hooks) = self
+            .codex_hooks
+            .as_mut()
+            .filter(|_| self.agent == Agent::Codex)
+        else {
+            return;
+        };
+        if matches!(hooks.version, Version::Unasked) {
+            hooks.ask(command);
         }
-        Some(hook::not_installed(&failure))
+        if !hooks.hear() || !std::mem::take(&mut hooks.waiting_install) {
+            return;
+        }
+        if !matches!(hooks.version, Version::Known(true)) {
+            return;
+        }
+        let warning = hooks.installed();
+        if self.failed.is_none() && warning.is_some() {
+            self.failed = self.told_codex(warning);
+        }
     }
 
     pub(super) fn forget_codex_wait(&self, agent: Agent, id: &str) {

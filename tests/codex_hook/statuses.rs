@@ -119,6 +119,37 @@ fn a_fifo_in_place_of_a_status_file_is_not_opened() {
 }
 
 #[test]
+fn a_status_untouched_for_a_month_is_swept_at_the_next_record() {
+    let state = tempfile::tempdir().unwrap();
+    let old = state
+        .path()
+        .join("5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9.json");
+    fs::write(&old, r#"{"event":"Stop"}"#).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&old)
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(31 * 24 * 60 * 60))
+        .unwrap();
+
+    hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
+
+    assert!(!old.exists());
+    assert!(hook::waiting(state.path(), ID, None).is_some());
+}
+
+#[test]
+fn a_recent_status_of_another_session_stays() {
+    let state = tempfile::tempdir().unwrap();
+    let other = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9";
+    hook::record(state.path(), event("PermissionRequest", other).as_bytes());
+
+    hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
+
+    assert!(hook::waiting(state.path(), other, None).is_some());
+}
+
+#[test]
 fn forgetting_a_session_drops_its_wait() {
     let state = tempfile::tempdir().unwrap();
     hook::record(state.path(), event("PermissionRequest", ID).as_bytes());

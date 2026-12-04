@@ -5,8 +5,10 @@ use std::path::{Path, PathBuf};
 use harbour::agent::codex::hook;
 
 mod statuses;
+mod version;
 
-const CODEX_SH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-sh/codex");
+pub(crate) const CODEX_SH: &str =
+    concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-sh/codex");
 #[path = "../support/timing.rs"]
 mod timing;
 
@@ -368,72 +370,6 @@ fn the_message_line_names_the_file_the_reason_and_the_line_to_add_by_hand() {
 }
 
 #[test]
-fn the_codex_version_the_hook_was_checked_against_is_supported() {
-    assert!(hook::supports("codex-cli 0.156.1"));
-}
-
-#[test]
-fn a_newer_codex_is_supported() {
-    assert!(hook::supports("codex-cli 0.157.0"));
-    assert!(hook::supports("codex-cli 0.156.2\n"));
-    assert!(hook::supports("codex-cli 1.0.0"));
-}
-
-#[test]
-fn an_older_codex_is_not_supported() {
-    assert!(!hook::supports("codex-cli 0.156.0"));
-    assert!(!hook::supports("codex-cli 0.99.9"));
-}
-
-#[test]
-fn a_version_that_does_not_parse_is_not_supported() {
-    assert!(!hook::supports(""));
-    assert!(!hook::supports("codex-cli"));
-    assert!(!hook::supports("codex-cli 0.156"));
-    assert!(!hook::supports("codex-cli acme"));
-}
-
-#[test]
-fn the_version_is_asked_of_the_codex_the_card_runs() {
-    let command = words(&[
-        "env",
-        "ACME=1",
-        "/opt/acme/bin/codex",
-        "--model",
-        "acme-1",
-        "fix it",
-    ]);
-
-    assert_eq!(
-        hook::version_command(&command),
-        Some(words(&[
-            "env",
-            "ACME=1",
-            "/opt/acme/bin/codex",
-            "--version"
-        ]))
-    );
-}
-
-#[test]
-fn a_command_without_codex_has_no_version_to_ask() {
-    assert_eq!(
-        hook::version_command(&words(&["/bin/sh", "-c", "acme"])),
-        None
-    );
-}
-
-#[test]
-fn a_supported_codex_is_found_by_running_it() {
-    assert!(hook::supported(&words(&[CODEX_SH, "-c", "acme"])));
-}
-
-#[test]
-fn a_codex_that_cannot_run_is_not_supported() {
-    assert!(!hook::supported(&words(&["/acme/missing/codex"])));
-}
-
-#[test]
 fn a_relative_codex_home_has_no_config_file() {
     assert_eq!(
         hook::config_for(Some("acme-codex".into()), Some("/acme".into())),
@@ -653,7 +589,7 @@ fn command_of<'a>(table: &'a toml::Table, event: &str) -> Option<&'a str> {
         .find(|command| *command == hook::COMMAND)
 }
 
-fn words(words: &[&str]) -> Vec<String> {
+pub(crate) fn words(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| word.to_string()).collect()
 }
 
