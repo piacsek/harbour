@@ -44,6 +44,12 @@ impl App {
         let after = self.keymap.after(key);
         self.prefixing.ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         self.log_prefix(&logged(after));
+        if !matches!(
+            after,
+            After::Act(Action::Mission) | After::Cancel | After::Unknown
+        ) {
+            self.leave_mission();
+        }
         match after {
             After::Act(action) if closed == Some(action) => {}
             After::Act(action) => self.act(action),
@@ -141,6 +147,7 @@ impl App {
     fn act(&mut self, action: Action) {
         match action {
             Action::Zoom => self.zoom(),
+            Action::Mission => self.toggle_mission(),
             Action::Side => self.toggle_side(),
             Action::SwapLeft | Action::SwapRight if self.side_by_side => {
                 self.swapped = action == Action::SwapRight;

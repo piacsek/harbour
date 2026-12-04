@@ -70,6 +70,7 @@ fn the_session_keys_take_a_row_each() {
     assert_eq!(keys(0, 2), ("X", "end and forget"));
     assert_eq!(keys(0, 3), ("C-/ 1‥9", "jump to card (9 = last)"));
     assert_eq!(keys(0, 4), ("C-/ C-/", "previous session"));
+    assert_eq!(keys(0, 5), ("C-/ m", "every session as a tile"));
 }
 
 #[test]
@@ -256,7 +257,7 @@ fn two_columns_stack_each_sides_groups_without_aligning_their_headings() {
 
     assert_eq!(
         lines[11],
-        format!("  C-l    editor, from Claude Code{}OTHER", " ".repeat(9))
+        format!("  ⏎  C-l focus or resume{}OTHER", " ".repeat(18))
     );
 }
 
@@ -303,15 +304,15 @@ fn the_box_is_as_wide_as_its_widest_line_with_a_margin_and_borders() {
 fn one_column_stacks_every_group_in_order() {
     let lines = texts(&lines(&Keymap::default(), ACCENT, ONE_COLUMN));
 
-    assert_eq!(lines.len(), 33);
+    assert_eq!(lines.len(), 34);
     assert_eq!(lines[0], "  SESSIONS");
     assert_eq!(lines[1], "  n      start a session");
-    assert_eq!(lines[6], "");
-    assert_eq!(lines[7], "  MOVE");
-    assert_eq!(lines[15], "  LAYOUT");
-    assert_eq!(lines[21], "  FIND & EDIT");
-    assert_eq!(lines[26], "  OTHER");
-    assert_eq!(lines[30], "  q      quit (asks if busy)");
+    assert_eq!(lines[7], "");
+    assert_eq!(lines[8], "  MOVE");
+    assert_eq!(lines[16], "  LAYOUT");
+    assert_eq!(lines[22], "  FIND & EDIT");
+    assert_eq!(lines[27], "  OTHER");
+    assert_eq!(lines[31], "  q      quit (asks if busy)");
 }
 
 #[test]
@@ -319,7 +320,7 @@ fn a_key_after_the_prefix_is_bold_in_the_accent() {
     let lines = lines(&Keymap::default(), ACCENT, ONE_COLUMN);
 
     assert_eq!(
-        styled(&lines[16], "z"),
+        styled(&lines[17], "z"),
         Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)
     );
 }
@@ -329,7 +330,7 @@ fn a_key_pressed_alone_is_plain_bold() {
     let lines = lines(&Keymap::default(), ACCENT, ONE_COLUMN);
 
     assert_eq!(
-        styled(&lines[8], "j k"),
+        styled(&lines[9], "j k"),
         Style::default().add_modifier(Modifier::BOLD)
     );
 }

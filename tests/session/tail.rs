@@ -1,0 +1,85 @@
+use std::time::Instant;
+
+use harbour::session::{Role, Session, Transport};
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+
+use crate::wait_for;
+
+#[test]
+fn the_tail_shows_the_rows_up_to_the_last_with_text() {
+    let session = piped(
+        "printf 'acme 1\\nacme 2\\nacme 3\\nacme 4\\n'; sleep 5",
+        10,
+        20,
+    );
+    wait_for(&session, "acme 4");
+
+    let rows = tail(&session, 20, 2);
+
+    assert_eq!(rows[0], "acme 3");
+    assert_eq!(rows[1], "acme 4");
+}
+
+#[test]
+fn a_tail_taller_than_the_text_starts_at_the_top() {
+    let session = piped("printf 'acme 1\\nacme 2\\n'; sleep 5", 10, 20);
+    wait_for(&session, "acme 2");
+
+    let rows = tail(&session, 20, 4);
+
+    assert_eq!(rows[0], "acme 1");
+    assert_eq!(rows[1], "acme 2");
+    assert_eq!(rows[2], "");
+}
+
+#[test]
+fn the_tail_keeps_the_left_columns() {
+    let session = piped("printf 'acme 0123456789\\n'; sleep 5", 10, 20);
+    wait_for(&session, "acme 0123456789");
+
+    let rows = tail(&session, 6, 1);
+
+    assert_eq!(rows[0], "acme 0");
+}
+
+#[test]
+fn a_wide_character_cut_by_the_right_edge_is_a_space() {
+    let session = piped("printf 'ab修复\\n'; sleep 5", 10, 20);
+    wait_for(&session, "ab修");
+
+    let mut buffer = Buffer::empty(Rect::new(0, 0, 3, 1));
+    session.draw_tail(buffer.area, &mut buffer, Instant::now());
+
+    assert_eq!(buffer[(0, 0)].symbol(), "a");
+    assert_eq!(buffer[(1, 0)].symbol(), "b");
+    assert_eq!(buffer[(2, 0)].symbol(), " ");
+}
+
+fn tail(session: &Session, width: u16, height: u16) -> Vec<String> {
+    let area = Rect::new(2, 1, width, height);
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width + 4, height + 2));
+    session.draw_tail(area, &mut buffer, Instant::now());
+    (area.top()..area.bottom())
+        .map(|y| {
+            (area.left()..area.right())
+                .map(|x| buffer[(x, y)].symbol())
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect()
+}
+
+fn piped(script: &str, rows: u16, cols: u16) -> Session {
+    let command = ["/bin/sh".to_string(), "-c".into(), script.into()];
+    Session::start(
+        Transport::Pipes,
+        Role::Agent,
+        &command,
+        &std::env::temp_dir(),
+        rows,
+        cols,
+    )
+    .unwrap()
+}

@@ -50,6 +50,7 @@ impl App {
         self.log_changes();
         self.settle_side();
         self.settle_zoom();
+        self.settle_mission();
         let (sidebar, pane) = self.areas(frame.area());
         self.sidebar = sidebar;
         let notes: Vec<Option<Ended>> = self
@@ -72,6 +73,12 @@ impl App {
         );
         if let Some(summary) = &mut self.summary {
             summary.publish(counts);
+        }
+        if self.draw_mission(frame, now) {
+            self.sidebar = Rect::default();
+            self.shown_pane = Rect::default();
+            (self.cursor, self.shape) = (None, 0);
+            return;
         }
         let title = state::sidebar_title(
             counts,
