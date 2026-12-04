@@ -78,6 +78,11 @@ are.
   (` ●1 sidebar order ` at 18 columns with 12 working); it now shows only beside the title as
   drawn (`tests/mission.rs` red first). Its two nits were fixed: the live tile numbers became a
   known limit, and the `tests/AGENTS.md` entry names the order and the mark.
+- Review round 2 found one should, fixed: the prefix then a digit still jumped in the sidebar's
+  order from Mission Control; it now opens the tile shown with that number, 9 the last
+  (`tests/app/mission_order.rs` red first). Its nit was fixed: two tests now wait for the whole
+  line they assert. Enter, `hjkl`, the footer and leaving were checked and count in the shown
+  order or need no tile number.
 
 ## Hurdles
 

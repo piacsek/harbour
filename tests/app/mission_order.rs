@@ -48,7 +48,7 @@ fn a_digit_selects_the_tile_shown_with_its_number() {
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
     screen.type_text("hi\r");
 
-    let shown = screen.wait_for("acme agent 3 got:");
+    let shown = screen.wait_for("acme agent 3 got: hi");
     assert!(shown.contains("acme agent 3 got: hi"), "{shown}");
 }
 
@@ -65,7 +65,7 @@ fn the_selection_stays_on_its_session_when_another_starts_waiting() {
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
     screen.type_text("hi\r");
 
-    let shown = screen.wait_for("acme agent 1 got:");
+    let shown = screen.wait_for("acme agent 1 got: hi");
     assert!(shown.contains("acme agent 1 got: hi"), "{shown}");
 }
 
@@ -116,6 +116,22 @@ fn s_again_puts_the_waiting_sessions_first() {
         shown.contains(&label(1, State::Blocked, "acme-home 3")),
         "{shown}"
     );
+}
+
+#[test]
+fn the_prefix_then_a_digit_opens_the_tile_shown_with_that_number() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    wait(scratch.path(), 3);
+    mission(&mut screen);
+    screen.wait_for(&label(1, State::Blocked, "acme-home 3"));
+
+    screen.prefixed('1');
+    screen.type_text("hi\r");
+
+    let shown = screen.wait_for("acme agent 3 got: hi");
+    assert!(shown.contains("acme agent 3 got: hi"), "{shown}");
 }
 
 fn sessions(scratch: &Path, count: usize) -> Screen {

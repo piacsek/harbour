@@ -30,7 +30,17 @@ impl App {
         }
     }
 
-    fn shown(&self) -> Vec<usize> {
+    pub(super) fn jump_tile(&mut self, shown: &[usize], position: usize) {
+        let tile = match position {
+            9 => shown.len().saturating_sub(1),
+            position => position - 1,
+        };
+        if let Some(index) = shown.get(tile) {
+            self.jump(*index);
+        }
+    }
+
+    pub(super) fn shown(&self) -> Vec<usize> {
         let waits: Vec<_> = self
             .sessions
             .iter()
