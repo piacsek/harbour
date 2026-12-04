@@ -28,12 +28,15 @@ use crate::{
 const ANSWER: &str = "acme answer: the retry waits on its clock";
 const BOX_PROMPT: &str = "> acme prompt";
 const BOX_STATUS: &str = "? for acme shortcuts";
-const BOXED: &str = "printf '\\n\\n╭───────────────────╮\\n│ > acme prompt     │\\n\\
-                     ╰───────────────────╯\\n  ? for acme shortcuts\\033[1;1H\\
-                     acme answer: the retry waits on its clock'; exec sleep 600";
+const BOXED: &str = concat!(
+    "exec '",
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/boxed-agent.sh'"
+);
 
 #[test]
 fn a_claude_code_tile_ends_above_its_input_box() {
+    needs_a_terminal();
     let mut screen = Screen::new(script(BOXED));
     screen.press('n');
     screen.wait_for(BOX_PROMPT);
@@ -48,6 +51,7 @@ fn a_claude_code_tile_ends_above_its_input_box() {
 
 #[test]
 fn a_codex_tile_keeps_the_screens_last_rows_whatever_they_draw() {
+    needs_a_terminal();
     let codex = tempfile::tempdir().unwrap();
     let app = App::new(script(BOXED))
         .with_agent(Agent::Codex)
@@ -65,6 +69,7 @@ fn a_codex_tile_keeps_the_screens_last_rows_whatever_they_draw() {
 
 #[test]
 fn a_zoomed_claude_code_tile_shows_its_input_box() {
+    needs_a_terminal();
     let mut screen = Screen::new(script(BOXED));
     screen.press('n');
     screen.wait_for(BOX_PROMPT);

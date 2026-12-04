@@ -26,9 +26,15 @@ ends on the rows just above that box (#286).
   with no box found, or any other agent, the screen's last rows as before; a zoomed session is
   never cropped.
 - Mine: the box is found from the bottom up: the lowest row that is a top border (its text,
-  trimmed, starting with `╭` or made only of `─`) with a prompt row right under it (its text,
-  trimmed and without a leading `│`, starting with `>` or `❯`). The tile then shows the rows
-  above that border, up to the last holding text, as phase 63 decided for the whole screen.
+  trimmed, `╭` then `─` then `╮`, or made only of `─`) with a prompt row right under it (its
+  text, trimmed and without a leading `│`, starting with `>`, `❯`, `!` for bash mode or `#` for
+  memory mode). The tile then shows the rows above that border, up to the last holding text, as
+  phase 63 decided for the whole screen.
+- Mine, after review round 1: a waiting Claude Code replaces the box with its permission prompt,
+  and an older rule above a `>` line of tool output looked like a box. A pair counts only when
+  the top border spans at least 3/4 of the screen's width, a bottom border as wide (`╰` then
+  `─` then `╯`, or `─` alone) follows below the prompt, and at most 4 rows holding text sit
+  under that bottom border (Claude Code's status lines).
 - Mine: a box cut by the screen's top (its top border scrolled off) is not found, so the tile
   falls back to the last rows; cropping above it would leave the tile empty.
 - Mine: a box found on the screen's first rows leaves the tile empty: nothing was drawn above it.
@@ -39,6 +45,8 @@ ends on the rows just above that box (#286).
 | --- | --- | --- |
 | Claude Code | work, then the input box and its status lines | the rows above the box, up to the last with text |
 | Claude Code | no input box (a permission prompt, a crash) | the last rows, as before |
+| Claude Code | a rule and a `>` line in tool output above a permission prompt | the last rows, as before |
+| Claude Code | a narrow rule, no bottom border, or over 4 rows under the box | the last rows, as before |
 | Claude Code | the box cut by the screen's top | the last rows, as before |
 | Claude Code | the box on the first rows | empty |
 | Codex or another agent | anything, a box too | the last rows, as before |
@@ -66,9 +74,18 @@ are drawn as phase 63 draws them; no sidebar shows in Mission Control.
   Codex and zoomed tiles' tests and the e2e were green on their first run: the Codex and zoomed
   ones went red with the crop applied to every agent and to the zoom, the e2e with the crop
   given to Codex instead of Claude Code; each was restored.
+- Review round 1 found one should and four nits. Fixed: a waiting tile's permission prompt was
+  cropped away when an older rule and a `>` line of tool output above it looked like a box (now
+  the width, bottom border and status rows checks above); the app tests' box printed a stray
+  backslash (they now run `tests/fixtures/boxed-agent.sh`, a box as wide as the terminal);
+  bash and memory mode prompts were never cropped; the known-limits entry lacked the file's
+  format. Each fix to `src/` went red first: `tests/input_box.rs` against the old matching, a
+  new `tests/session/tail.rs` test with the width passed as 0, the app tests and the e2e with
+  the crop given to Codex.
 - `docs/known-limits.md` names the layout this reads; the demo draws no input box, so
   `docs/mission-control.png` is unchanged.
 
 ## Hurdles
 
 - `tooling` the `input_box` table pushed `tests/mission.rs` past the 700-line limit of `tests/source_size.rs`, so it moved to `tests/input_box.rs` → code
+- `test-seam` the e2e `PATH` has no `sed` or `cut`, and macOS `sh` mangles a multibyte character appended to a variable, so the box fixture draws its rule with a `printf` loop → code

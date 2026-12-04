@@ -250,7 +250,7 @@ impl Session {
         area: Rect,
         buffer: &mut Buffer,
         now: Instant,
-        end: impl FnOnce(&[String]) -> Option<usize>,
+        end: impl FnOnce(&[String], u16) -> Option<usize>,
     ) {
         let mut parser = self.parser.lock().unwrap();
         let (rows, cols) = parser.screen().size();
@@ -261,7 +261,7 @@ impl Session {
             let (rows, cols) = screen.size();
             whole = Buffer::empty(Rect::new(0, 0, cols, rows));
             let texts: Vec<String> = screen.rows(0, cols).collect();
-            let end = end(&texts).unwrap_or(texts.len());
+            let end = end(&texts, cols).unwrap_or(texts.len());
             used = texts
                 .iter()
                 .take(end)

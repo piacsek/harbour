@@ -349,9 +349,9 @@ impl App {
                     cursor = (None, 0);
                 }
             }
-            Some(session) => session.draw_tail(inside, frame.buffer_mut(), now, |rows| {
+            Some(session) => session.draw_tail(inside, frame.buffer_mut(), now, |rows, width| {
                 (entry.agent == Agent::ClaudeCode)
-                    .then(|| input_box(rows))
+                    .then(|| input_box(rows, width))
                     .flatten()
             }),
             None => frame.render_widget(

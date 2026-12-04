@@ -49,7 +49,7 @@ fn a_wide_character_cut_by_the_right_edge_is_a_space() {
     wait_for(&session, "ab修");
 
     let mut buffer = Buffer::empty(Rect::new(0, 0, 3, 1));
-    session.draw_tail(buffer.area, &mut buffer, Instant::now(), |_| None);
+    session.draw_tail(buffer.area, &mut buffer, Instant::now(), |_, _| None);
 
     assert_eq!(buffer[(0, 0)].symbol(), "a");
     assert_eq!(buffer[(1, 0)].symbol(), "b");
@@ -71,7 +71,7 @@ fn a_tail_drawn_from_an_update_taller_than_the_shrunk_screen_shows_its_last_rows
 
     session.resize(4, 20);
     let mut buffer = Buffer::empty(Rect::new(0, 0, 20, 3));
-    session.draw_tail(buffer.area, &mut buffer, before, |_| None);
+    session.draw_tail(buffer.area, &mut buffer, before, |_, _| None);
 
     let last: String = (0..20).map(|x| buffer[(x, 2)].symbol()).collect();
     assert_eq!(last.trim_end(), "acme bottom");
@@ -86,7 +86,7 @@ fn the_tail_ends_on_the_last_row_with_text_above_where_it_is_told_to_stop() {
     );
     wait_for(&session, "acme under");
 
-    let rows = tail_above(&session, 20, 2, |rows| {
+    let rows = tail_above(&session, 20, 2, |rows, _| {
         rows.iter().position(|row| row.starts_with("acme box"))
     });
 
@@ -99,21 +99,32 @@ fn a_tail_told_to_stop_at_the_first_row_is_empty() {
     let session = piped("printf 'acme box\\nacme under\\n'; sleep 5", 10, 20);
     wait_for(&session, "acme under");
 
-    let rows = tail_above(&session, 20, 2, |_| Some(0));
+    let rows = tail_above(&session, 20, 2, |_, _| Some(0));
 
     assert_eq!(rows[0], "");
     assert_eq!(rows[1], "");
 }
 
+#[test]
+fn where_the_tail_stops_is_told_the_screens_width() {
+    let session = piped("printf 'acme 1\\nacme box\\n'; sleep 5", 10, 24);
+    wait_for(&session, "acme box");
+
+    let rows = tail_above(&session, 20, 2, |_, width| (width == 24).then_some(1));
+
+    assert_eq!(rows[0], "acme 1");
+    assert_eq!(rows[1], "");
+}
+
 fn tail(session: &Session, width: u16, height: u16) -> Vec<String> {
-    tail_above(session, width, height, |_| None)
+    tail_above(session, width, height, |_, _| None)
 }
 
 fn tail_above(
     session: &Session,
     width: u16,
     height: u16,
-    end: impl FnOnce(&[String]) -> Option<usize>,
+    end: impl FnOnce(&[String], u16) -> Option<usize>,
 ) -> Vec<String> {
     let area = Rect::new(2, 1, width, height);
     let mut buffer = Buffer::empty(Rect::new(0, 0, width + 4, height + 2));
