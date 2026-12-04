@@ -108,4 +108,4 @@ A CJK title never reaches this row: it holds only keys and fixed words.
 
 ## Hurdles
 
-- none recorded
+- `process` with only the touched test targets run locally, `cards::the_demo_shows_the_version_on_the_sidebars_bottom_border` in `tests/e2e/`, which read `help` on the bottom border, failed only in CI's first run; it now reads the version under the bar → none
