@@ -156,7 +156,11 @@ fn the_way_to_the_help_is_left_out_when_the_sidebar_cannot_hold_it_whole() {
 
     let border = bottom(&region(&shown, 0, 15));
     assert_eq!(border.chars().count(), 15, "{shown}");
-    assert!(!border.contains("help"), "{shown}");
+    assert_eq!(
+        border.trim_matches(drawn),
+        format!(" {} ", built()),
+        "{shown}"
+    );
 }
 
 #[test]

@@ -319,11 +319,14 @@ fn the_sidebar_titles_icon_is_in_the_accent() {
     let registry = tempfile::tempdir().unwrap();
     let mut screen =
         showing(App::new(registered(registry.path(), "busy")).with_accent(Color::Magenta));
+    screen.press('n');
+    screen.wait_for("acme agent registered");
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
-    screen.draw();
+    screen.wait_for_unfocused(&sidebar_name());
 
-    assert_eq!(screen.cell(2, 0).symbol(), "≈");
     assert_eq!(screen.cell(2, 0).fg, Color::Magenta);
+    assert_ne!(screen.cell(4, 0).fg, Color::Magenta);
 }
 
 #[test]

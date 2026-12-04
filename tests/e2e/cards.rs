@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use harbour::facts::{self, Colors, Kind};
+use harbour::footer;
 use harbour::memory::{Memory, Remembered};
 use harbour::tui::SESSION_COMMAND;
 
@@ -216,6 +217,22 @@ fn a_stopped_card_left_alone_longer_than_the_tidy_variable_is_gone_at_start() {
     let shown = tidied.wait_for_screen("The first one");
     assert!(!shown.contains("The second one"), "{shown}");
     assert_eq!(memory.recall().len(), 1);
+}
+
+#[test]
+#[ignore]
+fn the_demo_shows_the_version_on_the_sidebars_bottom_border() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("demo-version", 160, 36);
+
+    server.run(home.path(), &[], &["--demo"]);
+
+    let version = format!(" {} ", footer::version(env!("CARGO_PKG_VERSION")));
+    let screen = server.wait_until("the version on the bottom border", |screen| {
+        screen.lines().last().unwrap_or_default().contains(&version)
+    });
+    let bottom = screen.lines().last().unwrap_or_default();
+    assert!(in_order(bottom, &["help", &version]), "{screen}");
 }
 
 #[test]

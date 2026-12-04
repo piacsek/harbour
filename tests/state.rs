@@ -194,6 +194,21 @@ fn the_narrowest_sidebar_title_drops_the_icon_before_cutting_a_count() {
 }
 
 #[test]
+fn a_sidebar_title_drops_the_icon_to_keep_four_counts_past_nine() {
+    let line = sidebar_title(past_nine(), 17, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ●10 ◉10 ○10 ·10 ");
+    assert!(line.width() <= 17);
+}
+
+#[test]
+fn the_narrowest_sidebar_title_keeps_four_counts_past_nine_packed_without_the_icon() {
+    let line = sidebar_title(past_nine(), 13, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ●10 ◉10 ○10 ·10 ");
+}
+
+#[test]
 fn a_sidebar_title_too_narrow_for_the_name_keeps_the_icon() {
     let line = sidebar_title(Counts::default(), 5, false, Color::Cyan);
 
@@ -255,5 +270,14 @@ fn four() -> Counts {
         blocked: 2,
         idle: 3,
         unknown: 4,
+    }
+}
+
+fn past_nine() -> Counts {
+    Counts {
+        working: 10,
+        blocked: 10,
+        idle: 10,
+        unknown: 10,
     }
 }
