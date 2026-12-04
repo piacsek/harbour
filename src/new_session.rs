@@ -36,9 +36,12 @@ pub struct Form<'a> {
     pub folder: &'a str,
 }
 
-pub fn checkout(success: bool, stdout: &str) -> Checkout {
-    if !success {
+pub fn checkout(success: bool, stdout: &str, stderr: &str) -> Checkout {
+    if !success && stderr.contains("not a git repository") {
         return Checkout::NotRepository;
+    }
+    if !success {
+        return Checkout::Unreadable;
     }
     let mut lines = stdout.lines();
     let Some(head) = lines.next().and_then(|line| line.strip_prefix("## ")) else {

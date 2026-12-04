@@ -35,7 +35,7 @@ impl Config {
                     .any(|word| claude::chooses_a_conversation(word))
     }
 
-    pub(super) fn agent_note(&self) -> Option<String> {
+    pub fn agent_note(&self) -> Option<String> {
         (!self.left_agent.is_empty())
             .then(|| format!("agent: ignored ({}); {LEFT}", self.left_agent.join(", ")))
     }

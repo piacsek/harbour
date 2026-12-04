@@ -451,6 +451,22 @@ fn the_openai_icon_from_the_file_leads_the_codex_name_in_the_pane_border() {
 
 #[test]
 #[ignore]
+fn an_agent_line_left_in_the_file_is_said_to_be_ignored_once_the_interface_opens() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "agent = \"codex\"\n");
+    let server = Server::start("config-old-agent", 200, 20);
+
+    server.run(home.path(), &[], &[]);
+
+    let screen = server.wait_for_screen("agent: ignored (the file's agent line)");
+    assert!(
+        screen.contains("agent: ignored (the file's agent line)"),
+        "{screen}"
+    );
+}
+
+#[test]
+#[ignore]
 fn the_clawd_icon_from_the_file_leads_the_claude_name_in_the_pane_border() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "nerd_font = true\nclaude_icon = \"clawd\"\n");

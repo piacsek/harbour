@@ -230,7 +230,8 @@ fn git_runs_in_the_directory_shown() {
 
 #[test]
 fn a_directory_outside_a_repository_says_so() {
-    let mut screen = started(both().with_git(script("exit 128")));
+    let mut screen =
+        started(both().with_git(script("echo 'fatal: not a git repository' >&2; exit 128")));
 
     screen.press('n');
 
@@ -312,6 +313,7 @@ fn enter_gives_the_new_session_the_focus() {
     screen.wait_for(new_session::TITLE);
     screen.press('l');
     screen.wait_for(&format!("{} 1", directory()));
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
     screen.press('n');
     screen.wait_for(new_session::TITLE);
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
@@ -399,6 +401,40 @@ fn a_screen_too_narrow_for_the_box_opens_no_window() {
 }
 
 #[test]
+fn a_screen_shrunk_too_narrow_for_the_box_closes_the_window() {
+    let mut screen = started(both());
+    screen.press('n');
+    screen.wait_for(new_session::TITLE);
+
+    screen.resize(6, 20);
+    screen.resize(120, 20);
+
+    let shown = screen.draw();
+    assert!(!shown.contains(new_session::TITLE), "{shown}");
+}
+
+#[test]
+fn l_without_a_picker_gives_the_new_session_the_focus() {
+    crate::needs_a_terminal();
+    let app = App::new(crate::reading_agent())
+        .with_agents(vec![
+            (Agent::ClaudeCode, crate::reading_agent()),
+            (Agent::Codex, codex()),
+        ])
+        .with_git(script("exec sleep 600"));
+    let mut screen = Screen::of(app);
+    screen.press('n');
+    screen.wait_for(new_session::TITLE);
+    screen.press('l');
+    screen.wait_for(&format!("{} 1", directory()));
+
+    screen.type_text("hello\r");
+
+    let shown = screen.wait_for("acme agent got: hello");
+    assert!(shown.contains("acme agent got: hello"), "{shown}");
+}
+
+#[test]
 fn a_key_with_ctrl_held_does_nothing_in_the_window() {
     let mut screen = Screen::of(both());
     screen.press('n');
@@ -423,6 +459,7 @@ fn started(app: App) -> Screen {
     screen.wait_for(new_session::TITLE);
     screen.press('l');
     screen.wait_for(&format!("{} 1", directory()));
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
     screen
 }
 

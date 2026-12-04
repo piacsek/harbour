@@ -56,6 +56,7 @@ pub fn run(config: Config) -> io::Result<()> {
     let codex = agents.iter().any(|(agent, _)| *agent == Agent::Codex);
     let mut app = App::new(config.command_for(Agent::ClaudeCode))
         .with_agents(agents)
+        .with_notice(config.agent_note())
         .with_agent_place(summary::directory_from_env().map(|dir| dir.with_file_name("agent")))
         .with_picker(dir_picker(&config))
         .with_editor(Program::command(config.editor().value.clone()))
@@ -103,10 +104,13 @@ pub fn run(config: Config) -> io::Result<()> {
         app = app.with_summary(summary);
     }
     for agent in [Agent::ClaudeCode, Agent::Codex] {
-        if (agent == Agent::ClaudeCode || codex)
-            && let Some(memory) = remembered(agent)
-        {
+        let Some(memory) = remembered(agent) else {
+            continue;
+        };
+        if agent == Agent::ClaudeCode || codex {
             app = app.with_memory_of(agent, memory);
+        } else if !memory.recall().is_empty() {
+            app = app.with_a_memory_left_out();
         }
     }
     if let Some(dir) = handoff::directory_from_env() {

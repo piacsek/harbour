@@ -8,7 +8,7 @@ use ratatui::text::Line;
 #[test]
 fn a_clean_checkout_reads_its_branch() {
     assert_eq!(
-        new_session::checkout(true, "## main...origin/main\n"),
+        new_session::checkout(true, "## main...origin/main\n", ""),
         Checkout::Clean("main".to_string())
     );
 }
@@ -16,7 +16,7 @@ fn a_clean_checkout_reads_its_branch() {
 #[test]
 fn a_checkout_with_any_line_after_the_branch_is_changed() {
     assert_eq!(
-        new_session::checkout(true, "## fix-retry\n M src/lib.rs\n"),
+        new_session::checkout(true, "## fix-retry\n M src/lib.rs\n", ""),
         Checkout::Changed("fix-retry".to_string())
     );
 }
@@ -24,7 +24,7 @@ fn a_checkout_with_any_line_after_the_branch_is_changed() {
 #[test]
 fn an_untracked_file_counts_as_changed() {
     assert_eq!(
-        new_session::checkout(true, "## main\n?? notes.md\n"),
+        new_session::checkout(true, "## main\n?? notes.md\n", ""),
         Checkout::Changed("main".to_string())
     );
 }
@@ -32,7 +32,7 @@ fn an_untracked_file_counts_as_changed() {
 #[test]
 fn a_repository_without_commits_reads_its_branch() {
     assert_eq!(
-        new_session::checkout(true, "## No commits yet on main\n"),
+        new_session::checkout(true, "## No commits yet on main\n", ""),
         Checkout::Clean("main".to_string())
     );
 }
@@ -40,19 +40,38 @@ fn a_repository_without_commits_reads_its_branch() {
 #[test]
 fn a_detached_head_reads_detached() {
     assert_eq!(
-        new_session::checkout(true, "## HEAD (no branch)\n"),
+        new_session::checkout(true, "## HEAD (no branch)\n", ""),
         Checkout::Clean("detached".to_string())
     );
 }
 
 #[test]
-fn git_failing_means_not_a_repository() {
-    assert_eq!(new_session::checkout(false, ""), Checkout::NotRepository);
+fn git_saying_it_is_not_a_repository_means_not_a_repository() {
+    assert_eq!(
+        new_session::checkout(
+            false,
+            "",
+            "fatal: not a git repository (or any of the parent directories): .git\n"
+        ),
+        Checkout::NotRepository
+    );
+}
+
+#[test]
+fn git_failing_for_another_reason_is_unreadable() {
+    assert_eq!(
+        new_session::checkout(
+            false,
+            "",
+            "fatal: detected dubious ownership in repository\n"
+        ),
+        Checkout::Unreadable
+    );
 }
 
 #[test]
 fn an_answer_without_a_branch_line_is_unreadable() {
-    assert_eq!(new_session::checkout(true, ""), Checkout::Unreadable);
+    assert_eq!(new_session::checkout(true, "", ""), Checkout::Unreadable);
 }
 
 #[test]

@@ -78,6 +78,13 @@ on `PATH`, `n` opens the picker as before. The `agent` setting and `HARBOUR_AGEN
 - `u` reports Claude Code's usage, run from Claude Code's command; with Codex alone on `PATH` it
   says `Codex has no usage report` (review round 1).
 - Enter in the window focuses the new session's pane, as a pick from the picker does (round 1).
+- Round 3: a resize that leaves no room closes the window; `l` from the window with no picker
+  (or the default fzf missing) focuses the new pane, while `n` with one agent keeps main's
+  behaviour of leaving the focus on the sidebar; positions are not saved while Codex's memory
+  holds conversations but Codex is not on `PATH`; `not a git repository` shows only when git's
+  stderr says so (git run with `LC_ALL=C`), other failures leave the line blank; the `agent`
+  note shows once on the message line at start; an option value naming an agent's path is a
+  known limit, no option parser.
 - After merging #308 (Codex's hook): the hook is asked about and installed only while Codex is
   on `PATH`, with Codex's own command (`command_for`), and `harbour config` prints its hook line
   under the same condition, in place of "under the Codex agent".
@@ -147,3 +154,4 @@ on `PATH`, `n` opens the picker as before. The `agent` setting and `HARBOUR_AGEN
 - `review-loop` Round 1 found that recalled cards were capped and ordered per agent, losing a mixed order across a restart → code
 - `review-loop` Round 2 found the window still swallowing paste and clicks meant for the picker opened from it, and an old `agent` line on a wrapper naming no agent switching to Claude Code without a word → code
 - `process` Merging #308 after its review met the removed `agent` setting in its hook's checks, its `harbour config` line, its tests and its guide entries, all moved to "Codex on `PATH`" → code
+- `test-seam` The positions left unsaved while Codex's memory is left out are tested in process (`with_a_memory_left_out`); the wiring in `src/tui.rs` that decides it has no test of its own → none

@@ -74,6 +74,11 @@ impl App {
         self
     }
 
+    pub fn with_notice(mut self, notice: Option<String>) -> App {
+        self.failed = notice;
+        self
+    }
+
     pub fn with_git(mut self, program: Vec<String>) -> App {
         self.new_session.git = program;
         self
@@ -173,7 +178,11 @@ impl App {
             }
             KeyCode::Char('l') | KeyCode::Right => {
                 let agent = self.new_session.agents[open.chosen].0;
+                let before = self.started;
                 self.pick_or_start(agent);
+                if self.started > before {
+                    self.pane_focused = true;
+                }
             }
             _ => {}
         }
@@ -258,7 +267,7 @@ impl App {
         }
     }
 
-    pub(super) fn draw_new_session(&self, frame: &mut Frame) -> bool {
+    pub(super) fn draw_new_session(&mut self, frame: &mut Frame) -> bool {
         let Some(open) = self
             .new_session
             .open
@@ -269,6 +278,7 @@ impl App {
         };
         let screen = frame.area();
         let Some((width, height)) = box_size(screen) else {
+            self.new_session.open = None;
             return false;
         };
         let area = screen.centered(Constraint::Length(width), Constraint::Length(height));
@@ -329,13 +339,14 @@ fn read_checkout(git: &[String], directory: &Path) -> Arc<OnceLock<Checkout>> {
             .args(arguments)
             .args(["--no-optional-locks", "status", "--porcelain", "--branch"])
             .current_dir(&directory)
+            .env("LC_ALL", "C")
             .stdin(Stdio::null())
-            .stderr(Stdio::null())
             .output();
         let _ = answer.set(match read {
             Ok(output) => new_session::checkout(
                 output.status.success(),
                 &String::from_utf8_lossy(&output.stdout),
+                &String::from_utf8_lossy(&output.stderr),
             ),
             Err(_) => Checkout::Unreadable,
         });

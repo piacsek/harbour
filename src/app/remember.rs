@@ -43,6 +43,11 @@ impl App {
         self.with_memory_of(Agent::ClaudeCode, memory)
     }
 
+    pub fn with_a_memory_left_out(mut self) -> App {
+        self.memory_left_out = true;
+        self
+    }
+
     pub fn with_memory_of(mut self, agent: Agent, memory: Memory) -> App {
         self.memories.push((agent, memory));
         self
@@ -123,6 +128,9 @@ impl App {
     }
 
     pub(super) fn keep_positions(&mut self) {
+        if self.memory_left_out {
+            return;
+        }
         for (index, entry) in self.sessions.iter_mut().enumerate() {
             let (Some(id), Some(memory)) =
                 (&entry.remembered, memory_in(&self.memories, entry.agent))

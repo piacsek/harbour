@@ -173,6 +173,25 @@ fn two_stopped_cards_swapped_come_back_in_the_new_order() {
 }
 
 #[test]
+fn a_move_while_another_agents_memory_is_left_out_saves_no_position() {
+    let scratch = Scratch::new();
+    scratch.remember(ID, TITLE, 0);
+    remember(&scratch, OTHER_ID, OTHER_TITLE, "acme-web", 1);
+    let app = App::new(script("exec sleep 600"))
+        .with_memory(scratch.memory())
+        .with_a_memory_left_out();
+    let mut screen = Screen::of(app);
+    screen.wait_for(TITLE);
+    screen.wait_for(OTHER_TITLE);
+
+    screen.key(KeyCode::Char('J'), KeyModifiers::SHIFT);
+
+    let recalled = scratch.memory().recall();
+    assert_eq!(recalled[0].session_id, ID);
+    assert_eq!(recalled[1].session_id, OTHER_ID);
+}
+
+#[test]
 fn a_moved_card_whose_file_was_forgotten_writes_no_file_back() {
     let scratch = Scratch::new();
     scratch.remember(ID, TITLE, 0);
