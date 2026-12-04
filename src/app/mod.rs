@@ -27,6 +27,7 @@ mod side;
 mod split;
 mod start;
 mod tidy;
+mod update;
 mod usage;
 mod zoom;
 
@@ -129,6 +130,7 @@ pub struct App {
     tidied_at: Option<Instant>,
     tidy_clock: Box<dyn Fn() -> SystemTime>,
     transcript_paths: HashMap<String, PathBuf>,
+    update: crate::update::Update,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -288,6 +290,7 @@ impl App {
             tidied_at: None,
             tidy_clock: Box::new(SystemTime::now),
             transcript_paths: HashMap::new(),
+            update: Default::default(),
         }
     }
 

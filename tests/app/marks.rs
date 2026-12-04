@@ -3,6 +3,7 @@ use harbour::app::App;
 use harbour::editor::Program;
 use harbour::footer;
 use harbour::keymap::{Action, Keymap};
+use harbour::update::Update;
 use ratatui::style::{Color, Modifier};
 
 use crate::side::{agent, editor, side};
@@ -105,6 +106,25 @@ fn the_sidebar_shows_the_version_at_the_right_of_its_bottom_border() {
         before_corner(&bottom(&region(&shown, 0, 40))).ends_with(&format!(" {} ", built())),
         "{shown}"
     );
+}
+
+#[test]
+fn a_newer_release_shows_on_the_sidebars_bottom_border_in_the_accent() {
+    let mut screen = started(
+        App::new(reading_agent())
+            .with_accent(Color::Magenta)
+            .with_update(Update::ready("0.42.0")),
+    );
+
+    let shown = screen.draw();
+
+    let newer = format!(" {} \u{2191} ", footer::version("0.42.0"));
+    assert!(
+        before_corner(&bottom(&region(&shown, 0, 40))).ends_with(&newer),
+        "{shown}"
+    );
+    assert_eq!(screen.cell(37, 19).symbol(), "\u{2191}");
+    assert_eq!(screen.cell(37, 19).fg, Color::Magenta);
 }
 
 #[test]

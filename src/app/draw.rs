@@ -104,7 +104,9 @@ impl App {
             Some(mark) => vec![mark],
             None => footer::fitted(
                 self.help_hint().filter(|_| hint_bar.is_none()),
-                footer::version(env!("CARGO_PKG_VERSION")),
+                footer::version(self.update.available().unwrap_or(env!("CARGO_PKG_VERSION"))),
+                self.update.available().is_some(),
+                self.accent,
                 usize::from(room),
             ),
         };

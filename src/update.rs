@@ -93,6 +93,10 @@ fn keep(cache: &Path, tag: &str, now: SystemTime) {
 pub struct Update(Arc<OnceLock<String>>);
 
 impl Update {
+    pub fn ready(version: &str) -> Update {
+        Update(Arc::new(OnceLock::from(version.to_string())))
+    }
+
     pub fn available(&self) -> Option<&str> {
         self.0.get().map(String::as_str)
     }
