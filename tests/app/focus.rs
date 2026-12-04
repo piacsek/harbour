@@ -4,6 +4,7 @@ use ratatui::style::Color;
 use harbour::app::App;
 use harbour::picker::Picker;
 
+use crate::sidebar_name;
 use crate::{
     Screen, focused, focused_title, needs_a_terminal, numbered_agent, pane_corner, reading_agent,
     script, top_left, unfocused_char,
@@ -76,7 +77,10 @@ fn a_focused_sidebar_has_the_thick_border() {
 
     let shown = screen.wait_for("acme agent 1");
 
-    assert!(focused_title(&shown).starts_with("sessions"), "{shown}");
+    assert!(
+        focused_title(&shown).starts_with(&sidebar_name()),
+        "{shown}"
+    );
     let top = shown.lines().next().unwrap();
     assert!(
         top.contains(|c| top_left(c) && unfocused_char(c)),

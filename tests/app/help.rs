@@ -5,7 +5,7 @@ use harbour::keymap::Keymap;
 use harbour::state::{self, State};
 use ratatui::style::Color;
 
-use crate::{Screen, directory, raw_agent, reading_agent, shows_titled};
+use crate::{Screen, directory, raw_agent, reading_agent, shows_titled, sidebar_name};
 
 #[test]
 fn question_mark_shows_the_help_box_titled_harbour_help() {
@@ -62,7 +62,7 @@ fn the_help_box_leaves_the_sidebar_showing_beside_it() {
     screen.prefixed('?');
 
     let shown = screen.draw();
-    assert!(shows_titled(&shown, "sessions"), "{shown}");
+    assert!(shows_titled(&shown, sidebar_name().trim()), "{shown}");
 }
 
 #[test]

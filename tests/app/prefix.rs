@@ -13,6 +13,7 @@ use crate::editor_input::raw_editor;
 use crate::finding::FINDER;
 use crate::logging::{count, logged, only, read};
 use crate::side::{agent, editor};
+use crate::sidebar_name;
 use crate::usage_states::app;
 use crate::zoom::{corners, editing_session};
 use crate::{
@@ -296,7 +297,7 @@ fn x_on_an_ended_session_from_its_pane_gives_the_keys_back_to_the_sidebar() {
     let mut screen = ended_in_its_pane(scratch.path());
 
     screen.prefixed('x');
-    screen.wait_for("sessions · 1 ");
+    screen.wait_for(&format!("{} · 1 ", sidebar_name()));
     screen.press('w');
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
@@ -311,7 +312,7 @@ fn capital_x_on_an_ended_session_from_its_pane_gives_the_keys_back_to_the_sideba
     let mut screen = ended_in_its_pane(scratch.path());
 
     screen.prefixed('X');
-    screen.wait_for("sessions · 1 ");
+    screen.wait_for(&format!("{} · 1 ", sidebar_name()));
     screen.press('w');
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
 

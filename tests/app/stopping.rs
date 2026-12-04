@@ -8,7 +8,9 @@ use harbour::app::App;
 use harbour::summary::Summary;
 
 use crate::remembering::{ID, OTHER_ID, Scratch, TITLE};
-use crate::{Screen, below, focused, reading_agent, script, sidebar_title, starts_focused};
+use crate::{
+    Screen, below, focused, reading_agent, script, sidebar_name, sidebar_title, starts_focused,
+};
 
 const COME_BACK: &str = "Conversations come back stopped";
 const CJK_TITLE: &str = "修复登录测试的不稳定问题";
@@ -89,7 +91,11 @@ fn a_stopped_card_is_counted_nowhere_in_the_title() {
 
     let shown = screen.wait_for(TITLE);
 
-    assert_eq!(sidebar_title(&shown), " sessions ", "{shown}");
+    assert_eq!(
+        sidebar_title(&shown),
+        format!(" {} ", sidebar_name()),
+        "{shown}"
+    );
 }
 
 #[test]

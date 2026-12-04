@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use harbour::tui::SESSION_COMMAND;
 
+use crate::sidebar_name;
 use crate::{Server, focused_on};
 
 const SHAPED_AGENT: &str = concat!(
@@ -60,7 +61,7 @@ fn the_terminal_hides_the_cursor_while_the_sidebar_has_focus() {
     server.send_keys(&["C-h"]);
 
     server.wait_until("focus on the sidebar", |screen| {
-        focused_on(screen, "sessions")
+        focused_on(screen, &sidebar_name())
     });
     assert_eq!(shown, "1");
     assert_eq!(wait_for_format(&server, "#{cursor_flag}", "0"), "0");

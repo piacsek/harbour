@@ -1,3 +1,4 @@
+pub const ANCHOR: &str = "\u{F0031}";
 pub const NEOVIM: &str = "\u{E6AE}";
 pub const REPOSITORY: &str = "\u{F401}";
 pub const BRANCH: &str = "\u{F418}";

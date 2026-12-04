@@ -1,8 +1,8 @@
 use harbour::registry::{Record, Status};
-use harbour::state::{Counts, State, counts, legend, title};
+use harbour::state::{Counts, State, counts, legend, sidebar_title, title};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Widget};
 
@@ -117,6 +117,116 @@ fn a_title_too_narrow_for_the_word_with_no_session_keeps_the_border_whole() {
 }
 
 #[test]
+fn the_sidebar_title_names_harbour_with_no_session() {
+    let line = sidebar_title(Counts::default(), 38, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ≈ harbour ");
+}
+
+#[test]
+fn the_sidebar_title_names_harbour_before_the_counts() {
+    let line = sidebar_title(four(), 38, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ≈ harbour ● 1 ◉ 2 ○ 3 · 4 ");
+}
+
+#[test]
+fn the_sidebar_title_draws_the_anchor_with_nerd_font_on() {
+    let line = sidebar_title(only(|counts| counts.working = 1), 38, true, Color::Cyan);
+
+    assert_eq!(text(&line), " \u{F0031} harbour ● 1 ");
+}
+
+#[test]
+fn the_sidebar_titles_icon_is_in_the_accent() {
+    let line = sidebar_title(Counts::default(), 38, false, Color::Magenta);
+
+    let icon = line.spans.iter().find(|span| span.content == "≈");
+    assert_eq!(icon.and_then(|span| span.style.fg), Some(Color::Magenta));
+}
+
+#[test]
+fn the_narrowest_sidebar_title_with_no_session_keeps_the_name() {
+    let line = sidebar_title(Counts::default(), 13, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ≈ harbour ");
+}
+
+#[test]
+fn the_narrow_sidebar_title_drops_the_name_before_the_counts() {
+    let line = sidebar_title(only(|counts| counts.working = 1), 13, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ≈ ● 1 ");
+}
+
+#[test]
+fn the_narrow_sidebar_title_keeps_two_counts_spaced_without_the_name() {
+    let counts = Counts {
+        working: 1,
+        blocked: 2,
+        ..Counts::default()
+    };
+
+    let line = sidebar_title(counts, 13, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ≈ ● 1 ◉ 2 ");
+}
+
+#[test]
+fn the_narrow_sidebar_title_packs_the_counts_after_the_icon() {
+    let counts = Counts {
+        working: 1,
+        blocked: 2,
+        idle: 3,
+        ..Counts::default()
+    };
+
+    let line = sidebar_title(counts, 13, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ≈ ●1 ◉2 ○3 ");
+}
+
+#[test]
+fn the_narrowest_sidebar_title_drops_the_icon_before_cutting_a_count() {
+    let line = sidebar_title(four(), 13, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ●1 ◉2 ○3 ·4 ");
+}
+
+#[test]
+fn a_sidebar_title_drops_the_icon_to_keep_four_counts_past_nine() {
+    let line = sidebar_title(past_nine(), 17, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ●10 ◉10 ○10 ·10 ");
+    assert!(line.width() <= 17);
+}
+
+#[test]
+fn the_narrowest_sidebar_title_falls_back_to_four_counts_past_nine_packed_without_the_icon() {
+    let line = sidebar_title(past_nine(), 13, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ●10 ◉10 ○10 ·10 ");
+}
+
+#[test]
+fn a_sidebar_title_too_narrow_for_the_name_keeps_the_icon() {
+    let line = sidebar_title(Counts::default(), 5, false, Color::Cyan);
+
+    assert_eq!(text(&line), " ≈ ");
+}
+
+#[test]
+fn a_sidebar_title_too_narrow_for_the_icon_keeps_the_border_whole() {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, 4, 3));
+
+    Block::bordered()
+        .title(sidebar_title(Counts::default(), 2, false, Color::Cyan))
+        .render(buffer.area, &mut buffer);
+
+    assert_eq!(row(&buffer, 0), "┌──┐");
+}
+
+#[test]
 fn each_state_has_the_terminal_colour_code_of_its_dot() {
     assert_eq!(State::Working.sgr(), Some("33"));
     assert_eq!(State::Blocked.sgr(), Some("31"));
@@ -186,4 +296,22 @@ fn styled(line: &Line, content: &str) -> Style {
         .find(|span| span.content == content)
         .map(|span| span.style)
         .unwrap_or_default()
+}
+
+fn four() -> Counts {
+    Counts {
+        working: 1,
+        blocked: 2,
+        idle: 3,
+        unknown: 4,
+    }
+}
+
+fn past_nine() -> Counts {
+    Counts {
+        working: 10,
+        blocked: 10,
+        idle: 10,
+        unknown: 10,
+    }
 }

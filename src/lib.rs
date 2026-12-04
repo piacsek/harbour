@@ -8,6 +8,7 @@ pub mod editor;
 pub mod facts;
 pub mod finder;
 pub mod follow;
+pub mod footer;
 pub mod group;
 pub mod handoff;
 pub mod help;
