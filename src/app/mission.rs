@@ -11,6 +11,7 @@ use super::logging::Input;
 use super::previous::Card;
 use super::{App, remember};
 use crate::card::Ended;
+use crate::keymap::Action;
 use crate::keys;
 use crate::mission::{
     Move, border, footer, label, note, order, sidebar_mark, step, strip, tiles, title, zoom_areas,
@@ -97,7 +98,7 @@ impl App {
         self.mission_sized = Some(Card::of(entry));
     }
 
-    fn zoomed_key(&mut self, key: KeyEvent) {
+    pub(super) fn zoomed_key(&mut self, key: KeyEvent) {
         let Some(index) = self.zoomed_index() else {
             return;
         };
@@ -116,6 +117,23 @@ impl App {
         session.send(&bytes);
         entry.used_at = SystemTime::now();
         self.log_input(Input::Shown, bytes.len());
+    }
+
+    pub(super) fn zoomed_action(&mut self, action: Action) -> bool {
+        if !self.mission_zoomed {
+            return false;
+        }
+        let shown = self.shown();
+        let Some(tile) = self.tile(&shown) else {
+            return false;
+        };
+        match action {
+            Action::Zoom => self.mission_zoomed = false,
+            Action::Sidebar => self.select_tile(&shown, tile.saturating_sub(1)),
+            Action::Pane => self.select_tile(&shown, (tile + 1).min(shown.len() - 1)),
+            _ => return false,
+        }
+        true
     }
 
     pub(super) fn mission_paste(&mut self, text: &str) -> bool {

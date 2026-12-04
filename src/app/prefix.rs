@@ -33,7 +33,9 @@ impl App {
                 return false;
             }
             if key.modifiers.contains(KeyModifiers::ALT) {
-                if self.mission.is_some() {
+                if self.mission_zoomed {
+                    self.zoomed_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+                } else if self.mission.is_some() {
                     self.leave_mission();
                 } else {
                     self.forward(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
@@ -48,6 +50,11 @@ impl App {
         let after = self.keymap.after(key);
         self.prefixing.ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         self.log_prefix(&logged(after));
+        if let After::Act(action) = after
+            && self.zoomed_action(action)
+        {
+            return true;
+        }
         let tiles = self.mission.is_some().then(|| self.shown());
         if !matches!(
             after,

@@ -146,6 +146,112 @@ fn enter_on_a_zoomed_stopped_card_leaves_and_resumes_it() {
     assert!(!shown.starts_with(&heading()), "{shown}");
 }
 
+#[test]
+fn the_prefix_then_z_goes_back_to_the_grid_with_the_zoomed_tile_selected() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+    screen.press('2');
+    screen.press('z');
+
+    screen.prefixed('z');
+
+    let shown = screen.draw();
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(last.contains(&grid_footer()), "{shown}");
+    assert!(
+        shown.contains(&label(1, State::Unknown, "acme-home 1")),
+        "{shown}"
+    );
+    screen.press('z');
+    let shown = screen.draw();
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(last.contains(&footer("acme-home 2")), "{shown}");
+}
+
+#[test]
+fn the_prefix_then_z_gives_the_session_back_the_size_it_had() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = Screen::new(sized_agent(scratch.path()));
+    screen.press('n');
+    screen.wait_for("acme agent 1");
+    mission(&mut screen);
+    screen.press('z');
+    let inside = inside();
+    screen.wait_for(&format!("size:{} {}", inside.height, inside.width));
+
+    screen.prefixed('z');
+    screen.wait_until("the size given back", |shown| {
+        shown.matches("size:").count() == 2
+    });
+    mission(&mut screen);
+
+    let shown = settled(&mut screen, |shown| shown.matches("size:").count() > 2);
+    assert_eq!(shown.matches("size:").count(), 2, "{shown}");
+}
+
+#[test]
+fn the_prefix_then_l_zooms_the_next_chip_and_h_the_previous() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+    screen.press('1');
+    screen.press('z');
+
+    screen.prefixed('l');
+    assert!(bottom(&mut screen).contains(&footer("acme-home 2")));
+    screen.prefixed('l');
+    screen.prefixed('l');
+    assert!(bottom(&mut screen).contains(&footer("acme-home 3")));
+    screen.prefixed('h');
+
+    let shown = screen.draw();
+    let strip_row = shown.lines().nth(18).unwrap_or_default();
+    assert!(strip_row.starts_with(&chips(3, 1)), "{shown}");
+    assert!(
+        bottom(&mut screen).contains(&footer("acme-home 2")),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_prefix_then_h_on_the_first_chip_stays_zoomed_on_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 2);
+    mission(&mut screen);
+    screen.press('1');
+    screen.press('z');
+
+    screen.prefixed('h');
+
+    let shown = screen.draw();
+    assert!(shown.starts_with(&heading()), "{shown}");
+    assert!(
+        bottom(&mut screen).contains(&footer("acme-home 1")),
+        "{shown}"
+    );
+}
+
+#[test]
+fn an_escape_typed_fast_before_the_prefix_reaches_the_zoomed_session() {
+    let mut screen = Screen::new(raw_reader(1));
+    screen.press('n');
+    screen.wait_for("acme agent ready");
+    mission(&mut screen);
+    screen.press('z');
+
+    screen.key(
+        KeyCode::Char('/'),
+        KeyModifiers::CONTROL | KeyModifiers::ALT,
+    );
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+
+    let shown = screen.wait_for("acme agent read: 1b");
+    assert!(shown.contains("acme agent read: 1b"), "{shown}");
+    assert!(shown.starts_with(&heading()), "{shown}");
+}
+
 fn inside() -> Rect {
     let (tile, _) = zoom_areas(Rect::new(0, 1, 120, 18));
     Block::bordered().inner(tile)
@@ -175,4 +281,12 @@ fn heading() -> String {
         harbour::state::Counts::default(),
         120,
     ))
+}
+
+fn grid_footer() -> String {
+    text(&harbour::mission::footer(120))
+}
+
+fn bottom(screen: &mut Screen) -> String {
+    screen.draw().lines().last().unwrap_or_default().to_string()
 }
