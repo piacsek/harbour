@@ -76,6 +76,37 @@ fn mission_control_opens_with_w_on_and_none_waiting() {
 }
 
 #[test]
+fn moves_and_turns_with_nothing_shown_keep_mission_control_open() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+    screen.press('w');
+
+    screen.press('j');
+    screen.key(KeyCode::Left, KeyModifiers::NONE);
+    screen.press(']');
+    screen.press('[');
+
+    let shown = screen.draw();
+    assert!(shown.starts_with(&heading()), "{shown}");
+    assert!(shown.contains(&text(&nothing(""))), "{shown}");
+}
+
+#[test]
+fn typing_a_filter_after_a_failure_shows_the_typing_line() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 1);
+    mission(&mut screen);
+    screen.prefixed('y');
+
+    screen.type_text("/api");
+
+    let shown = screen.draw();
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(last.contains(&text(&typing("api", 120))), "{shown}");
+}
+
+#[test]
 fn a_zoomed_session_that_stops_waiting_under_w_stays_zoomed_and_typed_to() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();

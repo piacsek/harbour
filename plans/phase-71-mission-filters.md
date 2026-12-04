@@ -128,6 +128,11 @@ the dots are kept and the footer takes what they leave. A CJK query is measured 
   selection on its page, and a zoomed card pushed to the next page shows that page's chips; tests
   that pick tile 9 turn to the first page first, since a new session selects itself.
 - `docs/mission-control.png` rerendered for the footer's new hints.
+- Review round 1 found three should findings, fixed in one commit, each red first: with nothing
+  shown, a move or a turn closed Mission Control (it now does nothing); a zoomed card tidied away
+  while nothing else was shown left the zoom on with no card, so every key was lost (the zoom is
+  now dropped before the empty set returns); a failure on the last row hid the filter being
+  typed (`/` now clears it).
 
 ## Hurdles
 

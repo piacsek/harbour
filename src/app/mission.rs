@@ -218,18 +218,17 @@ impl App {
     }
 
     pub(super) fn settle_mission(&mut self) {
-        let shown = self.shown();
-        if shown.is_empty() {
-            return;
-        }
-        let Some(tile) = self.tile(&shown) else {
-            return;
-        };
         if self.zoomed_index().is_some() {
             return;
         }
         self.mission_zoomed = false;
-        self.select_tile(&shown, tile);
+        let shown = self.shown();
+        if shown.is_empty() {
+            return;
+        }
+        if let Some(tile) = self.tile(&shown) {
+            self.select_tile(&shown, tile);
+        }
     }
 
     fn tile(&self, shown: &[usize]) -> Option<usize> {
@@ -273,12 +272,18 @@ impl App {
             KeyCode::Right | KeyCode::Char('l') if plain => Some(Move::Right),
             _ => None,
         };
+        if count == 0 && (direction.is_some() || matches!(key.code, KeyCode::Char('[' | ']'))) {
+            return true;
+        }
         match key.code {
             KeyCode::Esc if !self.mission_filter.query.is_empty() => {
                 self.mission_filter.query.clear();
             }
             KeyCode::Esc => self.mission = None,
-            KeyCode::Char('/') if plain => self.mission_filter.typing = true,
+            KeyCode::Char('/') if plain => {
+                self.mission_filter.typing = true;
+                self.failed = None;
+            }
             KeyCode::Char('w') if plain => {
                 self.mission_filter.waiting = !self.mission_filter.waiting;
             }
