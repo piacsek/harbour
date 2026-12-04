@@ -22,6 +22,7 @@ mod handing;
 mod handoff;
 mod handoff_socket;
 mod help;
+mod hints;
 mod input;
 mod jumping;
 mod keeping;

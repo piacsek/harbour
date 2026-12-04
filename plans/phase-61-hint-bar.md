@@ -41,8 +41,9 @@ whatever has focus, styled like the help box.
   box agree.
 - Mine: a question or a failure covers the bar, as it covers the cards' bottom rows, so `n new`
   never shows under a yes-or-no question.
-- Mine: the bar shows only while the sidebar's inside is at least 2 rows high, so a card row
-  always stays; with no session it sits under the sidebar's "press n" line.
+- Mine: the bar shows only while the sidebar's inside is at least 3 rows high, so the cards keep
+  2 rows (a card's title and its state line); with no session it sits under the sidebar's
+  "press n" line.
 - When even ` C-/ ? help` does not fit, the bar row stays empty.
 
 ### Drawn text
@@ -77,7 +78,7 @@ A CJK title never reaches this row: it holds only keys and fixed words.
 | side by side | none |
 | no session yet | sidebar hints under the "press n" line |
 | a question or a failure on the sidebar | covered by it |
-| sidebar inside 1 row high | none |
+| sidebar inside 1 or 2 rows high | none |
 | `hints = false` | none; the row goes to the cards and the border shows ` C-/ ? help ` again |
 
 ## Tasks

@@ -68,6 +68,7 @@ impl Config {
                 &quoted(self.claude_icon.value.name()),
                 &self.claude_icon.source,
             ),
+            line("hints", &self.hints.value.to_string(), &self.hints.source),
         ]
         .into_iter()
         .chain([self.line_of(

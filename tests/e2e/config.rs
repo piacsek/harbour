@@ -1,10 +1,12 @@
 use std::path::{Path, PathBuf};
 
+use harbour::hints;
 use harbour::icons::ClaudeIcon;
-use harbour::keymap;
+use harbour::keymap::{self, Keymap};
 use harbour::picker;
 use harbour::tabs;
 use harbour::tui::{DIR_PICKER, SESSION_COMMAND};
+use ratatui::style::Color;
 
 use crate::{
     AGENT, ARGS_AGENT, FAKE_FZF, PICKER, Server, focused_corner, in_order, pane_corner, tools,
@@ -440,6 +442,29 @@ fn the_clawd_icon_from_the_file_leads_the_claude_name_in_the_pane_border() {
 
 #[test]
 #[ignore]
+fn the_sidebar_shows_the_hint_bar_by_default() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("config-hints-on", 120, 20);
+    server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
+
+    server.wait_for_screen(&sidebar_hints());
+}
+
+#[test]
+#[ignore]
+fn hints_false_in_the_file_hides_the_hint_bar() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "hints = false\n");
+    let server = Server::start("config-hints-off", 120, 20);
+    server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
+
+    let screen = server.wait_for_screen("press n to start one");
+
+    assert!(!screen.contains(&sidebar_hints()), "{screen}");
+}
+
+#[test]
+#[ignore]
 fn the_bindings_from_the_file_start_a_session_and_name_the_prefix() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "prefix = \"C-]\"\n[keys]\nnew = \"a\"\n");
@@ -514,4 +539,12 @@ fn coloured_row(server: &Server, row: usize) -> String {
         .nth(row)
         .unwrap_or_default()
         .to_string()
+}
+
+fn sidebar_hints() -> String {
+    hints::sidebar(&Keymap::default(), Color::Cyan, 38)
+        .spans
+        .iter()
+        .map(|span| span.content.as_ref())
+        .collect()
 }

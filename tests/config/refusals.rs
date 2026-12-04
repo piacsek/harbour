@@ -255,6 +255,17 @@ fn a_nerd_font_that_is_not_true_or_false_is_refused() {
 }
 
 #[test]
+fn hints_that_are_not_true_or_false_are_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let path = write_config(home.path(), "hints = \"no\"\n");
+
+    assert_eq!(
+        refusal(home.path()),
+        format!("{}:1: hints: expected true or false", path.display())
+    );
+}
+
+#[test]
 fn a_nerd_font_given_as_a_number_is_refused() {
     let home = tempfile::tempdir().unwrap();
     let path = write_config(home.path(), "nerd_font = 1\n");

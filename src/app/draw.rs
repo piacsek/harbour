@@ -13,6 +13,7 @@ use crate::editor::Changes;
 use crate::footer;
 use crate::group::Member;
 use crate::help;
+use crate::hints;
 use crate::state;
 use crate::tabs;
 use crate::text;
@@ -85,10 +86,16 @@ impl App {
         } else {
             None
         };
+        let inside = sidebar_block.inner(sidebar);
+        let hint_bar = (self.hints && inside.height >= 3).then(|| Rect {
+            y: inside.bottom() - 1,
+            height: 1,
+            ..inside
+        });
         let bottoms = match sidebar_mark {
             Some(mark) => vec![mark],
             None => footer::fitted(
-                self.help_hint(),
+                self.help_hint().filter(|_| hint_bar.is_none()),
                 footer::version(env!("CARGO_PKG_VERSION")),
                 usize::from(room),
             ),
@@ -97,6 +104,10 @@ impl App {
             sidebar_block = sidebar_block.title_bottom(bottom);
         }
         let below_rows = sidebar_block.inner(sidebar);
+        let card_rows = Rect {
+            height: below_rows.height - u16::from(hint_bar.is_some()),
+            ..below_rows
+        };
         let beside = self
             .halves(frame.area())
             .map_or(Rect::default(), |[_, editor]| editor);
@@ -187,12 +198,8 @@ impl App {
                 if let Some(hint) = self.help_hint() {
                     message.extend([Line::default(), Line::styled(hint, Modifier::DIM)]);
                 }
-                frame.render_widget(
-                    Paragraph::new(HINT)
-                        .wrap(Wrap { trim: false })
-                        .block(sidebar_block),
-                    sidebar,
-                );
+                frame.render_widget(sidebar_block, sidebar);
+                frame.render_widget(Paragraph::new(HINT).wrap(Wrap { trim: false }), card_rows);
                 frame.render_widget(
                     Paragraph::new(message)
                         .wrap(Wrap { trim: false })
@@ -206,7 +213,7 @@ impl App {
                     &cards,
                     self.selected,
                     self.accent,
-                    below_rows,
+                    card_rows,
                     frame.buffer_mut(),
                 );
                 if !pane.is_empty() {
@@ -241,6 +248,15 @@ impl App {
                     }
                 }
             }
+        }
+        if let Some(bar) = hint_bar {
+            let room = usize::from(bar.width);
+            let line = if self.pane_focused {
+                hints::pane(&self.keymap, self.accent, room)
+            } else {
+                hints::sidebar(&self.keymap, self.accent, room)
+            };
+            frame.render_widget(line, bar);
         }
         let bottom = if sidebar.is_empty() && !self.sessions.is_empty() {
             self.pane
