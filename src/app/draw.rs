@@ -8,6 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph, Wrap};
 
 use super::{App, FOCUSED_BORDER, HINT, Question, UNFOCUSED_BORDER, remember, user_home};
+use crate::agent::Agent;
 use crate::card::{self, Card, Ended};
 use crate::editor::Changes;
 use crate::footer;
@@ -454,4 +455,19 @@ fn asked(question: Question, closing: bool) -> String {
         Changes::Unsaved => "Unsaved changes. ",
     };
     format!("{lead}{what}? y/n")
+}
+
+impl App {
+    pub(super) fn shown_agent(&self) -> Agent {
+        self.sessions
+            .get(self.selected)
+            .map_or(self.agent, |entry| entry.agent)
+    }
+
+    pub(super) fn glyph(&self, agent: Agent) -> &'static str {
+        match agent {
+            Agent::ClaudeCode => self.claude_icon.glyph(),
+            Agent::Codex => self.codex_icon.glyph(),
+        }
+    }
 }

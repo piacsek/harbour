@@ -582,7 +582,7 @@ fn a_one_row_tile_leaves_its_note_out() {
     assert!(!row.contains(&note), "{shown}");
 }
 
-fn mission(screen: &mut Screen) {
+pub(crate) fn mission(screen: &mut Screen) {
     screen.prefixed('m');
 }
 
@@ -613,7 +613,7 @@ fn footer() -> String {
     text(&mission::footer(120))
 }
 
-fn label(number: usize, state: State, title: &str) -> String {
+pub(crate) fn label(number: usize, state: State, title: &str) -> String {
     let headline = Headline {
         state,
         title: title.to_string(),
@@ -630,7 +630,7 @@ fn label(number: usize, state: State, title: &str) -> String {
     ))
 }
 
-fn text(line: &Line) -> String {
+pub(crate) fn text(line: &Line) -> String {
     line.spans
         .iter()
         .map(|span| span.content.as_ref())

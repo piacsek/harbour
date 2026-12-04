@@ -89,6 +89,7 @@ pub struct App {
     pane_focused: bool,
     zoomed: bool,
     mission: Option<previous::Card>,
+    mission_sidebar_order: bool,
     side_by_side: bool,
     swapped: bool,
     gesture: Gesture,
@@ -243,6 +244,7 @@ impl App {
             pane_focused: false,
             zoomed: false,
             mission: None,
+            mission_sidebar_order: false,
             side_by_side: false,
             swapped: false,
             gesture: Gesture::Idle,
@@ -571,19 +573,6 @@ impl App {
             self.answer_yes(question, closing);
         }
         true
-    }
-
-    fn shown_agent(&self) -> Agent {
-        self.sessions
-            .get(self.selected)
-            .map_or(self.agent, |entry| entry.agent)
-    }
-
-    fn glyph(&self, agent: Agent) -> &'static str {
-        match agent {
-            Agent::ClaudeCode => self.claude_icon.glyph(),
-            Agent::Codex => self.codex_icon.glyph(),
-        }
     }
 
     fn focused(&self) -> Option<&Session> {
