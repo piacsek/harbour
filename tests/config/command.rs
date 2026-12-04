@@ -14,7 +14,7 @@ fn harbour_config_names_the_file_and_every_default() {
     assert_eq!(
         stdout(&output),
         format!(
-            "file: {} (none there)\neditor = [\"nvim\"]  (default)\neditor_dir = \"root\"  (default)\npicker = [\"fzf\"]  (default)\npicker_list = built in  (default)\nsession_command = [\"claude\"]  (default)\nagent = \"claude\"  (default)\nsidebar_width = a third  (default)\naccent = \"cyan\"  (default)\nnerd_font = false  (default)\nclaude_icon = \"sparkle\"  (default)\ncodex_icon = \"console\"  (default)\nhints = true  (default)\ncheck_updates = true  (default)\nprefix = \"C-/\"  (default)\ntidy_after = \"6h\"  (default)\ncolors.repository = \"blue\"  (default)\ncolors.branch = \"magenta\"  (default)\ncolors.pull_request = \"cyan\"  (default)\nkeys.zoom = \"z\"  (default)\nkeys.mission = \"m\"  (default)\nkeys.side = \"\\\\\"  (default)\nkeys.swap_left = \"{{\"  (default)\nkeys.swap_right = \"}}\"  (default)\nkeys.find = \"s\"  (default)\nkeys.rename = \"r\"  (default)\nkeys.new = \"n\"  (default)\nkeys.end = \"x\"  (default)\nkeys.close = \"X\"  (default)\nkeys.editor = \"e\"  (default)\nkeys.sidebar = \"h\"  (default)\nkeys.pane = \"l\"  (default)\nkeys.narrower = \"-\"  (default)\nkeys.wider = \"=\"  (default)\nkeys.usage = \"u\"  (default)\nkeys.changelog = \"c\"  (default)\nkeys.help = \"?\"  (default)\nkeys.quit = \"q\"  (default)\nkeys.send_prefix = \"p\"  (default)\n",
+            "file: {} (none there)\neditor = [\"nvim\"]  (default)\neditor_dir = \"root\"  (default)\npicker = [\"fzf\"]  (default)\npicker_list = built in  (default)\nsession_command = [\"claude\"]  (default)\nsidebar_width = a third  (default)\naccent = \"cyan\"  (default)\nnerd_font = false  (default)\nclaude_icon = \"sparkle\"  (default)\ncodex_icon = \"console\"  (default)\nhints = true  (default)\ncheck_updates = true  (default)\nprefix = \"C-/\"  (default)\ntidy_after = \"6h\"  (default)\ncolors.repository = \"blue\"  (default)\ncolors.branch = \"magenta\"  (default)\ncolors.pull_request = \"cyan\"  (default)\nkeys.zoom = \"z\"  (default)\nkeys.mission = \"m\"  (default)\nkeys.side = \"\\\\\"  (default)\nkeys.swap_left = \"{{\"  (default)\nkeys.swap_right = \"}}\"  (default)\nkeys.find = \"s\"  (default)\nkeys.rename = \"r\"  (default)\nkeys.new = \"n\"  (default)\nkeys.end = \"x\"  (default)\nkeys.close = \"X\"  (default)\nkeys.editor = \"e\"  (default)\nkeys.sidebar = \"h\"  (default)\nkeys.pane = \"l\"  (default)\nkeys.narrower = \"-\"  (default)\nkeys.wider = \"=\"  (default)\nkeys.usage = \"u\"  (default)\nkeys.changelog = \"c\"  (default)\nkeys.help = \"?\"  (default)\nkeys.quit = \"q\"  (default)\nkeys.send_prefix = \"p\"  (default)\n",
             config_path(home.path()).display()
         )
     );
@@ -34,7 +34,7 @@ fn harbour_config_shows_what_the_file_sets() {
     assert_eq!(
         stdout(&output),
         format!(
-            "file: {}\neditor = [\"nvim\", \"--clean\"]  (file)\neditor_dir = \"exact\"  (file)\npicker = [\"fzf\"]  (default)\npicker_list = [\"/bin/sh\", \"-c\", \"acme-jump -s\"]  (file)\nsession_command = [\"claude\"]  (default)\nagent = \"claude\"  (default)\nsidebar_width = 40  (file)\naccent = \"#d7875f\"  (file)\nnerd_font = true  (file)\nclaude_icon = \"clawd\"  (file)\ncodex_icon = \"console\"  (default)\nhints = false  (file)\ncheck_updates = false  (file)\nprefix = \"C-]\"  (file)\ntidy_after = \"off\"  (file)\ncolors.repository = \"blue\"  (default)\ncolors.branch = \"magenta\"  (default)\ncolors.pull_request = \"cyan\"  (default)\nkeys.zoom = \"f\"  (file)\nkeys.mission = \"m\"  (default)\nkeys.side = \"\\\\\"  (default)\nkeys.swap_left = \"{{\"  (default)\nkeys.swap_right = \"}}\"  (default)\nkeys.find = \"s\"  (default)\nkeys.rename = \"r\"  (default)\nkeys.new = \"n\"  (default)\nkeys.end = \"x\"  (default)\nkeys.close = \"X\"  (default)\nkeys.editor = \"e\"  (default)\nkeys.sidebar = \"h\"  (default)\nkeys.pane = \"l\"  (default)\nkeys.narrower = \"-\"  (default)\nkeys.wider = \"=\"  (default)\nkeys.usage = \"none\"  (file)\nkeys.changelog = \"c\"  (default)\nkeys.help = \"?\"  (default)\nkeys.quit = \"q\"  (default)\nkeys.send_prefix = \"p\"  (default)\n",
+            "file: {}\neditor = [\"nvim\", \"--clean\"]  (file)\neditor_dir = \"exact\"  (file)\npicker = [\"fzf\"]  (default)\npicker_list = [\"/bin/sh\", \"-c\", \"acme-jump -s\"]  (file)\nsession_command = [\"claude\"]  (default)\nsidebar_width = 40  (file)\naccent = \"#d7875f\"  (file)\nnerd_font = true  (file)\nclaude_icon = \"clawd\"  (file)\ncodex_icon = \"console\"  (default)\nhints = false  (file)\ncheck_updates = false  (file)\nprefix = \"C-]\"  (file)\ntidy_after = \"off\"  (file)\ncolors.repository = \"blue\"  (default)\ncolors.branch = \"magenta\"  (default)\ncolors.pull_request = \"cyan\"  (default)\nkeys.zoom = \"f\"  (file)\nkeys.mission = \"m\"  (default)\nkeys.side = \"\\\\\"  (default)\nkeys.swap_left = \"{{\"  (default)\nkeys.swap_right = \"}}\"  (default)\nkeys.find = \"s\"  (default)\nkeys.rename = \"r\"  (default)\nkeys.new = \"n\"  (default)\nkeys.end = \"x\"  (default)\nkeys.close = \"X\"  (default)\nkeys.editor = \"e\"  (default)\nkeys.sidebar = \"h\"  (default)\nkeys.pane = \"l\"  (default)\nkeys.narrower = \"-\"  (default)\nkeys.wider = \"=\"  (default)\nkeys.usage = \"none\"  (file)\nkeys.changelog = \"c\"  (default)\nkeys.help = \"?\"  (default)\nkeys.quit = \"q\"  (default)\nkeys.send_prefix = \"p\"  (default)\n",
             path.display()
         )
     );
@@ -173,23 +173,6 @@ fn harbour_config_refuses_a_syntax_error_in_one_line() {
 }
 
 #[test]
-fn harbour_config_refuses_a_session_command_running_the_other_agent() {
-    let home = tempfile::tempdir().unwrap();
-    write_config(
-        home.path(),
-        "agent = \"codex\"\nsession_command = [\"claude\"]\n",
-    );
-
-    let output = config_command(home.path());
-
-    assert_eq!(
-        stderr(&output),
-        "harbour: session_command runs \"claude\" but agent is \"codex\"\n"
-    );
-    assert_eq!(output.status.code(), Some(1));
-}
-
-#[test]
 fn harbour_config_refuses_a_wrong_type_in_one_line() {
     let home = tempfile::tempdir().unwrap();
     let path = write_config(home.path(), "sidebar_width = \"40\"\n");
@@ -257,7 +240,7 @@ fn harbour_config_shows_each_setting_on_one_line_with_its_words_escaped() {
         "{}",
         stdout(&output)
     );
-    assert_eq!(stdout(&output).lines().count(), 39);
+    assert_eq!(stdout(&output).lines().count(), 38);
 }
 
 #[test]
@@ -358,9 +341,9 @@ fn harbour_config_says_a_tidy_variable_that_is_not_utf8_was_ignored() {
 }
 
 #[test]
-fn harbour_config_names_the_agent_variable_and_the_codex_icon_from_the_file() {
+fn harbour_config_lists_no_agent_and_names_the_codex_icon_from_the_file() {
     let home = tempfile::tempdir().unwrap();
-    write_config(home.path(), "agent = \"claude\"\ncodex_icon = \"openai\"\n");
+    write_config(home.path(), "codex_icon = \"openai\"\n");
 
     let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
         .arg("config")
@@ -375,13 +358,10 @@ fn harbour_config_names_the_agent_variable_and_the_codex_icon_from_the_file() {
 
     let shown = stdout(&output);
     assert!(
-        shown.contains("\nsession_command = [\"codex\"]  (default)\n"),
+        shown.contains("\nsession_command = [\"claude\"]  (default)\n"),
         "{shown}"
     );
-    assert!(
-        shown.contains("\nagent = \"codex\"  (variable HARBOUR_AGENT)\n"),
-        "{shown}"
-    );
+    assert!(!shown.contains("\nagent = "), "{shown}");
     assert!(
         shown.contains("\ncodex_icon = \"openai\"  (file)\n"),
         "{shown}"
@@ -411,7 +391,7 @@ fn harbour_config_shows_a_file_path_with_a_newline_escaped_on_one_line() {
         "{}",
         stdout(&output)
     );
-    assert_eq!(stdout(&output).lines().count(), 39);
+    assert_eq!(stdout(&output).lines().count(), 38);
 }
 
 fn config_command(home: &Path) -> Output {
@@ -423,7 +403,6 @@ fn config_command(home: &Path) -> Output {
         .env_remove("HARBOUR_DIR_PICKER")
         .env_remove("HARBOUR_SESSION_COMMAND")
         .env_remove("HARBOUR_TIDY_AFTER")
-        .env_remove("HARBOUR_AGENT")
         .output()
         .unwrap()
 }

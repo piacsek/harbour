@@ -79,7 +79,8 @@ file under `plans/`; its time and tokens are a row of [`plans/metrics.md`](plans
 | 69 | [Mission Control tiles show the agent's work instead of Claude Code's input box](plans/phase-69-tile-crop.md) | [v0.58.1](https://github.com/piacsek/harbour/releases/tag/v0.58.1) |
 | 71 | [Mission Control shows only waiting sessions, filters by name and pages past nine](plans/phase-71-mission-filters.md) | [v0.59.0](https://github.com/piacsek/harbour/releases/tag/v0.59.0) |
 | 72 | [Typing in the help screen narrows it to matching actions](plans/phase-72-help-search.md) | [v0.60.0](https://github.com/piacsek/harbour/releases/tag/v0.60.0) |
-| 73 | [The sidebar says when a newer harbour release is out](plans/phase-73-update-notice.md) | |
+| 73 | [The sidebar says when a newer harbour release is out](plans/phase-73-update-notice.md) | [v0.61.0](https://github.com/piacsek/harbour/releases/tag/v0.61.0) |
+| 74 | [Starting a session asks where and with which agent in one small window](plans/phase-74-new-session.md) | |
 
 ## Backlog
 

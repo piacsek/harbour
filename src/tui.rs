@@ -51,8 +51,8 @@ pub const EDITOR: &str = "HARBOUR_EDITOR";
 pub const LOG: &str = "HARBOUR_LOG";
 
 pub fn run(config: Config) -> io::Result<()> {
-    let agent = config.agent().value;
-    let mut app = App::new(config.session_command().value.clone())
+    let agent = Agent::ClaudeCode;
+    let mut app = App::new(config.command_for(agent))
         .with_agent(agent)
         .with_picker(dir_picker(&config))
         .with_editor(Program::command(config.editor().value.clone()))
