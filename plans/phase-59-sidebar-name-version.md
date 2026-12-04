@@ -95,15 +95,15 @@ The hint is ` C-/ ? help ` (12 columns with its spaces) with the default prefix 
   a space on either side) add up to the room, with no extra border column required between them;
   the icon goes once the packed counts do not fit beside it, and the packed counts without it are
   drawn even when they do not fit either, clipped at the corner as before this phase (#287); the
-  waiting mark,
-  when no pane shows, takes the whole bottom border, version included; the version uses the same
-  `DIM` as the hint.
+  waiting mark, when no pane shows, takes the whole bottom border, version included; the version
+  uses the same `DIM` as the hint.
 - At the narrowest sidebar (15 columns) a working-tree build shows ` dev ` and no hint, as the
   issue's drop order says; a release shows ` v<version> ` while it fits whole.
 - Tests that found the sidebar by its old title word now build it from `state::sidebar_title`
   (`sidebar_name` in `tests/app/main.rs` and `tests/e2e/borders.rs`); the finder popup keeps its
   own ` sessions ` title.
 - Every screenshot showing the sidebar was rerendered.
+- Review stopped at the 3-round limit with only minor findings left, listed in the PR body.
 
 ## Hurdles
 
