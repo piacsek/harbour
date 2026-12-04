@@ -73,4 +73,20 @@ holds a word of the query, under their group headings.
 
 ## Outcome
 
+- Typing in the help narrows it: `help::matching` keeps the rows holding any word of the query
+  (substrings, case ignored), `help::found` lays them out without the legend, or says
+  `no action matches "<query>"`, and `help::search_footer` puts the query in the bottom border.
+  `App::help_key` takes printable keys, Backspace, Esc and the help key before any other key
+  closes the help.
+- Because words are substrings, `side swap` also finds the sidebar rows (`back to sidebar`,
+  `sidebar / pane`, `sidebar narrower / wider`) besides the two rows the issue names.
+- `docs/keys.png` is unchanged; `docs/keys-search.png` (shot `keys-search`) shows the help after
+  `zoom` is typed. `harbour --help` is unchanged.
+- The first end-to-end test of the help overlay, `tests/e2e/help.rs`, opens it in the demo and
+  types `zoom`.
+- Phase 71 (#310) merged into main during the build and was merged in, with its metrics row and
+  `PLAN.md` release link backfilled as the orchestrator gave them.
+
 ## Hurdles
+
+- none recorded
