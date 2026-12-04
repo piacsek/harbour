@@ -42,10 +42,16 @@ top row shows `↑` just before the counts, and the help screen's bottom border 
 - The sidebar's border with an update reads ` v0.42.0 ↑ ` in the accent, not dimmed. Narrow: the
   help hint goes first, then the version, leaving ` ↑ `, and that goes last.
 - Zoomed, ` ↑` sits just before the counts, after the waiting prefix when one shows, in the
-  top row's accent; it is left out when the room cannot hold it.
-- The help line is the left of the help box's bottom border, shown only while an update is
-  ready, and left out whole when it does not fit beside the footer; the running version is
-  written as the sidebar writes it (`dev` for `0.0.0`).
+  top row's accent; it is left out when the room cannot hold it. The narrow side-by-side layout,
+  which draws the same heading, shows it too.
+- The help line is the help box's last inside line, under the legend after a blank line, in the
+  accent, shown only while an update is ready and nothing is typed, cut with `…` to the box. It
+  does not sit in the bottom border: with the default keys it and the footer need 78 columns,
+  more than the 77 inside the box. The running version is written as the sidebar writes it
+  (`dev` for `0.0.0`).
+- The issue's narrow order "the help hint goes first, then the old version, and `↑` alone is the
+  last to go" is read as: the version text goes before the arrow; the border shows the new
+  version, never the running one, while an update is ready.
 - `--demo` never runs a check; it fakes an update one minor version above the running one
   (`v0.1.0` for a `0.0.0` build), so `docs/details.png` shows the arrow and a demo run on a
   release never offers an older version.
@@ -76,4 +82,18 @@ What the user sees for each thing the check reads:
 
 ## Outcome
 
+- `src/update.rs` holds the check: `checks`, `check` (a thread), `latest` (cache, then `curl`),
+  `newer` (semver compare) and the `Update` handle the app reads each frame.
+- The sidebar's border, the zoomed top row and the help show an update; `check_updates` is read,
+  reported by `harbour config` and named in `harbour --help`.
+- `--demo` fakes one minor version above the running one; every demo screenshot was rerendered
+  and now shows `v0.1.0 ↑`, `docs/keys.png` the upgrade line too.
+- `tidy_after`'s reading moved to `src/config/tidy.rs` to keep `src/config.rs` under 700 lines;
+  `src/app/mod.rs` is at 699.
+- The wiring in `tui::run` has no test that runs it: a working-tree build is `0.0.0` and never
+  checks, so the check is proven at `src/update.rs` and the drawing through `Update::ready`.
+
 ## Hurdles
+
+- `design` the issue put the upgrade line in the help's bottom line, but beside the footer it needs more columns than the box has → code
+- `test-seam` the binary's check cannot run in a test, since every test build is `0.0.0` → none
