@@ -57,8 +57,9 @@ Skipped at the owner's word on 2026-12-04.
 - The demo's setup script builds its transcript, tasks and subagents paths from `Agent` too. The
   demo had no test of its subagents, so `the_demos_working_session_runs_two_subagents` came first,
   red against a broken `Agent::subagents` while the script still spelled the path.
-- Every existing test passes unchanged, resting on CI run 47276102167 (every job green on the
-  restructure's head, 449cbe4). No screenshot moves, since nothing drawn changed.
+- Every existing test passes unchanged, resting on CI run 47280203840 (every job green on
+  2e5c0e4, the branch merged with `main` after phase 58). No screenshot moves, since nothing
+  drawn changed.
 - `kind: internal` fragment.
 
 ## Hurdles
