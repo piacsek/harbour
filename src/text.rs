@@ -34,6 +34,27 @@ pub fn fit(text: &str, width: usize) -> String {
     kept
 }
 
+pub fn fit_end(text: &str, room: usize) -> String {
+    if columns(text) <= room {
+        return text.to_string();
+    }
+    if room == 0 {
+        return String::new();
+    }
+    let budget = room.saturating_sub(columns(ELLIPSIS));
+    let mut used = 0;
+    let mut kept = Vec::new();
+    for grapheme in text.graphemes(true).rev() {
+        used += columns(grapheme);
+        if used > budget {
+            break;
+        }
+        kept.push(grapheme);
+    }
+    kept.reverse();
+    format!("{ELLIPSIS}{}", kept.concat())
+}
+
 pub fn wrap(text: &str, width: usize) -> Vec<String> {
     let width = width.max(1);
     let mut lines: Vec<String> = Vec::new();
