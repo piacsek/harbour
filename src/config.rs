@@ -11,7 +11,7 @@ use ratatui::style::Color;
 use serde::Deserialize;
 use toml::{Spanned, Value};
 
-use crate::agent::Agent;
+use crate::agent::{Agent, claude};
 use crate::editor::EditorDir;
 use crate::facts::Colors;
 use crate::icons::{ClaudeIcon, CodexIcon};
@@ -192,6 +192,13 @@ impl Config {
             set_text(agent::AGENT_VARIABLE),
             reader.agent(written.agent)?,
         )?;
+        let command = set_text(SESSION_COMMAND).unwrap_or_else(|| {
+            session_command.map_or_else(
+                || default(vec![agent.value.program().to_string()]),
+                from_file,
+            )
+        });
+        agent::fits(&agent, &command)?;
         let colors = reader.colors(written.colors)?;
         let bindings = reader.bindings(written.keys)?;
         Ok(Config {
@@ -215,12 +222,7 @@ impl Config {
                 Some(command) => from_file(Some(command)),
                 None => default(None),
             },
-            session_command: set_text(SESSION_COMMAND).unwrap_or_else(|| {
-                session_command.map_or_else(
-                    || default(vec![agent.value.program().to_string()]),
-                    from_file,
-                )
-            }),
+            session_command: command,
             sidebar_width: match reader.width(written.sidebar_width)? {
                 Some(width) => from_file(Some(width)),
                 None => default(None),
@@ -287,7 +289,7 @@ impl Config {
             && agent.runs(&command.value[0])
             && !command.value[1..]
                 .iter()
-                .any(|word| agent.chooses_a_conversation(word))
+                .any(|word| claude::chooses_a_conversation(word))
     }
 
     pub fn sidebar_width(&self) -> &Setting<Option<u16>> {

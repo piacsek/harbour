@@ -159,6 +159,23 @@ fn harbour_config_refuses_a_syntax_error_in_one_line() {
 }
 
 #[test]
+fn harbour_config_refuses_a_session_command_running_the_other_agent() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "agent = \"codex\"\nsession_command = [\"claude\"]\n",
+    );
+
+    let output = config_command(home.path());
+
+    assert_eq!(
+        stderr(&output),
+        "harbour: session_command runs \"claude\" but agent is \"codex\"\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
 fn harbour_config_refuses_a_wrong_type_in_one_line() {
     let home = tempfile::tempdir().unwrap();
     let path = write_config(home.path(), "sidebar_width = \"40\"\n");

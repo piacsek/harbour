@@ -183,3 +183,9 @@ good; a finding on one still counts as must when it shows new impact.
 - **The help tells keys after the prefix from keys pressed alone by the accent colour only**, so
   an accent close to the default foreground (white) or a monochrome terminal shows them alike
   (`plans/phase-58-help-overlay.md`).
+- **A Codex card is tied to its rollout by directory and time only**: Codex has no flag, variable
+  or `session_meta` field harbour could use to name its own session. A `codex` started in another
+  terminal in the card's directory after the card started can be taken as the card's, and two
+  cards started in one directory before either rollout is written take them in start order,
+  so the one whose `codex` wrote first goes to the card started first
+  (`plans/phase-62-codex-cards.md`).

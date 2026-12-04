@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use super::{App, Entry, folder_name, refusal, remember, user_home};
-use crate::agent::Agent;
+use crate::agent::{Agent, claude};
 use crate::repo;
 use crate::session::{Role, Session};
 use crate::transcript::{self, Transcript};
@@ -32,7 +32,7 @@ impl App {
             });
         let mut command = command.to_vec();
         if let Some(transcript) = &transcript {
-            command.extend(agent.start_arguments(transcript.session_id()));
+            command.extend(claude::start_arguments(transcript.session_id()));
         }
         match Session::start(
             self.transport,

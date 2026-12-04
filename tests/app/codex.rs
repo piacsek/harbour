@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::Path;
 
 use harbour::agent::Agent;
@@ -6,8 +7,10 @@ use harbour::editor::Program;
 use harbour::state::State;
 use ratatui::style::Color;
 
-use crate::{Screen, directory, script};
+use crate::{Screen, directory, home, script};
 
+const FIRST: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const SECOND: &str = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9";
 const CODEX_AGENT: &str = concat!(
     "exec '",
     env!("CARGO_MANIFEST_DIR"),
@@ -58,17 +61,59 @@ fn two_codex_sessions_in_one_directory_each_follow_their_own_rollout() {
     let first = codex.path().join("first");
     let numbered = format!(
         "if mkdir '{first}' 2>/dev/null; then n=1; else n=2; fi; \
-         sleep 1; ACME_TITLE=\"acme task $n\" {CODEX_AGENT}",
+         ACME_TITLE=\"acme task $n\" {CODEX_AGENT}",
         first = first.display()
     );
     let mut screen = Screen::of(codex_app(codex.path(), &numbered));
     screen.press('n');
+    screen.wait_for("acme task 1");
     screen.press('n');
 
-    let shown = screen.wait_for_all(&["acme task 1", "acme task 2"]);
+    let shown = screen.wait_for("acme task 2");
 
-    assert!(shown.contains("acme task 1"), "{shown}");
-    assert!(shown.contains("acme task 2"), "{shown}");
+    assert!(
+        row_of(&shown, "acme task 1") < row_of(&shown, "acme task 2"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn rollouts_written_together_go_to_the_cards_in_the_order_they_started() {
+    let codex = tempfile::tempdir().unwrap();
+    let silent = "echo 'acme codex ready'; exec sleep 600";
+    let mut screen = Screen::of(codex_app(codex.path(), silent));
+    screen.press('n');
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    rollout(codex.path(), FIRST, "acme earlier card");
+    rollout(codex.path(), SECOND, "acme later card");
+
+    let shown = screen.wait_for_all(&["acme earlier card", "acme later card"]);
+
+    assert!(
+        row_of(&shown, "acme earlier card") < row_of(&shown, "acme later card"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_card_moved_above_an_earlier_one_still_gets_the_later_rollout() {
+    let codex = tempfile::tempdir().unwrap();
+    let silent = "echo 'acme codex ready'; exec sleep 600";
+    let mut screen = Screen::of(codex_app(codex.path(), silent));
+    screen.press('n');
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    screen.press('K');
+    rollout(codex.path(), FIRST, "acme earlier card");
+    rollout(codex.path(), SECOND, "acme later card");
+
+    let shown = screen.wait_for_all(&["acme earlier card", "acme later card"]);
+
+    assert!(
+        row_of(&shown, "acme later card") < row_of(&shown, "acme earlier card"),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -100,4 +145,33 @@ fn codex_app(codex: &Path, program: &str) -> App {
         .with_agent(Agent::Codex)
         .with_rollouts(codex.join("sessions"))
         .with_editor(Program::new("acme-edit", script("exec sleep 600")))
+}
+
+fn row_of(shown: &str, title: &str) -> usize {
+    shown
+        .lines()
+        .position(|line| crate::inside(line).contains(title))
+        .unwrap()
+}
+
+fn rollout(codex: &Path, id: &str, title: &str) {
+    let day = codex.join("sessions/2026/12/04");
+    fs::create_dir_all(&day).unwrap();
+    let cwd = fs::canonicalize(home()).unwrap();
+    let meta = serde_json::json!({
+        "type": "session_meta",
+        "payload": {"id": id, "cwd": cwd.display().to_string(), "source": "cli"},
+    });
+    let user = serde_json::json!({
+        "type": "event_msg",
+        "payload": {
+            "type": "item_completed",
+            "item": {"type": "UserMessage", "content": [{"type": "text", "text": title}]},
+        },
+    });
+    fs::write(
+        day.join(format!("rollout-2026-12-04T09-15-00-{id}.jsonl")),
+        format!("{meta}\n{user}\n"),
+    )
+    .unwrap();
 }

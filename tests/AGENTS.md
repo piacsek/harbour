@@ -143,7 +143,9 @@ after the Clawd glyph: `tests/tabs.rs`, `tests/app/side_border.rs`, `tests/e2e/c
   `PATH` has no `date`; the end-to-end tests unset `HARBOUR_AGENT` and `CODEX_HOME` and set
   `CODEX_HOME` under the scratch `HOME`, `tests/app/codex.rs` hands `App::with_rollouts` a scratch
   folder, and `tests/transcript/rollout.rs` writes the rollouts itself. A rollout is looked for
-  at every read until found, within 500 ms of being written.
+  at every read until found, within 500 ms of being written, and only one created after the card
+  started counts: a test whose cards must each take their own rollout writes them after the
+  cards start, in the order the cards started.
 
 - **No test opens the real fzf or reads the real zoxide database or Claude Code's projects.**
   `n` runs fzf over `picker::places` (`zoxide query --list`, then the `cwd` of the transcripts
@@ -403,7 +405,7 @@ tests/           by level (see "Where a test belongs"): `tests/cli.rs` runs the 
                  `tests/tmux.rs` runs `select` against a `/bin/sh -c` script in place of tmux (`Tmux::with_program`); `tests/app/navigating.rs` covers C-j and C-k in process the same way; `tests/e2e/navigating.rs` splits the scratch server's window and reads which pane is active, with `tmux` linked onto the scratch `PATH`;
                  `tests/app/moving.rs` hands the app a recording move, never the real one; `tests/e2e/moving.rs` reads `#{pane_current_path}` of a harbour started with `Server::exec`;
                  `tests/app/usage.rs` covers the usage popup of `u` (what reaches it, what it leaves behind, its program), `tests/app/usage_states.rs` what it shows (the loading animation and its clock, nothing, an exit, its size, its width after a shrink and its private folder), `tests/app/usage_bars.rs` the bars a finished report draws, no text before them and `t` while the report loads (that they stay once shown only on Linux, where a PTY still delivers what a child of the report prints after it exits, so that test keeps a PTY), `tests/usage/` the table of what `parse` reads and `lines` draws (`main.rs`) and what `loading` draws (`loading.rs`);
-                 `tests/agent.rs` pins what `Agent` says for Claude Code and Codex (program, name, folders, file names, arguments, usage, tasks, subagents), `tests/config/agent.rs` reading `agent`, `HARBOUR_AGENT` and `codex_icon`, `tests/app/codex.rs` Codex cards in process (a rollout's title and dot, `codex` on the border, two cards in one directory, the usage refusal, the demo's card);
+                 `tests/agent.rs` pins what `Agent` says for Claude Code and Codex (program, name, folders, usage, subagents) and what `agent::claude` says (file names, arguments, tasks), `tests/config/agent.rs` reading `agent`, `HARBOUR_AGENT` and `codex_icon`, `tests/app/codex.rs` Codex cards in process (a rollout's title and dot, `codex` on the border, two cards in one directory, rollouts written together going to the cards in start order, the usage refusal, the demo's card);
                  `tests/tabs.rs` is the table of how the pane border's names fit a width, with and without icons, for `claude` and `codex`;
                  `tests/tidy.rs` is the table of which cards `tidy::due` picks, `tests/app/tidying.rs` the app removing them (an exited card, a stopped one at start, the selected one kept, nothing while something is open, the log) under `with_tidy_after`, `with_tidy_every` and `with_tidy_clock`, `tests/config/tidy.rs` reading `tidy_after`;
                  `tests/app/changelog.rs` covers the changelog view of `c` in process (`App::with_changelog` gives it a text), `tests/changelog.rs` the lines `shown` makes;

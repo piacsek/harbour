@@ -14,8 +14,8 @@ impl App {
         }
         self.read_at = Some(Instant::now());
         let mut folders = self.folders();
-        for entry in &mut self.sessions {
-            read_entry(entry, &mut folders, Reading::Timed);
+        for at in self.by_start() {
+            read_entry(&mut self.sessions[at], &mut folders, Reading::Timed);
         }
         self.regroup();
         self.remember_all();
@@ -24,7 +24,8 @@ impl App {
     pub(super) fn settle_exited(&mut self) {
         let mut settling = Vec::new();
         let mut folders = self.folders();
-        for entry in &mut self.sessions {
+        for at in self.by_start() {
+            let entry = &mut self.sessions[at];
             let exited = entry.exited_at.is_none()
                 && entry
                     .session
@@ -50,7 +51,8 @@ impl App {
 
     pub(super) fn settle_all(&mut self) {
         let mut folders = self.folders();
-        for entry in &mut self.sessions {
+        for at in self.by_start() {
+            let entry = &mut self.sessions[at];
             if entry.exited_at.is_none() {
                 read_entry(entry, &mut folders, Reading::Last);
             }
@@ -75,6 +77,12 @@ impl App {
             rollouts: self.rollouts.clone(),
             followed: self.sessions.iter().filter_map(rollout_of).collect(),
         }
+    }
+
+    fn by_start(&self) -> Vec<usize> {
+        let mut order: Vec<usize> = (0..self.sessions.len()).collect();
+        order.sort_by_key(|at| self.sessions[*at].started_at);
+        order
     }
 }
 

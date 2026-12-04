@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use harbour::agent::Agent;
+use harbour::agent::{Agent, claude};
 
 #[test]
 fn claude_code_runs_the_claude_program_and_is_named_claude_code() {
@@ -36,10 +36,7 @@ fn claude_code_keeps_its_files_under_the_config_dir_variable_else_home() {
 fn claude_code_keeps_its_registry_and_transcripts_side_by_side() {
     let home = Path::new("/cfg");
 
-    assert_eq!(
-        Agent::ClaudeCode.registry(home),
-        Some(PathBuf::from("/cfg/sessions"))
-    );
+    assert_eq!(claude::registry(home), PathBuf::from("/cfg/sessions"));
     assert_eq!(
         Agent::ClaudeCode.transcripts(home),
         Path::new("/cfg/projects")
@@ -48,37 +45,31 @@ fn claude_code_keeps_its_registry_and_transcripts_side_by_side() {
 
 #[test]
 fn a_claude_code_transcript_is_named_after_its_session_id() {
-    assert_eq!(
-        Agent::ClaudeCode.transcript_file("abc"),
-        Some("abc.jsonl".to_string())
-    );
-    assert_eq!(Agent::ClaudeCode.transcript_id("abc.jsonl"), Some("abc"));
-    assert_eq!(Agent::ClaudeCode.transcript_id("abc.json"), None);
+    assert_eq!(claude::transcript_file("abc"), "abc.jsonl");
+    assert_eq!(claude::transcript_id("abc.jsonl"), Some("abc"));
+    assert_eq!(claude::transcript_id("abc.json"), None);
 }
 
 #[test]
 fn a_claude_code_session_starts_named_and_resumes_by_its_id() {
     let command = vec!["claude".to_string(), "--model".to_string()];
 
+    assert_eq!(claude::start_arguments("abc"), ["--session-id", "abc"]);
     assert_eq!(
-        Agent::ClaudeCode.start_arguments("abc"),
-        ["--session-id", "abc"]
-    );
-    assert_eq!(
-        Agent::ClaudeCode.resume(&command, "abc"),
+        claude::resume(&command, "abc"),
         ["claude", "--model", "--resume", "abc"]
     );
 }
 
 #[test]
 fn a_claude_code_argument_that_picks_a_conversation_is_recognised() {
-    assert!(Agent::ClaudeCode.chooses_a_conversation("--continue"));
-    assert!(Agent::ClaudeCode.chooses_a_conversation("--resume"));
-    assert!(Agent::ClaudeCode.chooses_a_conversation("--resume=abc"));
-    assert!(Agent::ClaudeCode.chooses_a_conversation("--session-id"));
-    assert!(Agent::ClaudeCode.chooses_a_conversation("-c"));
-    assert!(Agent::ClaudeCode.chooses_a_conversation("-r"));
-    assert!(!Agent::ClaudeCode.chooses_a_conversation("--model"));
+    assert!(claude::chooses_a_conversation("--continue"));
+    assert!(claude::chooses_a_conversation("--resume"));
+    assert!(claude::chooses_a_conversation("--resume=abc"));
+    assert!(claude::chooses_a_conversation("--session-id"));
+    assert!(claude::chooses_a_conversation("-c"));
+    assert!(claude::chooses_a_conversation("-r"));
+    assert!(!claude::chooses_a_conversation("--model"));
 }
 
 #[test]
@@ -95,7 +86,7 @@ fn claude_code_has_a_usage_report_tasks_and_subagents() {
         ])
     );
     assert_eq!(
-        Agent::ClaudeCode.tasks(Path::new("/cfg/projects"), "abc"),
+        claude::tasks(Path::new("/cfg/projects"), "abc"),
         Some(PathBuf::from("/cfg/tasks/abc"))
     );
     assert_eq!(
@@ -113,7 +104,7 @@ fn codex_runs_the_codex_program_and_is_named_codex() {
 }
 
 #[test]
-fn codex_keeps_its_rollouts_under_codex_home_else_home_and_has_no_registry() {
+fn codex_keeps_its_rollouts_under_codex_home_else_home() {
     let home = Some(PathBuf::from("/home/acme"));
 
     assert_eq!(Agent::Codex.home_variable(), "CODEX_HOME");
@@ -125,7 +116,6 @@ fn codex_keeps_its_rollouts_under_codex_home_else_home_and_has_no_registry() {
         Agent::Codex.home(None, home),
         Some(PathBuf::from("/home/acme/.codex"))
     );
-    assert_eq!(Agent::Codex.registry(Path::new("/cx")), None);
     assert_eq!(
         Agent::Codex.transcripts(Path::new("/cx")),
         Path::new("/cx/sessions")
@@ -133,36 +123,14 @@ fn codex_keeps_its_rollouts_under_codex_home_else_home_and_has_no_registry() {
 }
 
 #[test]
-fn a_codex_rollout_ends_in_its_session_id_and_is_never_named_by_harbour() {
-    let id = "0f1e2d3c-4b5a-4978-8a9b-0c1d2e3f4a5b";
-    let file = format!("rollout-2026-12-04T09-15-00-{id}.jsonl");
-
-    assert_eq!(Agent::Codex.transcript_file(id), None);
-    assert_eq!(Agent::Codex.transcript_id(&file), Some(id));
-    assert_eq!(Agent::Codex.transcript_id("rollout-short.jsonl"), None);
-    assert_eq!(Agent::Codex.transcript_id(&format!("{id}.jsonl")), None);
-}
-
-#[test]
-fn a_codex_session_starts_unnamed_and_resumes_with_its_subcommand() {
-    let command = vec!["codex".to_string(), "--model".to_string()];
-
-    assert!(Agent::Codex.start_arguments("abc").is_empty());
+fn only_claude_code_sessions_are_named_by_harbour() {
     assert!(!Agent::Codex.names_sessions());
     assert!(Agent::ClaudeCode.names_sessions());
-    assert_eq!(
-        Agent::Codex.resume(&command, "abc"),
-        ["codex", "--model", "resume", "abc"]
-    );
-    assert!(Agent::Codex.chooses_a_conversation("resume"));
-    assert!(Agent::Codex.chooses_a_conversation("fork"));
-    assert!(!Agent::Codex.chooses_a_conversation("--model"));
 }
 
 #[test]
-fn codex_has_no_usage_report_tasks_or_subagents() {
+fn codex_has_no_usage_report_or_subagents() {
     assert_eq!(Agent::Codex.usage("codex"), None);
-    assert_eq!(Agent::Codex.tasks(Path::new("/cx/sessions"), "abc"), None);
     assert_eq!(
         Agent::Codex.subagents(Path::new("/cx/sessions/2026/12/04/rollout.jsonl")),
         None

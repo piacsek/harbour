@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-const ROLLOUT_ID: usize = 36;
+pub mod claude;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Agent {
@@ -44,13 +44,6 @@ impl Agent {
             .or_else(|| home.map(|home| home.join(folder)))
     }
 
-    pub fn registry(self, home: &Path) -> Option<PathBuf> {
-        match self {
-            Agent::ClaudeCode => Some(home.join("sessions")),
-            Agent::Codex => None,
-        }
-    }
-
     pub fn transcripts(self, home: &Path) -> PathBuf {
         match self {
             Agent::ClaudeCode => home.join("projects"),
@@ -58,56 +51,10 @@ impl Agent {
         }
     }
 
-    pub fn transcript_file(self, session_id: &str) -> Option<String> {
-        match self {
-            Agent::ClaudeCode => Some(format!("{session_id}.jsonl")),
-            Agent::Codex => None,
-        }
-    }
-
-    pub fn transcript_id(self, file: &str) -> Option<&str> {
-        match self {
-            Agent::ClaudeCode => file.strip_suffix(".jsonl"),
-            Agent::Codex => {
-                let stem = file.strip_prefix("rollout-")?.strip_suffix(".jsonl")?;
-                stem.get(stem.len().checked_sub(ROLLOUT_ID + 1)?..)?
-                    .strip_prefix('-')
-            }
-        }
-    }
-
     pub fn names_sessions(self) -> bool {
         match self {
             Agent::ClaudeCode => true,
             Agent::Codex => false,
-        }
-    }
-
-    pub fn start_arguments(self, session_id: &str) -> Vec<String> {
-        match self {
-            Agent::ClaudeCode => vec!["--session-id".to_string(), session_id.to_string()],
-            Agent::Codex => Vec::new(),
-        }
-    }
-
-    pub fn resume(self, command: &[String], session_id: &str) -> Vec<String> {
-        let mut resumed = command.to_vec();
-        let flag = match self {
-            Agent::ClaudeCode => "--resume",
-            Agent::Codex => "resume",
-        };
-        resumed.extend([flag.to_string(), session_id.to_string()]);
-        resumed
-    }
-
-    pub fn chooses_a_conversation(self, word: &str) -> bool {
-        let flag = word.split_once('=').map_or(word, |(flag, _)| flag);
-        match self {
-            Agent::ClaudeCode => {
-                matches!(flag, "--continue" | "--resume" | "--session-id")
-                    || matches!(word, "-c" | "-r")
-            }
-            Agent::Codex => matches!(word, "resume" | "fork"),
         }
     }
 
@@ -125,13 +72,6 @@ impl Agent {
                 .map(String::from)
                 .to_vec(),
             ),
-            Agent::Codex => None,
-        }
-    }
-
-    pub fn tasks(self, transcripts: &Path, session_id: &str) -> Option<PathBuf> {
-        match self {
-            Agent::ClaudeCode => Some(transcripts.parent()?.join("tasks").join(session_id)),
             Agent::Codex => None,
         }
     }

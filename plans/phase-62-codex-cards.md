@@ -41,9 +41,9 @@ adds `Agent::Codex` and the reader of its rollouts.
 ## Decided
 
 - `Agent::Codex`: program `codex`, name `Codex`, home `CODEX_HOME`, else `~/.codex`, transcripts
-  `sessions/`, no registry (`registry` returns an `Option`), no naming argument, resumed as
-  `codex resume <id>` (unused until #275), an argument that picks a conversation `resume` or
-  `fork`, no usage report, tasks or subagents.
+  `sessions/`, no usage report or subagents. What only Claude Code has (registry, file names,
+  naming, resuming, tasks) moved to `agent::claude` in review: Codex arms nothing reached were
+  dead code until #275 needs them.
 - `Agent::names_sessions`: Claude Code yes, Codex no; `Config::names_sessions` asks the
   configured agent.
 - The configured agent: `HARBOUR_AGENT` when set and not empty, else the file's `agent`, else
@@ -57,9 +57,9 @@ adds `Agent::Codex` and the reader of its rollouts.
   configured one for `n`; the demo shows a Codex card beside Claude Code's, and the pane border
   names the selected card's agent with its glyph.
 - **A Codex card reads its rollout through `Transcript`**: `Transcript::rollout` searches for
-  the newest `rollout-*.jsonl` in the newest two day folders, created (else modified) no earlier
-  than 2 s before the card started, whose first line is a `session_meta` with a `cwd` naming the
-  card's directory (both canonicalized) and a `source` of `cli` or none, and not already followed
+  the oldest `rollout-*.jsonl` in the newest two day folders, created (else modified) no earlier
+  than the card started, whose first line is a `session_meta` with a `cwd` naming the
+  card's directory (both canonicalized) and a `source` of `"cli"` or none, and not already followed
   by another card. Once found it is read like a transcript: the first user message is the title,
   the latest the prompt (line 2, as for Claude Code), `cwd` the directory (the session's, then
   each turn's), `git.branch` the branch.
@@ -79,7 +79,7 @@ adds `Agent::Codex` and the reader of its rollouts.
 | `agent`, `codex_icon` in the file | the defaults, `claude` and `console` | read once at start | n/a |
 | `CODEX_HOME`, `HOME` | neither: no rollout is ever found, the Codex card stays `·` with its folder's name | read once at start | an empty `CODEX_HOME` is ignored, as an empty `CLAUDE_CONFIG_DIR` |
 | `sessions/` and its day folders | the card stays `·`, searched again at each read (500 ms) | a new day folder after midnight is among the newest two | every Codex session on the machine writes there, so the search needs the directory, the start time and `source` |
-| the rollout file | not written until Codex saves its first turn: `·` until then | appended: read from the offset; truncated: read again from the start; removed: lost, searched again | two Codex cards in one directory: each takes the newest rollout no other card follows, so the second card waits for its own; a `codex exec` run from elsewhere in the same directory (`source` `exec`) is skipped |
+| the rollout file | not written until Codex saves its first turn: `·` until then | appended: read from the offset; truncated: read again from the start; removed: lost, searched again | two Codex cards in one directory: cards are read in start order and each takes the oldest rollout created after it started that no other card follows; a `codex exec` run from elsewhere in the same directory (`source` `exec`) is skipped |
 | `session_meta` line | a first line of another type, or not JSON: the file is skipped | written once | n/a |
 | `cwd` in it | the file is skipped | `turn_context` updates the directory, which moves the editor and the place as for Claude Code | a symlinked or `/private` path matches by its canonical path |
 | `git.branch` | `null` outside a repository: no branch, the place from the folder | read once, from the first line | n/a |
@@ -134,6 +134,14 @@ adds `Agent::Codex` and the reader of its rollouts.
   only has to be the newest, and the end-to-end `PATH` has no `date`.
 - Recalled cards take the app's agent; the memory is handed over only under Claude Code, so a
   Codex harbour shows no stopped card (#275 remembers Codex sessions).
+
+- Review round 1: no `codex` flag, variable or `session_meta` field (checked in `codex --help`
+  and the `session_meta` keys) lets harbour name a session, so cards are read in start order and
+  each takes the oldest fresh rollout, with no clock slack; what stays ambiguous is in
+  [known limits](../docs/known-limits.md). A non-string `source` (a sub-agent or review run) is
+  skipped. A `session_command` running the other agent's program is refused naming both
+  settings. A lost or shortened rollout drops its facts and turn. A file that fails the match is
+  not read again until its size or modification time changes.
 
 ## Hurdles
 

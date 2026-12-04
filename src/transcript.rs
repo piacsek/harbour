@@ -7,7 +7,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Map, Value};
 
-use crate::agent::Agent;
+use crate::agent::{Agent, claude};
 use crate::registry::{Record, Status};
 use crate::rollout;
 
@@ -52,6 +52,7 @@ pub struct Transcript {
     writing: Duration,
     directory: PathBuf,
     skipped: Vec<PathBuf>,
+    rejected: rollout::Rejected,
     turn: Option<(Status, SystemTime)>,
 }
 
@@ -95,6 +96,7 @@ impl Transcript {
             writing: WRITING,
             directory: PathBuf::new(),
             skipped: Vec::new(),
+            rejected: rollout::Rejected::new(),
             turn: None,
         }
     }
@@ -151,7 +153,7 @@ impl Transcript {
             .flat_map(|files| files.flatten())
             .filter_map(|file| {
                 let name = file.file_name();
-                let id = Agent::ClaudeCode.transcript_id(name.to_str()?)?;
+                let id = claude::transcript_id(name.to_str()?)?;
                 (plain(id) && file.path().is_file()).then(|| id.to_string())
             })
             .collect();
@@ -198,6 +200,7 @@ impl Transcript {
             self.offset = 0;
             self.partial.clear();
             self.skipping = false;
+            self.forget_rollout();
         }
         let fresh = self.offset == 0;
         let start = if length - self.offset > TAIL {
@@ -225,6 +228,14 @@ impl Transcript {
         self.offset = 0;
         self.partial.clear();
         self.skipping = false;
+        self.forget_rollout();
+    }
+
+    fn forget_rollout(&mut self) {
+        if self.agent == Agent::Codex {
+            self.facts = Facts::default();
+            self.turn = None;
+        }
     }
 
     fn found(&mut self) -> Option<PathBuf> {
@@ -232,7 +243,13 @@ impl Transcript {
             return Some(path.clone());
         }
         if self.agent == Agent::Codex {
-            self.path = rollout::find(&self.projects, &self.directory, self.since, &self.skipped);
+            self.path = rollout::find(
+                &self.projects,
+                &self.directory,
+                self.since,
+                &self.skipped,
+                &mut self.rejected,
+            );
             return self.path.clone();
         }
         if self
@@ -245,7 +262,7 @@ impl Transcript {
         if !plain(&self.session_id) {
             return None;
         }
-        let name = self.agent.transcript_file(&self.session_id)?;
+        let name = claude::transcript_file(&self.session_id);
         self.path = fs::read_dir(&self.projects)
             .ok()?
             .flatten()
@@ -256,7 +273,7 @@ impl Transcript {
 
     fn read_tasks(&mut self) {
         let folder = plain(&self.session_id)
-            .then(|| self.agent.tasks(&self.projects, &self.session_id))
+            .then(|| claude::tasks(&self.projects, &self.session_id))
             .flatten();
         let listing = match folder {
             Some(folder) => listing(&folder, self.writing),

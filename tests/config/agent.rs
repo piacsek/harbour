@@ -126,6 +126,76 @@ fn a_codex_icon_harbour_does_not_know_is_refused() {
     );
 }
 
+#[test]
+fn a_session_command_running_claude_under_codex_is_refused_naming_both() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "agent = \"codex\"\nsession_command = [\"/opt/acme/bin/claude\", \"--model\", \"opus\"]\n",
+    );
+
+    let refused = read_at(home.path(), None).err().unwrap().to_string();
+
+    assert_eq!(
+        refused,
+        "session_command runs \"claude\" but agent is \"codex\""
+    );
+}
+
+#[test]
+fn a_session_command_running_codex_under_the_default_agent_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "session_command = [\"codex\"]\n");
+
+    let refused = read_at(home.path(), None).err().unwrap().to_string();
+
+    assert_eq!(
+        refused,
+        "session_command runs \"codex\" but agent is \"claude\""
+    );
+}
+
+#[test]
+fn a_session_command_variable_running_the_other_agent_is_refused_naming_the_variables() {
+    let home = tempfile::tempdir().unwrap();
+    let variables = [
+        ("HOME", home.path().as_os_str().to_owned()),
+        ("HARBOUR_AGENT", OsString::from("codex")),
+        ("HARBOUR_SESSION_COMMAND", OsString::from("claude")),
+    ];
+
+    let refused = Config::read(|name| {
+        variables
+            .iter()
+            .find(|(variable, _)| *variable == name)
+            .map(|(_, value)| value.clone())
+    })
+    .err()
+    .unwrap()
+    .to_string();
+
+    assert_eq!(
+        refused,
+        "HARBOUR_SESSION_COMMAND runs \"claude\" but HARBOUR_AGENT is \"codex\""
+    );
+}
+
+#[test]
+fn a_wrapper_with_another_name_may_run_either_agent() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "agent = \"codex\"\nsession_command = [\"acme-wrap\", \"claude\"]\n",
+    );
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(
+        config.session_command().value,
+        words(&["acme-wrap", "claude"])
+    );
+}
+
 fn refused_with(home: &Path, agent: &str) -> String {
     let home = home.as_os_str().to_owned();
     let agent = OsString::from(agent);

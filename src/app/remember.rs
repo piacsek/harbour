@@ -6,6 +6,7 @@ use ratatui::text::Line;
 
 use super::previous::{NO_PREVIOUS, PREVIOUS_ENDED};
 use super::{App, Entry, refusal, user_home};
+use crate::agent::claude;
 use crate::memory::{Memory, Remembered};
 use crate::registry;
 use crate::repo;
@@ -164,7 +165,7 @@ impl App {
             }
             None => None,
         };
-        let command = self.agent.resume(&self.command, &id);
+        let command = claude::resume(&self.command, &id);
         let started_at = SystemTime::now();
         let transcript = self
             .transcripts

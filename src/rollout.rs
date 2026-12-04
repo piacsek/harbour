@@ -1,7 +1,8 @@
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use serde_json::{Map, Value};
 
@@ -9,17 +10,19 @@ use crate::registry::Status;
 use crate::transcript::{Facts, shown};
 
 const DAYS: usize = 2;
-const CLOCK_SLACK: Duration = Duration::from_secs(2);
 const FIRST_LINE: u64 = 256 * 1024;
+
+pub(crate) type Rejected = HashMap<PathBuf, (u64, Option<SystemTime>)>;
 
 pub(crate) fn find(
     sessions: &Path,
     directory: &Path,
     since: SystemTime,
     skipped: &[PathBuf],
+    rejected: &mut Rejected,
 ) -> Option<PathBuf> {
     let wanted = fs::canonicalize(directory).unwrap_or_else(|_| directory.to_path_buf());
-    days(sessions)
+    let mut fresh: Vec<(SystemTime, PathBuf, (u64, Option<SystemTime>))> = days(sessions)
         .iter()
         .filter_map(|day| fs::read_dir(day).ok())
         .flat_map(|entries| entries.flatten())
@@ -32,11 +35,20 @@ pub(crate) fn find(
             let meta = entry.metadata().ok().filter(fs::Metadata::is_file)?;
             let created = meta.created().or_else(|_| meta.modified()).ok()?;
             let path = entry.path();
-            let fresh = created + CLOCK_SLACK >= since && !skipped.contains(&path);
-            (fresh && opens_in(&path, &wanted)).then_some((created, path))
+            let stamp = (meta.len(), meta.modified().ok());
+            let unread = rejected.get(&path) != Some(&stamp);
+            (created >= since && unread && !skipped.contains(&path))
+                .then_some((created, path, stamp))
         })
-        .max_by_key(|(created, _)| *created)
-        .map(|(_, path)| path)
+        .collect();
+    fresh.sort_by_key(|(created, _, _)| *created);
+    for (_, path, stamp) in fresh {
+        if opens_in(&path, &wanted) {
+            return Some(path);
+        }
+        rejected.insert(path, stamp);
+    }
+    None
 }
 
 pub(crate) fn learn(facts: &mut Facts, fields: &Map<String, Value>) -> Option<Status> {
@@ -105,13 +117,16 @@ fn opens_in(path: &Path, wanted: &Path) -> bool {
     let Some(payload) = fields.get("payload").and_then(Value::as_object) else {
         return false;
     };
-    let source = payload.get("source").and_then(Value::as_str);
+    let interactive = match payload.get("source") {
+        None => true,
+        Some(source) => source.as_str() == Some("cli"),
+    };
     let cwd = payload
         .get("cwd")
         .and_then(Value::as_str)
         .map(PathBuf::from);
     fields.get("type").and_then(Value::as_str) == Some("session_meta")
-        && source.is_none_or(|source| source == "cli")
+        && interactive
         && cwd.is_some_and(|cwd| fs::canonicalize(&cwd).unwrap_or(cwd) == wanted)
 }
 

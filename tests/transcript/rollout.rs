@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::thread::sleep;
 use std::time::{Duration, SystemTime};
 
 use harbour::registry::Status;
@@ -166,23 +167,159 @@ fn a_file_whose_first_line_is_not_its_session_is_never_read() {
 }
 
 #[test]
-fn the_newest_rollout_of_the_directory_wins() {
+fn the_oldest_fresh_rollout_of_the_directory_wins() {
     let codex = Codex::new();
-    codex.rollout(
-        "2026/12/03",
-        FIRST,
-        &[&codex.meta("cli", None), &user("older")],
-    );
     codex.rollout(
         "2026/12/04",
         SECOND,
+        &[&codex.meta("cli", None), &user("older")],
+    );
+    codex.rollout(
+        "2026/12/03",
+        FIRST,
         &[&codex.meta("cli", None), &user("newer")],
     );
     let mut transcript = codex.transcript();
 
     transcript.read_now();
 
-    assert_eq!(transcript.facts().title.as_deref(), Some("newer"));
+    assert_eq!(transcript.facts().title.as_deref(), Some("older"));
+}
+
+#[test]
+fn a_rollout_written_before_a_later_card_started_stays_with_the_earlier_card() {
+    let codex = Codex::new();
+    let mut earlier = codex.transcript();
+    let first = codex.rollout(
+        "2026/12/04",
+        FIRST,
+        &[&codex.meta("cli", None), &user("earlier card")],
+    );
+    sleep(Duration::from_millis(20));
+    let mut later =
+        Transcript::rollout(&codex.sessions(), &codex.directory()).since(SystemTime::now());
+    let second = codex.rollout(
+        "2026/12/04",
+        SECOND,
+        &[&codex.meta("cli", None), &user("later card")],
+    );
+
+    earlier.read_now();
+    later.read_now();
+
+    assert_eq!(earlier.path(), Some(first.as_path()));
+    assert_eq!(later.path(), Some(second.as_path()));
+}
+
+#[test]
+fn a_rollout_created_a_moment_before_the_card_started_is_never_read() {
+    let codex = Codex::new();
+    codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+    let mut transcript = Transcript::rollout(&codex.sessions(), &codex.directory())
+        .since(SystemTime::now() + Duration::from_secs(1));
+
+    transcript.read_now();
+
+    assert!(!transcript.is_found());
+}
+
+#[test]
+fn a_rollout_whose_source_is_not_a_plain_name_is_never_read() {
+    let codex = Codex::new();
+    let meta = codex
+        .meta("cli", None)
+        .replace(r#""source":"cli""#, r#""source":{"subagent":"review"}"#);
+    codex.rollout("2026/12/04", FIRST, &[&meta]);
+    let mut transcript = codex.transcript();
+
+    transcript.read_now();
+
+    assert!(!transcript.is_found());
+}
+
+#[test]
+fn a_rollout_found_again_after_it_was_lost_starts_its_facts_afresh() {
+    let codex = Codex::new();
+    let lost = codex.rollout(
+        "2026/12/04",
+        FIRST,
+        &[
+            &codex.meta("cli", None),
+            &user("lost card"),
+            &event("task_started"),
+        ],
+    );
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    fs::remove_file(&lost).unwrap();
+    transcript.read_now();
+    let gone = transcript.facts().title.clone();
+    codex.rollout(
+        "2026/12/04",
+        SECOND,
+        &[&codex.meta("cli", None), &user("found card")],
+    );
+
+    transcript.read_now();
+
+    assert_eq!(gone, None);
+    assert_eq!(transcript.facts().title.as_deref(), Some("found card"));
+    assert_eq!(
+        transcript.record().map(|record| record.status),
+        Some(Status::Idle)
+    );
+}
+
+#[test]
+fn a_rollout_rewritten_shorter_starts_its_facts_afresh() {
+    let codex = Codex::new();
+    let file = codex.rollout(
+        "2026/12/04",
+        FIRST,
+        &[
+            &codex.meta("cli", None),
+            &user("the first long message of the card"),
+            &event("task_started"),
+        ],
+    );
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    fs::write(
+        &file,
+        format!("{}\n{}\n", codex.meta("cli", None), user("short")),
+    )
+    .unwrap();
+
+    transcript.read_now();
+
+    assert_eq!(transcript.facts().title.as_deref(), Some("short"));
+    assert_eq!(
+        transcript.record().map(|record| record.status),
+        Some(Status::Idle)
+    );
+}
+
+#[test]
+fn a_rejected_rollout_is_not_read_again_until_it_changes() {
+    let codex = Codex::new();
+    let right = codex.meta("cli", None);
+    let path = codex.canonical().display().to_string();
+    let elsewhere = format!("{}x", &path[..path.len() - 1]);
+    let wrong = right.replace(&path, &elsewhere);
+    let file = codex.rollout("2026/12/04", FIRST, &[&wrong]);
+    let written = fs::metadata(&file).unwrap().modified().unwrap();
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    fs::write(&file, format!("{right}\n")).unwrap();
+    touch(&file, written);
+    transcript.read_now();
+    let unchanged = transcript.is_found();
+    touch(&file, written + Duration::from_secs(1));
+
+    transcript.read_now();
+
+    assert!(!unchanged);
+    assert!(transcript.is_found());
 }
 
 #[test]
@@ -199,12 +336,12 @@ fn a_rollout_another_card_follows_is_left_to_it() {
         &[&codex.meta("cli", None), &user("second")],
     );
     let mut transcript = codex.transcript();
-    transcript.skip(vec![newer]);
+    transcript.skip(vec![older]);
 
     transcript.read_now();
 
-    assert_eq!(transcript.path(), Some(older.as_path()));
-    assert_eq!(transcript.facts().title.as_deref(), Some("first"));
+    assert_eq!(transcript.path(), Some(newer.as_path()));
+    assert_eq!(transcript.facts().title.as_deref(), Some("second"));
 }
 
 #[test]
@@ -301,4 +438,13 @@ fn append(file: &Path, line: &str) {
     text.push_str(line);
     text.push('\n');
     fs::write(file, text).unwrap();
+}
+
+fn touch(file: &Path, at: SystemTime) {
+    fs::File::options()
+        .write(true)
+        .open(file)
+        .unwrap()
+        .set_modified(at)
+        .unwrap();
 }

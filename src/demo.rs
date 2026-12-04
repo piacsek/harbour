@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use tempfile::TempDir;
 
-use crate::agent::Agent;
+use crate::agent::{Agent, claude};
 use crate::editor::Program;
 use crate::memory::{Memory, Remembered};
 use crate::picker::Picker;
@@ -161,16 +161,7 @@ pub fn stopped(registry: &Path) -> Memory {
     let title = "Tidy the acme-docs links";
     let line = serde_json::json!({"type": "ai-title", "aiTitle": title}).to_string();
     let _ = fs::create_dir_all(&projects)
-        .and_then(|()| {
-            fs::write(
-                projects.join(
-                    Agent::ClaudeCode
-                        .transcript_file(STOPPED)
-                        .unwrap_or_default(),
-                ),
-                line + "\n",
-            )
-        })
+        .and_then(|()| fs::write(projects.join(claude::transcript_file(STOPPED)), line + "\n"))
         .and_then(|()| {
             memory.keep(&Remembered {
                 session_id: STOPPED.to_string(),
@@ -263,9 +254,9 @@ fn carded(registry: &Path, card: Card, text: &str) -> Vec<String> {
     let agent = Agent::ClaudeCode;
     let transcripts = agent.transcripts(registry);
     let folder = transcripts.join("demo");
-    let file = folder.join(agent.transcript_file(id).unwrap_or_default());
+    let file = folder.join(claude::transcript_file(id));
     let mut setup = String::new();
-    if let Some(list) = agent.tasks(&transcripts, id) {
+    if let Some(list) = claude::tasks(&transcripts, id) {
         let list = quoted(&list);
         for (number, status) in tasks.iter().enumerate() {
             setup.push_str(&format!(

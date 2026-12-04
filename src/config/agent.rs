@@ -1,6 +1,6 @@
 use toml::{Spanned, Value};
 
-use super::{Reader, Refusal, Setting, default, from_file};
+use super::{Reader, Refusal, Setting, Source, default, from_file};
 use crate::agent::Agent;
 use crate::icons::CodexIcon;
 
@@ -26,6 +26,30 @@ pub(super) fn chosen(
             source: setting.source,
         }),
         None => Ok(written.map_or_else(|| default(Agent::ClaudeCode), from_file)),
+    }
+}
+
+pub(super) fn fits(agent: &Setting<Agent>, command: &Setting<Vec<String>>) -> Result<(), Refusal> {
+    let program = command.value.first().map_or("", String::as_str);
+    let Some(other) = [Agent::ClaudeCode, Agent::Codex]
+        .into_iter()
+        .find(|other| *other != agent.value && other.runs(program))
+    else {
+        return Ok(());
+    };
+    Err(Refusal(format!(
+        "{} runs {:?} but {} is {:?}",
+        named(&command.source, "session_command"),
+        other.program(),
+        named(&agent.source, "agent"),
+        agent.value.program()
+    )))
+}
+
+fn named(source: &Source, key: &'static str) -> &'static str {
+    match source {
+        Source::Variable(name) => name,
+        _ => key,
     }
 }
 
