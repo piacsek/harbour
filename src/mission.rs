@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::time::SystemTime;
 
 use ratatui::layout::Rect;
@@ -14,7 +15,18 @@ use crate::zoom::{Headline, info};
 
 pub const MOST: usize = 9;
 
-const HINTS: [&str; 5] = ["hjkl move", "1-9 select", "⏎ zoom", "Esc back", "s order"];
+const HINTS: [&str; 8] = [
+    "hjkl move",
+    "1-9 select",
+    "⏎ zoom",
+    "Esc back",
+    "s order",
+    "/ filter",
+    "w waiting",
+    "[ ] page",
+];
+const TYPING: [&str; 2] = ["⏎ keep", "Esc clear"];
+const WAITING_ONLY: &str = "waiting only";
 const SIDEBAR_ORDER: &str = "sidebar order";
 const NAME: &str = "mission control";
 const CUT: &str = "…";
@@ -129,7 +141,6 @@ pub fn order(waits: &[Option<Option<SystemTime>>], sidebar: bool) -> Vec<usize> 
             None => (true, false, None),
         });
     }
-    shown.truncate(MOST);
     shown
 }
 
@@ -156,12 +167,111 @@ pub fn footer(room: usize) -> Line<'static> {
     Line::styled(shown, Modifier::DIM)
 }
 
-pub fn sidebar_mark(title: &Line, room: usize) -> Line<'static> {
-    let mark = format!(" {SIDEBAR_ORDER} ");
-    if title.width() + columns(&mark) > room {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Marks<'a> {
+    pub waiting: bool,
+    pub query: &'a str,
+    pub sidebar: bool,
+}
+
+pub fn marks(title: &Line, marks: &Marks, accent: Color, room: usize) -> Line<'static> {
+    let candidates = [
+        marks
+            .waiting
+            .then(|| Span::styled(format!(" {WAITING_ONLY} "), Style::new().fg(accent))),
+        (!marks.query.is_empty()).then(|| Span::from(format!(" /{} ", marks.query))),
+        marks
+            .sidebar
+            .then(|| Span::from(format!(" {SIDEBAR_ORDER} "))),
+    ];
+    let mut wide = title.width();
+    let mut spans = Vec::new();
+    for span in candidates.into_iter().flatten() {
+        wide += span.width();
+        if wide > room {
+            break;
+        }
+        spans.push(span);
+    }
+    Line::from(spans)
+}
+
+pub fn page(selected: usize, count: usize) -> Range<usize> {
+    let start = selected / MOST * MOST;
+    start.min(count)..(start + MOST).min(count)
+}
+
+pub fn turn(selected: usize, count: usize, forward: bool) -> usize {
+    let start = selected / MOST * MOST;
+    match forward {
+        true if start + MOST < count => start + MOST,
+        false if start >= MOST => start - MOST,
+        _ => selected,
+    }
+}
+
+pub fn dots(selected: usize, count: usize) -> Line<'static> {
+    let pages = count.div_ceil(MOST);
+    if pages < 2 {
         return Line::default();
     }
-    Line::from(mark)
+    let current = selected / MOST;
+    let mut spans = Vec::new();
+    for shown in 0..pages {
+        if shown > 0 {
+            spans.push(Span::from(" "));
+        }
+        spans.push(if shown == current {
+            Span::from("●")
+        } else {
+            Span::styled("○", Modifier::DIM)
+        });
+    }
+    Line::from(spans)
+}
+
+pub fn matches(query: &str, headline: &Headline) -> bool {
+    let query = query.to_lowercase();
+    headline.title.to_lowercase().contains(&query)
+        || headline.repository.to_lowercase().contains(&query)
+}
+
+pub fn typing(query: &str, room: usize) -> Line<'static> {
+    let typed = format!("/{query}");
+    let shown = (0..=TYPING.len()).rev().find_map(|kept| {
+        let hints: String = TYPING[..kept]
+            .iter()
+            .map(|hint| format!(" · {hint}"))
+            .collect();
+        (columns(&typed) + columns(&hints) <= room).then_some(hints)
+    });
+    let Some(hints) = shown else {
+        return Line::from(format!("/{}", cut_start(query, room.saturating_sub(1))));
+    };
+    Line::from(vec![Span::from(typed), Span::styled(hints, Modifier::DIM)])
+}
+
+fn cut_start(text: &str, room: usize) -> String {
+    let mut kept: Vec<char> = Vec::new();
+    for c in text.chars().rev() {
+        let mut next = kept.clone();
+        next.insert(0, c);
+        let joined: String = next.iter().collect();
+        if columns(&joined) + columns(CUT) > room {
+            break;
+        }
+        kept = next;
+    }
+    format!("{CUT}{}", kept.iter().collect::<String>())
+}
+
+pub fn nothing(query: &str) -> Line<'static> {
+    let text = if query.is_empty() {
+        "no session is waiting".to_string()
+    } else {
+        format!("no session matches \"{query}\"")
+    };
+    Line::styled(text, Modifier::DIM)
 }
 
 pub fn title(nerd_font: bool, accent: Color, counts: Counts, room: usize) -> Line<'static> {

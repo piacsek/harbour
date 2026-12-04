@@ -3,7 +3,7 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
-use harbour::mission::{sidebar_mark, title};
+use harbour::mission::{Marks, marks, title};
 use harbour::state::{Counts, State};
 use ratatui::style::Color;
 use ratatui::text::Line;
@@ -81,10 +81,7 @@ fn s_switches_to_the_sidebars_order_and_says_so_on_the_title_row() {
 
     let shown = screen.draw();
     let top = shown.lines().next().unwrap_or_default();
-    assert!(
-        top.contains(&text(&sidebar_mark(&Line::default(), 120))),
-        "{shown}"
-    );
+    assert!(top.contains(&text(&sidebar_mark())), "{shown}");
     assert!(
         shown.contains(&label(1, State::Unknown, "acme-home 1")),
         "{shown}"
@@ -108,10 +105,7 @@ fn s_again_puts_the_waiting_sessions_first() {
 
     let shown = screen.draw();
     let top = shown.lines().next().unwrap_or_default();
-    assert!(
-        !top.contains(&text(&sidebar_mark(&Line::default(), 120))),
-        "{shown}"
-    );
+    assert!(!top.contains(&text(&sidebar_mark())), "{shown}");
     assert!(
         shown.contains(&label(1, State::Blocked, "acme-home 3")),
         "{shown}"
@@ -173,11 +167,12 @@ fn mission_control_opens_on_a_selected_waiting_card_past_the_sidebars_ninth_plac
 }
 
 #[test]
-fn a_zoomed_session_pushed_past_the_ninth_tile_stays_zoomed_and_typed_to() {
+fn a_zoomed_session_pushed_to_the_next_page_stays_zoomed_with_that_pages_chips() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = sessions(scratch.path(), 10);
     mission(&mut screen);
+    screen.press('[');
     screen.press('9');
     screen.press('z');
     screen.wait_for(&zoomed_footer("acme-home 9"));
@@ -193,10 +188,8 @@ fn a_zoomed_session_pushed_past_the_ninth_tile_stays_zoomed_and_typed_to() {
 
     let shown = screen.wait_for("acme agent 9 got: hi");
     let strip_row = shown.lines().nth(18).unwrap_or_default();
-    assert!(
-        in_order(strip_row, &["acme-home 8", "acme-home 9]"]),
-        "{shown}"
-    );
+    assert!(strip_row.contains("acme-home 9]"), "{shown}");
+    assert!(!strip_row.contains("acme-home 8"), "{shown}");
     assert!(shown.contains(&zoomed_footer("acme-home 9")), "{shown}");
 }
 
@@ -228,4 +221,12 @@ fn waiting_agent(scratch: &Path, registry: &Path) -> Vec<String> {
         scratch = scratch.display(),
         registry = registry.display()
     ))
+}
+
+fn sidebar_mark() -> Line<'static> {
+    let sidebar = Marks {
+        sidebar: true,
+        ..Marks::default()
+    };
+    marks(&Line::default(), &sidebar, Color::Cyan, 120)
 }

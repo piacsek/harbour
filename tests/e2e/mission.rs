@@ -54,7 +54,16 @@ fn the_demos_waiting_session_comes_first_and_s_switches_to_the_sidebars_order() 
 
     server.send_keys(&["s"]);
 
-    let mark = text(&mission::sidebar_mark(&Line::default(), 160));
+    let sidebar = mission::Marks {
+        sidebar: true,
+        ..mission::Marks::default()
+    };
+    let mark = text(&mission::marks(
+        &Line::default(),
+        &sidebar,
+        Color::Cyan,
+        160,
+    ));
     let screen = server.wait_for_screen(mark.trim_end());
     assert!(screen.contains(mark.trim_end()), "{screen}");
 }

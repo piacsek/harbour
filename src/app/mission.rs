@@ -15,8 +15,8 @@ use crate::card::Ended;
 use crate::keymap::Action;
 use crate::keys;
 use crate::mission::{
-    Move, border, footer, input_box, label, note, order, sidebar_mark, step, strip, tiles, title,
-    zoom_areas, zoom_footer,
+    Marks, Move, border, dots, footer, input_box, label, marks, note, order, page, step, strip,
+    tiles, title, turn, zoom_areas, zoom_footer,
 };
 use crate::state::{Counts, State};
 use crate::text::fit;
@@ -139,7 +139,11 @@ impl App {
 
     fn zoomed_strip(&self) -> Option<(Vec<usize>, usize)> {
         let index = self.zoomed_index()?;
-        let mut chips = self.shown();
+        let shown = self.shown();
+        let mut chips = match shown.iter().position(|shown| *shown == index) {
+            Some(at) => shown[page(at, shown.len())].to_vec(),
+            None => shown[page(0, shown.len())].to_vec(),
+        };
         if !chips.contains(&index) {
             chips.push(index);
         }
@@ -163,8 +167,17 @@ impl App {
         true
     }
 
+    pub(super) fn page_tiles(&self) -> Vec<usize> {
+        let shown = self.shown();
+        let tile = self.tile(&shown).unwrap_or(0);
+        shown[page(tile, shown.len())].to_vec()
+    }
+
     pub(super) fn settle_mission(&mut self) {
         let shown = self.shown();
+        if shown.is_empty() {
+            return;
+        }
         let Some(tile) = self.tile(&shown) else {
             return;
         };
@@ -201,6 +214,9 @@ impl App {
             return true;
         }
         let count = shown.len();
+        let range = page(tile, count);
+        let on_page = &shown[range.clone()];
+        let at = tile - range.start;
         let plain = key.modifiers - KeyModifiers::SHIFT == KeyModifiers::NONE;
         let direction = match key.code {
             KeyCode::Left | KeyCode::Char('h') if plain => Some(Move::Left),
@@ -212,17 +228,19 @@ impl App {
         match key.code {
             KeyCode::Esc => self.mission = None,
             KeyCode::Char('s') if plain => self.mission_sidebar_order = !self.mission_sidebar_order,
-            KeyCode::Enter => self.mission_zoomed = true,
-            KeyCode::Char('z') if plain => self.mission_zoomed = true,
+            KeyCode::Enter => self.mission_zoomed = count > 0,
+            KeyCode::Char('z') if plain => self.mission_zoomed = count > 0,
+            KeyCode::Char('[') if plain => self.select_tile(&shown, turn(tile, count, false)),
+            KeyCode::Char(']') if plain => self.select_tile(&shown, turn(tile, count, true)),
             KeyCode::Char(digit @ '1'..='9') if plain => {
                 let chosen = usize::from(digit as u8 - b'1');
-                if chosen < count {
-                    self.select_tile(&shown, chosen);
+                if chosen < on_page.len() {
+                    self.select_tile(on_page, chosen);
                 }
             }
             _ => {
                 if let Some(direction) = direction {
-                    self.select_tile(&shown, step(tile, count, direction));
+                    self.select_tile(on_page, step(at, on_page.len(), direction));
                 }
             }
         }
@@ -260,11 +278,11 @@ impl App {
             ..area
         };
         let titled = title(self.nerd_font, self.accent, counts, room);
-        let mark = if self.mission_sidebar_order {
-            sidebar_mark(&titled, room)
-        } else {
-            Line::default()
+        let shown_marks = Marks {
+            sidebar: self.mission_sidebar_order,
+            ..Marks::default()
         };
+        let mark = marks(&titled, &shown_marks, self.accent, room);
         frame.render_widget(titled, top);
         frame.render_widget(mark.right_aligned(), top);
         let bottom = Rect {
@@ -289,12 +307,25 @@ impl App {
             frame.render_widget(self.mission_bottom(room, hints), bottom);
             return Some(self.draw_tile(frame, tile, (chip, index), true, ended, now));
         }
-        frame.render_widget(self.mission_bottom(room, footer), bottom);
-        for ((position, index), tile) in shown
+        let paged = dots(selected, shown.len());
+        let reserved = match paged.width() {
+            0 => 0,
+            wide => u16::try_from(wide + 1).unwrap_or(u16::MAX),
+        };
+        let left = Rect {
+            width: bottom.width.saturating_sub(reserved),
+            ..bottom
+        };
+        frame.render_widget(self.mission_bottom(usize::from(left.width), footer), left);
+        frame.render_widget(paged.right_aligned(), bottom);
+        let range = page(selected, shown.len());
+        let selected = selected - range.start;
+        let on_page = &shown[range];
+        for ((position, index), tile) in on_page
             .iter()
             .copied()
             .enumerate()
-            .zip(tiles(grid, shown.len()))
+            .zip(tiles(grid, on_page.len()))
         {
             self.draw_tile(
                 frame,
