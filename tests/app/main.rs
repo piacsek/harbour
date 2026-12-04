@@ -5,6 +5,7 @@ mod cards;
 mod changelog;
 mod codex;
 mod codex_resume;
+mod codex_waits;
 mod cursor;
 mod directory;
 mod editor;

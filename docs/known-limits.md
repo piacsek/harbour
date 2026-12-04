@@ -199,8 +199,64 @@ good; a finding on one still counts as must when it shows new impact.
   of running sessions harbour could read, so Enter resumes a stopped Codex card even while that
   conversation runs in another terminal, and two Codex processes then append to one rollout
   (`plans/phase-68-codex-resume.md`).
-- **A Codex card never shows waiting**: Codex's rollout has no approval event harbour reads, so
-  a Codex session asking for approval shows as working; #274 covers it.
+- **A Codex card shows waiting only through harbour's hook, once Codex trusts it**: harbour adds
+  `harbour codex-hook` to Codex's `config.toml` for `PermissionRequest`, `PostToolUse`, `Stop` and
+  `Interrupt`, but Codex runs a new hook only after the user trusts it at its "Hooks need review"
+  prompt; until then, and without `harbour` on the `PATH` Codex runs it from, the card shows the
+  rollout's working and idle dots. Codex has no hook for a question it asks the user
+  (`request_user_input`), so only an approval prompt shows as waiting. A wait ends at the next
+  hook or at a rollout line written after it that shows a tool's output or the turn's end
+  (`function_call_output`, `custom_tool_call_output`, `mcp_tool_call_output`, `task_complete`,
+  `turn_aborted`), timed by the line's own `timestamp` (when harbour read it for a line without
+  one), so an approved command keeps the dot until it finishes
+  (`plans/phase-70-codex-waiting.md`).
+- **A tool the user's own hook approves may still show waiting until it finishes**: if another
+  `PermissionRequest` hook approves the call, Codex shows no prompt, yet harbour's hook (if Codex
+  runs it too) marks the card waiting until the tool's output line. The tool's call line comes
+  before the request, so it cannot end the wait; which hooks Codex runs is not checked without
+  running Codex.
+- **A trust Codex writes to `config.toml` while harbour installs its hook can be lost**: harbour
+  reads the file again just before renaming its edit over it, but a write in the moment between
+  that read and the rename is overwritten. Harbour takes no lock, since Codex takes none either.
+- **`docs/details.png` shows no waiting Codex card**: the demo's Claude Code card already shows
+  the waiting dot and `permission prompt`, all a waiting Codex card adds. Making the demo's
+  Codex card wait would wire the hook into the demo, change its counts and the tests and
+  screenshots that pin them, for no new element on screen.
+- **The hook finds harbour's state folder only through the environment Codex gives it**: it
+  writes under `XDG_STATE_HOME`, else `HOME`. If Codex runs hooks with a filtered environment
+  that drops `XDG_STATE_HOME` while harbour runs with one, the hook writes where harbour does not
+  look and the card never shows waiting. Not checked without running Codex.
+- **Parallel approvals in one Codex session share one wait**: `PermissionRequest` carries no id
+  of its call (`PostToolUse` has `tool_use_id`, the request does not), so harbour keeps one status
+  a session and the latest event wins: a tool finishing while another prompt is still open ends
+  the wait the card shows.
+- **Only Codex 0.156.1 or newer gets harbour's hook**: its hook events were checked against that
+  version's schema, and an older Codex might refuse a config naming events it does not know, in
+  every session. So harbour asks the session command's `codex` for `--version` in the
+  background, once a run (again at the next Codex start when it gave no answer within 2 s), and
+  installs the hook only for 0.156.1 or newer, read from the first `x.y.z` word it prints; an
+  older Codex, a session command with no word named `codex` (a wrapper script) or a relative
+  `CODEX_HOME` gets no hook, and its cards never show waiting. A Codex that prints no version is
+  asked again at the next Codex start. A Codex started before the answer comes gets
+  the hook only once it comes, so that first session may run without it.
+- **Status files untouched for 30 days are removed** by the next hook run; a wait older than that
+  is long over.
+- **A hook that cannot be installed is said once a run**: the message line names it at the
+  first Codex start or resume that fails, with the command to add by hand, and later starts stay
+  quiet until harbour restarts; `harbour config` says it every time.
+- **Harbour's hook lives in Codex's global `config.toml`**: it runs in Codex sessions outside
+  harbour too (recording a status file, saying nothing, and doing nothing without a `harbour`
+  that knows `codex-hook`), and harbour adds it back at each Codex start. To drop it, remove the
+  entries and stop starting Codex cards in harbour.
+- **The hook's silent fallback needs Codex to run its command through a shell**: the installed
+  line is `harbour codex-hook >/dev/null 2>&1 || cat >/dev/null`. Through a shell, a missing or
+  older `harbour` drains the input and says nothing; split into arguments, `harbour codex-hook`
+  ignores the rest and still records, but a missing or older `harbour` fails the hook. Which one
+  Codex does is inferred from its schema, not seen.
+- **A subagent's approval may not reach its parent's card**: a `PermissionRequest` carries only
+  its own `session_id`, so if Codex gives a subagent a session id of its own, that prompt is
+  recorded under the subagent's id and the parent card keeps its working dot. Not checked
+  without running Codex.
 - **A session that exits while Mission Control zooms it keeps the zoomed size**: an exited
   session's screen is never resized again (phase 27, so its last screen is not cut), so it is
   clipped to the pane when drawn there (`plans/phase-67-mission-zoom.md`).

@@ -2,10 +2,13 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use harbour::agent::Agent;
+use harbour::agent::codex::hook;
 use harbour::config::{Config, Source};
 use harbour::icons::CodexIcon;
 
 use crate::{read_at, read_with, words, write_config};
+
+const CODEX_SH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-sh/codex");
 
 #[test]
 fn without_a_setting_the_agent_is_claude_code() {
@@ -239,6 +242,105 @@ fn a_wrapper_with_another_name_may_run_either_agent() {
     );
 }
 
+#[test]
+fn harbour_config_under_codex_says_when_its_hook_cannot_be_installed() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex");
+    std::fs::create_dir(&codex).unwrap();
+    let file = hook::config_file(&codex);
+    std::fs::write(&file, "hooks = 1\n").unwrap();
+
+    let output = config_with_codex(home.path(), &codex, "codex");
+
+    let line = hook::not_installed(&hook::check(&file).unwrap_err());
+    let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert_eq!(printed.lines().last(), Some(line.as_str()), "{printed}");
+    assert!(output.status.success());
+}
+
+#[test]
+fn harbour_config_under_claude_code_leaves_codexs_hook_out() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex");
+    std::fs::create_dir(&codex).unwrap();
+    std::fs::write(hook::config_file(&codex), "hooks = 1\n").unwrap();
+
+    let output = config_running(home.path(), &codex, "claude", &["/bin/sh"]);
+
+    let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(!printed.contains(&not_installed()), "{printed}");
+}
+
+#[test]
+fn harbour_config_under_codex_says_nothing_of_a_hook_it_can_install() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex");
+
+    let output = config_with_codex(home.path(), &codex, "codex");
+
+    let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(!printed.contains(&not_installed()), "{printed}");
+    assert!(!codex.exists());
+}
+
+#[test]
+fn harbour_config_under_an_older_codex_says_it_adds_no_hook_to_it() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex");
+    std::fs::create_dir(&codex).unwrap();
+    std::fs::write(hook::config_file(&codex), "hooks = 1\n").unwrap();
+    let session = ["/usr/bin/env", "ACME_CODEX_VERSION=0.150.0", CODEX_SH];
+
+    let output = config_running(home.path(), &codex, "codex", &session);
+
+    let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert_eq!(
+        printed.lines().last(),
+        Some(hook::NOT_SUPPORTED),
+        "{printed}"
+    );
+    assert!(output.status.success());
+}
+
+#[test]
+fn harbour_config_under_a_codex_that_does_not_say_its_version_says_so() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex");
+    std::fs::create_dir(&codex).unwrap();
+    std::fs::write(hook::config_file(&codex), "hooks = 1\n").unwrap();
+    let session = ["/usr/bin/env", "ACME_CODEX_VERSION=acme", CODEX_SH];
+
+    let output = config_running(home.path(), &codex, "codex", &session);
+
+    let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert_eq!(
+        printed.lines().last(),
+        Some(hook::VERSION_UNKNOWN),
+        "{printed}"
+    );
+    assert!(output.status.success());
+}
+
+#[test]
+fn harbour_config_under_codex_with_a_relative_home_says_why_no_hook_is_installed() {
+    let home = tempfile::tempdir().unwrap();
+
+    let output = config_running(home.path(), Path::new("acme-codex"), "codex", &[CODEX_SH]);
+
+    let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert_eq!(
+        printed.lines().last(),
+        Some(hook::RELATIVE_HOME),
+        "{printed}"
+    );
+    assert!(output.status.success());
+}
+
+fn not_installed() -> String {
+    let line = hook::not_installed("");
+    line.split(':').next().unwrap_or_default().to_string()
+}
+
 fn refused_with(home: &Path, agent: &str) -> String {
     let home = home.as_os_str().to_owned();
     let agent = OsString::from(agent);
@@ -250,4 +352,28 @@ fn refused_with(home: &Path, agent: &str) -> String {
         Ok(_) => "read without a refusal".to_string(),
         Err(refusal) => refusal.to_string(),
     }
+}
+
+fn config_with_codex(home: &Path, codex: &Path, agent: &str) -> std::process::Output {
+    config_running(home, codex, agent, &[CODEX_SH])
+}
+
+fn config_running(
+    home: &Path,
+    codex: &Path,
+    agent: &str,
+    session: &[&str],
+) -> std::process::Output {
+    write_config(home, &format!("session_command = {session:?}\n"));
+    std::process::Command::new(env!("CARGO_BIN_EXE_harbour"))
+        .arg("config")
+        .env("HOME", home)
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("HARBOUR_EDITOR")
+        .env_remove("HARBOUR_DIR_PICKER")
+        .env_remove("HARBOUR_SESSION_COMMAND")
+        .env("HARBOUR_AGENT", agent)
+        .env("CODEX_HOME", codex)
+        .output()
+        .unwrap()
 }

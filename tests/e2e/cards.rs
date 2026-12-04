@@ -1,15 +1,20 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use harbour::agent::codex::hook;
 use harbour::facts::{self, Colors, Kind};
 use harbour::memory::{Memory, Remembered};
+use harbour::state::State;
 use harbour::tui::SESSION_COMMAND;
 use harbour::{demo, footer};
 
 use super::{AGENT, Server, in_order};
 use crate::sidebar_name;
 
-const CODEX_AGENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-agent.sh");
+const CODEX_AGENT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/codex-bin/codex"
+);
 
 const RESUMABLE_AGENT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -95,6 +100,34 @@ fn under_codex_claude_codes_remembered_sessions_stay_away() {
 
     let shown = server.wait_for_screen("press n to start one");
     assert!(!shown.contains("The first one"), "{shown}");
+}
+
+#[test]
+#[ignore]
+fn a_codex_session_asking_for_a_permission_shows_it_waits_through_harbours_hook() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex");
+    let server = Server::start("codex-hook", 160, 20);
+    server.run(
+        home.path(),
+        &[
+            ("HARBOUR_AGENT", "codex"),
+            (SESSION_COMMAND, CODEX_AGENT),
+            ("CODEX_HOME", &codex.display().to_string()),
+            ("ACME_PERMISSION", "1"),
+        ],
+        &[],
+    );
+    server.wait_for_screen("press n to start one");
+
+    server.send_keys(&["n"]);
+
+    let waiting = format!("{} Fix the flaky login test", State::Blocked.glyph());
+    let screen = server.wait_for_screen_all(&[&waiting, hook::WAITING_FOR]);
+    assert!(
+        in_order(&screen, &[&waiting, hook::WAITING_FOR]),
+        "{screen}"
+    );
 }
 
 #[test]

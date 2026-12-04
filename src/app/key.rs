@@ -1,6 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::logging::Input;
+use super::remember::Resumed;
 use super::{App, Entry, Question, draw, refusal};
 use crate::editor::{Changes, Editor};
 use crate::keymap::{Action, typed};
@@ -183,11 +184,30 @@ impl App {
     }
 
     pub(super) fn focus_or_resume(&mut self) {
-        if !self.resume() {
-            self.pane_focused = !self.sessions.is_empty();
-        } else if self.failed.is_some() {
-            self.pane_focused = false;
+        let warning = self.focus_or_start();
+        self.warn(warning);
+    }
+
+    pub(super) fn focus_or_start(&mut self) -> Option<String> {
+        match self.resume() {
+            Resumed::Not => {
+                self.pane_focused = !self.sessions.is_empty();
+                None
+            }
+            Resumed::Refused => {
+                self.pane_focused = false;
+                None
+            }
+            Resumed::Started(warning) => warning,
         }
+    }
+
+    pub(super) fn warn(&mut self, warning: Option<String>) {
+        let warning = self.told_codex(warning);
+        self.failed = match (self.failed.take(), warning) {
+            (Some(failed), Some(warning)) => Some(format!("{failed} {warning}")),
+            (failed, warning) => failed.or(warning),
+        };
     }
 
     pub(super) fn next_editor(&mut self) {

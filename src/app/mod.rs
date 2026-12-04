@@ -13,6 +13,7 @@ mod draw;
 mod find;
 mod group;
 mod handoff;
+mod hook;
 mod jump;
 mod key;
 mod logging;
@@ -130,6 +131,7 @@ pub struct App {
     tidied_at: Option<Instant>,
     tidy_clock: Box<dyn Fn() -> SystemTime>,
     transcript_paths: HashMap<String, PathBuf>,
+    codex_hooks: Option<hook::CodexHooks>,
     update: crate::update::Update,
 }
 
@@ -290,6 +292,7 @@ impl App {
             tidied_at: None,
             tidy_clock: Box::new(SystemTime::now),
             transcript_paths: HashMap::new(),
+            codex_hooks: None,
             update: Default::default(),
         }
     }
@@ -353,11 +356,6 @@ impl App {
     pub fn with_agent(mut self, agent: Agent) -> App {
         self.agent = agent;
         self.usage = usage::Usage::new(agent, &self.command);
-        self
-    }
-
-    pub fn with_rollouts(mut self, sessions: PathBuf) -> App {
-        self.rollouts = Some(sessions);
         self
     }
 

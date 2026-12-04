@@ -9,8 +9,8 @@ have none: their rules are Releasing below and `docs/process.md`.
 
 Harbour: where shipping begins. A terminal workspace for agent work: with no argument on a
 terminal it opens a sidebar of agent sessions beside a live pane; it also answers `--help`,
-`--version`, `changelog`, `status`, `log`, `config` and `edit <file>`, and `--demo` shows
-made-up sessions, the only kind a screenshot may show. Phase 0 scaffolded it from
+`--version`, `changelog`, `status`, `log`, `config` and `edit <file>`, runs `codex-hook` for
+Codex's hook (internal, not in the usage), and `--demo` shows made-up sessions, the only kind a screenshot may show. Phase 0 scaffolded it from
 the `rust_tui` recipe, which descends from conveyor, an earlier project; "conveyor" in these
 files means that project. `PLAN.md` indexes the phases and the
 backlog; each phase's plan, outcome and hurdles are in `plans/`.
@@ -66,6 +66,8 @@ Read the file for a directory before changing anything in it. A `CLAUDE.md` syml
   it finds on disk: tmux shows whatever it prints. `tests/status.rs` pins it.
 - **`changelog`** prints the bundled `CHANGELOG.md` and exits 0: the heading alone from `main`,
   every release in a release build. `tests/changelog.rs` holds the entry rules.
+- **`codex-hook`** prints nothing and always exits 0, whatever it reads or follows it: Codex runs it on every
+  approval and turn, and output could answer a prompt. `tests/cli.rs` pins it.
 
 ## Known limits
 

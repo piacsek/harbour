@@ -98,6 +98,86 @@ fn a_started_task_is_working_until_it_completes_or_is_aborted() {
 }
 
 #[test]
+fn a_token_count_does_not_move_codex_on() {
+    let codex = Codex::new();
+    let file = codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+
+    append(&file, &event("token_count"));
+    transcript.read_now();
+
+    assert_eq!(transcript.moved_on(), None);
+}
+
+#[test]
+fn a_tool_output_moves_codex_on_at_its_timestamp() {
+    let codex = Codex::new();
+    let file = codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    let stamp = "2026-12-04T09:20:00.000Z";
+
+    append(
+        &file,
+        &serde_json::json!({
+            "timestamp": stamp,
+            "type": "response_item",
+            "payload": {"type": "function_call_output", "call_id": "acme-1"},
+        })
+        .to_string(),
+    );
+    transcript.read_now();
+
+    assert_eq!(transcript.moved_on(), rollout::born(None, &meta_at(stamp)));
+}
+
+#[test]
+fn a_freeform_tool_output_moves_codex_on() {
+    let codex = Codex::new();
+    let file = codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+
+    append(&file, &item("custom_tool_call_output"));
+    transcript.read_now();
+
+    assert!(transcript.moved_on().is_some());
+}
+
+#[test]
+fn an_mcp_tool_output_moves_codex_on() {
+    let codex = Codex::new();
+    let file = codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+
+    append(&file, &item("mcp_tool_call_output"));
+    transcript.read_now();
+
+    assert!(transcript.moved_on().is_some());
+}
+
+#[test]
+fn a_finished_or_aborted_turn_moves_codex_on_when_read() {
+    let codex = Codex::new();
+    let file = codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    let before = SystemTime::now();
+
+    append(&file, &event("task_complete"));
+    transcript.read_now();
+    let completed = transcript.moved_on().unwrap();
+    append(&file, &event("turn_aborted"));
+    transcript.read_now();
+    let aborted = transcript.moved_on().unwrap();
+
+    assert!(completed >= before);
+    assert!(aborted >= completed);
+}
+
+#[test]
 fn a_turn_moves_the_directory() {
     let codex = Codex::new();
     let file = codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
@@ -575,6 +655,11 @@ pub(crate) fn user(text: &str) -> String {
 
 pub(crate) fn event(kind: &str) -> String {
     serde_json::json!({"type": "event_msg", "payload": {"type": kind}}).to_string()
+}
+
+fn item(kind: &str) -> String {
+    serde_json::json!({"type": "response_item", "payload": {"type": kind, "call_id": "acme-1"}})
+        .to_string()
 }
 
 pub(crate) fn append(file: &Path, line: &str) {
