@@ -28,6 +28,15 @@ pub fn sidebar(keymap: &Keymap, accent: Color, room: usize) -> Line<'static> {
     )
 }
 
+pub fn empty(keymap: &Keymap, accent: Color, room: usize) -> Line<'static> {
+    fitted(
+        vec![plain(keymap.key_of(Action::New).map(String::from), "new")],
+        keymap,
+        accent,
+        room,
+    )
+}
+
 pub fn pane(keymap: &Keymap, accent: Color, room: usize) -> Line<'static> {
     fitted(
         vec![

@@ -8,7 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph, Wrap};
 
 use super::{App, FOCUSED_BORDER, HINT, Question, UNFOCUSED_BORDER, remember, user_home};
-use crate::card::{Card, Ended};
+use crate::card::{self, Card, Ended};
 use crate::editor::Changes;
 use crate::footer;
 use crate::group::Member;
@@ -87,7 +87,7 @@ impl App {
             None
         };
         let inside = sidebar_block.inner(sidebar);
-        let hint_row = (self.hints && inside.height >= 3).then(|| Rect {
+        let hint_row = (self.hints && usize::from(inside.height) > card::HEIGHT).then(|| Rect {
             y: inside.bottom() - 1,
             height: 1,
             ..inside
@@ -205,7 +205,15 @@ impl App {
                     message.extend([Line::default(), Line::styled(hint, Modifier::DIM)]);
                 }
                 frame.render_widget(sidebar_block, sidebar);
-                frame.render_widget(Paragraph::new(HINT).wrap(Wrap { trim: false }), card_rows);
+                let message_rows = if hint_bar.is_some() {
+                    card_rows
+                } else {
+                    below_rows
+                };
+                frame.render_widget(
+                    Paragraph::new(HINT).wrap(Wrap { trim: false }),
+                    message_rows,
+                );
                 frame.render_widget(
                     Paragraph::new(message)
                         .wrap(Wrap { trim: false })
@@ -257,7 +265,9 @@ impl App {
         }
         if let Some(bar) = hint_bar {
             let room = usize::from(bar.width);
-            let line = if self.pane_focused {
+            let line = if self.sessions.is_empty() {
+                hints::empty(&self.keymap, self.accent, room)
+            } else if self.pane_focused {
                 hints::pane(&self.keymap, self.accent, room)
             } else {
                 hints::sidebar(&self.keymap, self.accent, room)

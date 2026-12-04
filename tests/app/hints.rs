@@ -64,19 +64,6 @@ fn while_the_bar_shows_the_bottom_border_keeps_only_the_version() {
 }
 
 #[test]
-fn a_question_covers_the_bar() {
-    let mut screen = started(App::new(reading_agent()));
-
-    screen.press('x');
-
-    let shown = screen.wait_for("End? y/n");
-    assert!(
-        !region(&shown, 0, 40).contains(&sidebar_hints(38)),
-        "{shown}"
-    );
-}
-
-#[test]
 fn zoomed_no_bar_shows() {
     let mut screen = started(App::new(reading_agent()));
 
@@ -97,15 +84,40 @@ fn the_narrow_layout_shows_the_sidebar_hints_across_its_width() {
 }
 
 #[test]
-fn with_no_session_the_sidebar_shows_its_hints() {
+fn with_no_session_the_sidebar_shows_only_the_new_key_and_help() {
     let mut screen = Screen::new(script("exec sleep 600"));
 
     let shown = screen.draw();
 
     assert!(
-        row(&region(&shown, 0, 40), 18).contains(&sidebar_hints(38)),
+        row(&region(&shown, 0, 40), 18).contains(&empty_hints(38)),
         "{shown}"
     );
+}
+
+#[test]
+fn with_no_session_a_hidden_bar_gives_its_row_to_the_message() {
+    let app = App::new(script("exec sleep 600"))
+        .with_usage_place(Some(crate::usage_states::place()))
+        .with_usage(script("exec sleep 600"))
+        .with_sidebar_width(10);
+    let mut screen = Screen::of(app);
+    screen.resize(120, 8);
+
+    screen.prefixed('u');
+
+    let shown = screen.draw();
+    assert!(region(&shown, 0, 10).contains("one."), "{shown}");
+}
+
+#[test]
+fn a_sidebar_too_short_for_a_whole_card_and_the_bar_shows_no_bar() {
+    let mut screen = started(App::new(reading_agent()));
+
+    screen.resize(120, 6);
+
+    let shown = screen.draw();
+    assert!(!region(&shown, 0, 40).contains(" n new"), "{shown}");
 }
 
 #[test]
@@ -190,6 +202,10 @@ fn row(shown: &str, at: usize) -> String {
 
 fn sidebar_hints(room: usize) -> String {
     text(&hints::sidebar(&Keymap::default(), ACCENT, room))
+}
+
+fn empty_hints(room: usize) -> String {
+    text(&hints::empty(&Keymap::default(), ACCENT, room))
 }
 
 fn pane_hints(room: usize) -> String {

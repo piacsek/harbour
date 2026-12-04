@@ -189,6 +189,23 @@ fn without_hints_the_way_to_the_help_names_the_configured_prefix_and_help_key() 
 }
 
 #[test]
+fn without_hints_the_way_to_the_help_writes_a_space_prefix_as_the_help_box_does() {
+    let keymap = Keymap::default().with_prefix(' ');
+    let mut screen = started(
+        App::new(reading_agent())
+            .with_keymap(keymap)
+            .without_hints(),
+    );
+
+    let shown = screen.draw();
+
+    assert!(
+        after_corner(&bottom(&region(&shown, 0, 40))).starts_with(" C-␣ ? help "),
+        "{shown}"
+    );
+}
+
+#[test]
 fn the_way_to_the_help_is_left_out_while_help_is_unbound() {
     let keymap = Keymap::default().bind(Action::Help, None);
     let mut screen = started(

@@ -1,4 +1,4 @@
-use harbour::hints::{pane, sidebar};
+use harbour::hints::{empty, pane, sidebar};
 use harbour::keymap::{Action, Keymap};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Line;
@@ -119,6 +119,22 @@ fn a_moved_key_shows_where_it_moved() {
         text(&line),
         " n new  e end  ⏎ open  j/k select  C-/ s find  C-/ ? help"
     );
+}
+
+#[test]
+fn an_empty_sidebar_shows_only_the_new_key_and_help() {
+    let line = empty(&Keymap::default(), ACCENT, 60);
+
+    assert_eq!(text(&line), " n new  C-/ ? help");
+}
+
+#[test]
+fn an_empty_sidebar_with_new_unbound_shows_only_help() {
+    let keymap = Keymap::default().bind(Action::New, None);
+
+    let line = empty(&keymap, ACCENT, 60);
+
+    assert_eq!(text(&line), " C-/ ? help");
 }
 
 #[test]
