@@ -21,6 +21,12 @@ const ELSEWHERE: &str = "open elsewhere";
 const GONE: &str = "This conversation is gone:";
 const HELD: &str = "This conversation is open elsewhere: close it there first.";
 const COME_BACK: &str = "Conversations come back stopped.";
+
+pub(super) enum Resumed {
+    Not,
+    Refused,
+    Started(Option<String>),
+}
 const UNRESERVED: &str = "Could not reserve this conversation";
 const RECALLED: usize = 100;
 
@@ -123,20 +129,20 @@ impl App {
         }
     }
 
-    pub(super) fn resume(&mut self) -> bool {
+    pub(super) fn resume(&mut self) -> Resumed {
         self.settle_exited();
         let Some(entry) = self.sessions.get_mut(self.selected) else {
-            return false;
+            return Resumed::Not;
         };
         let Some(id) = entry.remembered.clone() else {
-            return false;
+            return Resumed::Not;
         };
         if entry
             .session
             .as_mut()
             .is_some_and(|session| session.exit().is_none())
         {
-            return false;
+            return Resumed::Not;
         }
         let agent = entry.agent;
         self.clear_refusal();
@@ -147,26 +153,26 @@ impl App {
                     leave(memory, entry);
                 }
                 self.failed = Some(gone(agent));
-                return true;
+                return Resumed::Refused;
             }
             self.sessions.remove(self.selected);
             self.selected = self.selected.min(self.sessions.len().saturating_sub(1));
             self.failed = Some(gone(agent));
-            return true;
+            return Resumed::Refused;
         }
         if self.held_ids().contains(&id) {
             self.failed = Some(HELD.to_string());
-            return true;
+            return Resumed::Refused;
         }
         let reservation = match self.memory.as_ref().map(|memory| memory.reserve(&id)) {
             Some(Ok(None)) => {
                 self.failed = Some(HELD.to_string());
-                return true;
+                return Resumed::Refused;
             }
             Some(Ok(Some(reservation))) => Some(reservation),
             Some(Err(error)) => {
                 self.failed = Some(format!("{UNRESERVED}: {error}"));
-                return true;
+                return Resumed::Refused;
             }
             None => None,
         };
@@ -208,14 +214,15 @@ impl App {
                 entry.followed = false;
                 entry.reservation = reservation;
                 entry.on_editor = false;
-                self.failed = hook_failure;
+                self.failed = None;
                 self.pane_focused = true;
+                Resumed::Started(hook_failure)
             }
             Err(error) => {
                 self.failed = Some(refusal(command.first().map_or("", String::as_str), &error));
+                Resumed::Refused
             }
         }
-        true
     }
 
     pub(super) fn remember_all(&mut self) {

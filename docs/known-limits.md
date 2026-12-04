@@ -216,6 +216,15 @@ good; a finding on one still counts as must when it shows new impact.
   harbour too (recording a status file, saying nothing, and doing nothing without a `harbour`
   that knows `codex-hook`), and harbour adds it back at each Codex start. To drop it, remove the
   entries and stop starting Codex cards in harbour.
+- **The hook's silent fallback needs Codex to run its command through a shell**: the installed
+  line is `harbour codex-hook >/dev/null 2>&1 || cat >/dev/null`. Through a shell, a missing or
+  older `harbour` drains the input and says nothing; split into arguments, `harbour codex-hook`
+  ignores the rest and still records, but a missing or older `harbour` fails the hook. Which one
+  Codex does is inferred from its schema, not seen.
+- **A subagent's approval may not reach its parent's card**: a `PermissionRequest` carries only
+  its own `session_id`, so if Codex gives a subagent a session id of its own, that prompt is
+  recorded under the subagent's id and the parent card keeps its working dot. Not checked
+  without running Codex.
 - **A session that exits while Mission Control zooms it keeps the zoomed size**: an exited
   session's screen is never resized again (phase 27, so its last screen is not cut), so it is
   clipped to the pane when drawn there (`plans/phase-67-mission-zoom.md`).

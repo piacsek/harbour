@@ -7,10 +7,11 @@ impl App {
         }
         let side = self.side_by_side;
         self.select(index);
-        self.focus_or_resume();
+        let warning = self.focus_or_start();
         if side {
             self.stay_side();
         }
+        self.warn(warning);
     }
 
     pub(super) fn jump_to(&mut self, position: usize) {

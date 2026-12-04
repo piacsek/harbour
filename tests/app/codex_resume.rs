@@ -6,12 +6,14 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::agent::Agent;
 use harbour::agent::codex::hook;
 use harbour::app::App;
+use harbour::editor::Program;
 use harbour::memory::{Memory, Remembered};
 use harbour::state::State;
 use tempfile::TempDir;
 
 use crate::keeping::remembered_after_a_while;
-use crate::{Screen, below, home, script};
+use crate::side::{agent, editor, side};
+use crate::{Screen, below, home, in_order, needs_a_terminal, pane_corner, region, script};
 
 const ID: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const TITLE: &str = "acme fix the login test";
@@ -98,6 +100,73 @@ fn resuming_a_codex_card_forgets_a_wait_left_from_before() {
 
     screen.wait_for("acme codex resumed");
     assert_eq!(hook::waiting(&statuses, ID, None), None);
+}
+
+#[test]
+fn a_resume_whose_hook_cannot_be_installed_focuses_the_pane_and_says_why() {
+    needs_a_terminal();
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let config = codex.broken_config();
+    let app = codex
+        .app(script(
+            "echo 'acme codex resumed'; read -r line; echo \"acme codex got: $line\"; exec sleep 600",
+        ))
+        .with_codex_hooks(config.clone(), codex.dir.path().join("state/harbour/codex"))
+        .with_sidebar_width(100);
+    let mut screen = Screen::wide(app);
+    screen.wait_for(TITLE);
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    let message = not_installed(&config);
+    let words: Vec<&str> = message.split(' ').collect();
+    let shown = screen.wait_until(&message, |shown| {
+        shown.contains("acme codex resumed") && in_order(shown, &words)
+    });
+    assert!(in_order(&shown, &words), "{shown}");
+    screen.type_text("hi\r");
+    let typed = screen.wait_for("acme codex got: hi");
+    assert!(typed.contains("acme codex got: hi"), "{typed}");
+}
+
+#[test]
+fn a_jump_side_by_side_to_a_stopped_codex_card_whose_hook_fails_resumes_it_beside_its_editor() {
+    needs_a_terminal();
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let config = codex.broken_config();
+    let app = codex
+        .app(agent(codex.dir.path()))
+        .with_codex_hooks(config.clone(), codex.dir.path().join("state/harbour/codex"))
+        .with_editor(Program::new("acme-edit", editor()));
+    let mut screen = Screen::of(app);
+    screen.wait_for(TITLE);
+    screen.press('n');
+    screen.wait_for("acme agent 1");
+    side(&mut screen);
+    screen.wait_until("the live session side by side", |shown| {
+        region(shown, 0, 60).contains("acme agent 1")
+            && region(shown, 60, 60).contains("acme editor ready")
+    });
+
+    screen.prefixed('1');
+
+    let message = not_installed(&config);
+    let words: Vec<&str> = message
+        .split(' ')
+        .filter(|word| !word.contains('/'))
+        .collect();
+    let shown = screen.wait_until("the resumed session beside its editor", |shown| {
+        region(shown, 0, 60).contains("acme agent 2")
+            && region(shown, 60, 60).contains("acme editor ready")
+            && in_order(shown, &words)
+    });
+    assert!(in_order(&shown, &words), "{shown}");
+    assert_eq!(pane_corner(&shown), 60, "{shown}");
+    assert!(screen.cursor().unwrap().x < 60, "{shown}");
 }
 
 #[test]
@@ -283,6 +352,17 @@ impl Codex {
     fn rollout(&self, day: &str, id: &str, title: &str) -> PathBuf {
         rollout_in(&self.sessions().join(day), id, title)
     }
+
+    fn broken_config(&self) -> PathBuf {
+        let config = hook::config_file(&self.dir.path().join("codex"));
+        fs::create_dir_all(config.parent().unwrap()).unwrap();
+        fs::write(&config, "hooks = 1\n").unwrap();
+        config
+    }
+}
+
+fn not_installed(config: &Path) -> String {
+    hook::not_installed(&hook::check(config).unwrap_err())
 }
 
 fn rollout_in(day: &Path, id: &str, title: &str) -> PathBuf {

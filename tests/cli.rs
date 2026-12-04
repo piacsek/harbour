@@ -362,6 +362,22 @@ fn codex_hook_records_a_permission_request_in_the_state_folder() {
 }
 
 #[test]
+fn codex_hook_given_its_shell_line_split_into_arguments_still_records_the_request() {
+    let scratch = tempfile::tempdir().unwrap();
+    let id = "7c9e2f41-3b8a-4d6e-9f05-000000000002";
+    let input = format!(r#"{{"session_id":"{id}","hook_event_name":"PermissionRequest"}}"#);
+    let split = [">/dev/null", "2>&1", "||", "cat", ">/dev/null"];
+
+    let output = hooked_with(scratch.path(), &split, input.as_bytes());
+
+    let statuses = scratch.path().join("state/harbour/codex");
+    assert!(output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(output.stderr.is_empty());
+    assert!(hook::waiting(&statuses, id, None).is_some());
+}
+
+#[test]
 fn codex_hook_reads_its_input_to_the_end_however_long() {
     let scratch = tempfile::tempdir().unwrap();
     let input = vec![b' '; 20 * 1024 * 1024];
@@ -538,8 +554,13 @@ fn write_aged(path: &std::path::Path, seconds: u64) {
 }
 
 fn hooked(home: &std::path::Path, input: &[u8]) -> Output {
+    hooked_with(home, &[], input)
+}
+
+fn hooked_with(home: &std::path::Path, args: &[&str], input: &[u8]) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_harbour"))
         .arg("codex-hook")
+        .args(args)
         .env("HOME", home)
         .env_remove("XDG_CONFIG_HOME")
         .env("XDG_STATE_HOME", home.join("state"))

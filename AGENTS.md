@@ -66,7 +66,7 @@ Read the file for a directory before changing anything in it. A `CLAUDE.md` syml
   it finds on disk: tmux shows whatever it prints. `tests/status.rs` pins it.
 - **`changelog`** prints the bundled `CHANGELOG.md` and exits 0: the heading alone from `main`,
   every release in a release build. `tests/changelog.rs` holds the entry rules.
-- **`codex-hook`** prints nothing and always exits 0, whatever it reads: Codex runs it on every
+- **`codex-hook`** prints nothing and always exits 0, whatever it reads or follows it: Codex runs it on every
   approval and turn, and output could answer a prompt. `tests/cli.rs` pins it.
 
 ## Known limits

@@ -127,7 +127,7 @@ fn main() -> ExitCode {
             print_status();
             ExitCode::SUCCESS
         }
-        [Some("codex-hook")] => {
+        [Some("codex-hook"), ..] => {
             codex_hook();
             ExitCode::SUCCESS
         }

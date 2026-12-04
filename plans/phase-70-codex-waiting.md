@@ -71,6 +71,20 @@ No Codex session was run and nothing under the real `~/.codex` was read or writt
   changed; a second change is refused. A dangling symlink is written at its target, and `check`
   looks at the nearest folder that exists. `codex-hook` reads its stdin to the end.
 
+## Decided in review round 2
+
+- **A resume reports its success apart from its message**: `resume` returns `Resumed` (not a
+  resume, refused, or started with an optional warning), so a hook warning no longer reads as a
+  refused resume. The resumed card's pane takes focus, side by side survives a jump to it, and the
+  warning is put on the message line after `stay_side` has run.
+- **`harbour codex-hook` ignores any further arguments**, so the installed line also records when
+  Codex splits it into arguments instead of running it through a shell; the silent fallback
+  without `harbour` still needs a shell (a known limit).
+- **A subagent's approval under its own `session_id`** stays a known limit: the
+  `PermissionRequest` input has no parent id to map it by.
+- **`docs/details.png` is not rerendered**: the demo's Claude Code waiting card already shows the
+  waiting dot and `permission prompt`, which is all a Codex card adds.
+
 ## Outcome
 
 ### Sweep
@@ -96,6 +110,9 @@ Skipped at the owner's word on 2026-12-04.
   `forget`, the new `waiting`; 9 tests failed on their assertions), the drain test in
   `tests/cli.rs` on a broken pipe, and the two app tests (a newer rollout line, a resume's old
   wait) before `src/app/hook.rs` changed.
+- Review round 2: the two resume tests in `tests/app/codex_resume.rs` failed on their waits (no
+  typed line reached the resumed session; the sidebar came back focused instead of side by side),
+  and the split-arguments test in `tests/cli.rs` on its exit status.
 - `kind: feat` fragment. `toml_edit` added; `nix` gains its `fs` feature for `access`.
 
 ## Hurdles
