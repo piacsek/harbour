@@ -54,7 +54,16 @@ fn the_demos_waiting_session_comes_first_and_s_switches_to_the_sidebars_order() 
 
     server.send_keys(&["s"]);
 
-    let mark = text(&mission::sidebar_mark(&Line::default(), 160));
+    let sidebar = mission::Marks {
+        sidebar: true,
+        ..mission::Marks::default()
+    };
+    let mark = text(&mission::marks(
+        &Line::default(),
+        &sidebar,
+        Color::Cyan,
+        160,
+    ));
     let screen = server.wait_for_screen(mark.trim_end());
     assert!(screen.contains(mark.trim_end()), "{screen}");
 }
@@ -105,6 +114,77 @@ fn a_claude_code_tile_ends_above_its_input_box() {
     let screen = server.wait_for_screen_all(&[&footer, "acme answer"]);
     assert!(screen.contains("acme answer"), "{screen}");
     assert!(!screen.contains("acme prompt"), "{screen}");
+}
+
+#[test]
+#[ignore]
+fn w_in_the_demo_shows_only_the_waiting_session() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("mission-waiting", 160, 34);
+    server.run(home.path(), &[], &["--demo"]);
+    server.wait_for_screen("permission prompt");
+    server.send_keys(&["C-/", "m"]);
+    server.wait_for_screen_all(&["Publish the acme-api crate", "Fix the flaky retry test"]);
+
+    server.send_keys(&["w"]);
+
+    let waiting = mission::Marks {
+        waiting: true,
+        ..mission::Marks::default()
+    };
+    let mark = text(&mission::marks(
+        &Line::default(),
+        &waiting,
+        Color::Cyan,
+        160,
+    ));
+    let screen =
+        server.wait_for_screen_showing_without(mark.trim_end(), "Fix the flaky retry test");
+    assert!(screen.contains("Publish the acme-api crate"), "{screen}");
+}
+
+#[test]
+#[ignore]
+fn slash_in_the_demo_filters_the_tiles_and_escape_clears_it() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("mission-filter", 160, 34);
+    server.run(home.path(), &[], &["--demo"]);
+    server.wait_for_screen("permission prompt");
+    server.send_keys(&["C-/", "m"]);
+    server.wait_for_screen_all(&["Publish the acme-api crate", "Fix the flaky retry test"]);
+
+    server.send_keys(&["/", "RETRY"]);
+    let typed = text(&mission::typing("RETRY", 160));
+    let screen = server.wait_for_screen_showing_without(&typed, "Publish the acme-api crate");
+    assert!(screen.contains("Fix the flaky retry test"), "{screen}");
+
+    server.send_keys(&["Escape"]);
+
+    let screen =
+        server.wait_for_screen_all(&["Publish the acme-api crate", "Fix the flaky retry test"]);
+    assert!(!screen.contains(&typed), "{screen}");
+}
+
+#[test]
+#[ignore]
+fn brackets_in_the_demo_turn_the_pages_past_nine() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("mission-pages", 160, 34);
+    server.run(home.path(), &[], &["--demo"]);
+    server.wait_for_screen("permission prompt");
+    server.send_keys(&["n", "n", "n"]);
+    server.send_keys(&["C-/", "m"]);
+    let first = text(&mission::dots(0, 10));
+    server.wait_for_screen_all(&[&first, "Publish the acme-api crate"]);
+
+    server.send_keys(&["]"]);
+    let second = text(&mission::dots(9, 10));
+    server.wait_for_screen_showing_without(&second, "Publish the acme-api crate");
+
+    server.send_keys(&["["]);
+
+    let screen = server.wait_for_screen_all(&[&first, "Publish the acme-api crate"]);
+    assert!(!screen.contains(&second), "{screen}");
 }
 
 fn zoomed_footer(title: &str) -> String {

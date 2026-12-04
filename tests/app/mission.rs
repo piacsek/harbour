@@ -247,11 +247,12 @@ fn keys_typed_in_mission_control_reach_no_session() {
 }
 
 #[test]
-fn only_the_first_nine_sessions_get_a_tile() {
+fn the_first_page_holds_nine_tiles() {
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = sessions(scratch.path(), 10);
-
     mission(&mut screen);
+
+    screen.press('[');
 
     let shown = screen.wait_for("acme agent 9");
     assert!(
@@ -445,7 +446,7 @@ fn an_escape_typed_fast_before_the_prefix_leaves_mission_control_and_reaches_no_
 }
 
 #[test]
-fn a_selected_card_regrouped_past_the_ninth_tile_hands_the_selection_to_the_first() {
+fn a_selected_card_regrouped_past_the_ninth_tile_keeps_the_selection_on_its_page() {
     let scratch = tempfile::tempdir().unwrap();
     let one = repository(scratch.path(), "acme-one");
     let two = repository(scratch.path(), "acme-two");
@@ -467,17 +468,16 @@ fn a_selected_card_regrouped_past_the_ninth_tile_hands_the_selection_to_the_firs
         screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
     }
     mission(&mut screen);
+    screen.press('[');
     screen.press('9');
 
     write_transcript(scratch.path(), &[&cwd(&one)]);
-    screen.wait_until("acme-three 11 to join acme-one", |shown| {
-        in_order(shown, &["acme-one 1", "acme-three 11", "acme-two 2"])
-    });
+    screen.wait_for(&label(1, State::Unknown, "acme-two 9"));
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
     let shown = screen.draw();
     let last = shown.lines().last().unwrap_or_default();
-    assert!(last.contains(&zoomed_footer("acme-one 1")), "{shown}");
+    assert!(last.contains(&zoomed_footer("acme-two 9")), "{shown}");
 }
 
 #[test]

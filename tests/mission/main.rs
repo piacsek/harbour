@@ -5,8 +5,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use harbour::keymap::{Action, Keymap};
 use harbour::mission::{
-    Move, border, footer, grid, label, note, order, sidebar_mark, step, strip, tiles, title,
-    zoom_areas, zoom_footer,
+    Move, border, footer, grid, label, note, order, step, strip, tiles, title, zoom_areas,
+    zoom_footer,
 };
 use harbour::state::{Counts, State};
 use harbour::zoom::Headline;
@@ -15,7 +15,9 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::BorderType;
 
+mod filters;
 mod input_box;
+mod pages;
 
 #[test]
 fn one_or_two_sessions_sit_side_by_side() {
@@ -214,17 +216,21 @@ fn right_past_the_last_tile_stays() {
 
 #[test]
 fn the_footer_lists_the_keys_dimmed() {
-    let shown = footer(80);
+    let shown = footer(120);
 
     assert_eq!(
         text(&shown),
-        "hjkl move · 1-9 select · ⏎ zoom · Esc back · s order"
+        "hjkl move · 1-9 select · ⏎ zoom · Esc back · s order · / filter · w waiting · [ ] page"
     );
     assert_eq!(shown.style.add_modifier, Modifier::DIM);
 }
 
 #[test]
 fn a_narrow_footer_drops_hints_from_the_right() {
+    assert_eq!(
+        text(&footer(80)),
+        "hjkl move · 1-9 select · ⏎ zoom · Esc back · s order · / filter · w waiting"
+    );
     assert_eq!(text(&footer(30)), "hjkl move · 1-9 select");
     assert_eq!(text(&footer(20)), "hjkl move");
     assert_eq!(text(&footer(8)), "");
@@ -439,11 +445,11 @@ fn a_waiting_session_with_no_time_comes_after_those_with_one() {
 }
 
 #[test]
-fn a_waiting_session_past_the_ninth_card_gets_a_tile() {
+fn a_waiting_session_past_the_ninth_card_comes_first() {
     let mut waits = vec![None; 11];
     waits[9] = Some(at(5));
 
-    assert_eq!(order(&waits, false), vec![9, 0, 1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(order(&waits, false), vec![9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 10]);
 }
 
 #[test]
@@ -452,39 +458,11 @@ fn the_sidebars_order_ignores_waiting() {
 }
 
 #[test]
-fn the_sidebars_order_keeps_the_first_nine() {
+fn the_sidebars_order_keeps_every_card() {
     let mut waits = vec![None; 11];
     waits[9] = Some(at(5));
 
-    assert_eq!(order(&waits, true), vec![0, 1, 2, 3, 4, 5, 6, 7, 8]);
-}
-
-#[test]
-fn the_sidebar_mark_says_sidebar_order() {
-    assert_eq!(text(&sidebar_mark(&Line::default(), 15)), " sidebar order ");
-}
-
-#[test]
-fn a_sidebar_mark_wider_than_the_room_is_left_out() {
-    assert_eq!(text(&sidebar_mark(&Line::default(), 14)), "");
-}
-
-#[test]
-fn the_sidebar_mark_fits_beside_the_title() {
-    let shown = title(false, Color::Cyan, Counts::default(), 40);
-
-    assert_eq!(text(&sidebar_mark(&shown, 40)), " sidebar order ");
-}
-
-#[test]
-fn a_sidebar_mark_that_would_cover_the_counts_is_left_out() {
-    let twelve = Counts {
-        working: 12,
-        ..Counts::default()
-    };
-    let shown = title(false, Color::Cyan, twelve, 18);
-
-    assert_eq!(text(&sidebar_mark(&shown, 18)), "");
+    assert_eq!(order(&waits, true), vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 }
 
 #[test]

@@ -55,7 +55,7 @@ impl App {
         {
             return true;
         }
-        let tiles = self.mission.is_some().then(|| self.shown());
+        let tiles = self.mission.is_some().then(|| self.page_tiles());
         if !matches!(
             after,
             After::Act(Action::Mission) | After::Cancel | After::Unknown
