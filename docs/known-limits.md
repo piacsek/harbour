@@ -195,3 +195,5 @@ good; a finding on one still counts as must when it shows new impact.
   A card moves to a newer rollout of its directory (`/new`, a resume inside its pane) only
   while it is the only running Codex card there; two cards sharing a directory keep the
   rollouts they first took (`plans/phase-62-codex-cards.md`).
+- **A Codex card never shows waiting**: Codex's rollout has no approval event harbour reads, so
+  a Codex session asking for approval shows as working; #274 covers it.

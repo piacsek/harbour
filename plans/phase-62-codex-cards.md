@@ -148,6 +148,10 @@ adds `Agent::Codex` and the reader of its rollouts.
   new rollout it is. Without a file creation time a rollout is born at its `session_meta`
   `timestamp` (UTC), never at its modification time. A whole first line that fails the match is
   rejected for good. `--help` lists `HARBOUR_AGENT` among the variables that outrank the file.
+- Review round 3, the last allowed, found no must; its three should findings became #300 (a
+  removed card's or an old conversation's rollout taken), #301 (a switch to a rollout over
+  1 MiB loses its title, branch and folder) and #302 (a resume that writes no new rollout is
+  not followed).
 
 ## Hurdles
 
