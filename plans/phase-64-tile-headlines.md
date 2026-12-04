@@ -45,6 +45,10 @@ the same title apart, or seeing how long one has waited, meant leaving Mission C
 
 - Built as decided (#295); `docs/mission-control.png` shows the demo's tiles with their places
   and times.
+- The place and time follow the title on the left, as the zoomed top row draws them, not at
+  the border's right end as the issue's sketch shows.
+- Review round 1 found no must or should; its one nit (a test spelling out the drawn label) was
+  fixed.
 
 ## Hurdles
 

@@ -54,7 +54,15 @@ fn a_tiles_top_border_shows_its_repository_branch_and_time_after_the_title() {
     let shown = screen.draw();
     let border = shown.lines().nth(1).unwrap_or_default();
     assert!(
-        in_order(border, &[" 1 ● Fix the login ", "acme-api", "main", "3m"]),
+        in_order(
+            border,
+            &[
+                &label(1, State::Working, "Fix the login"),
+                "acme-api",
+                "main",
+                "3m"
+            ]
+        ),
         "{shown}"
     );
 }
