@@ -3,7 +3,9 @@ use harbour::facts::Colors;
 use harbour::icons::{self, BRANCH, REPOSITORY};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use harbour::mission::{Move, border, footer, grid, label, note, order, step, tiles, title};
+use harbour::mission::{
+    Move, border, footer, grid, label, note, order, sidebar_mark, step, tiles, title,
+};
 use harbour::state::{Counts, State};
 use harbour::zoom::Headline;
 use ratatui::layout::{Alignment, Rect};
@@ -210,7 +212,10 @@ fn right_past_the_last_tile_stays() {
 fn the_footer_lists_the_keys_dimmed() {
     let shown = footer(80);
 
-    assert_eq!(text(&shown), "hjkl move · 1-9 select · ⏎ open · Esc back");
+    assert_eq!(
+        text(&shown),
+        "hjkl move · 1-9 select · ⏎ open · Esc back · s order"
+    );
     assert_eq!(shown.style.add_modifier, Modifier::DIM);
 }
 
@@ -448,6 +453,16 @@ fn the_sidebars_order_keeps_the_first_nine() {
     waits[9] = Some(at(5));
 
     assert_eq!(order(&waits, true), vec![0, 1, 2, 3, 4, 5, 6, 7, 8]);
+}
+
+#[test]
+fn the_sidebar_mark_says_sidebar_order() {
+    assert_eq!(text(&sidebar_mark(15)), " sidebar order ");
+}
+
+#[test]
+fn a_sidebar_mark_wider_than_the_room_is_left_out() {
+    assert_eq!(text(&sidebar_mark(14)), "");
 }
 
 fn text(line: &Line) -> String {

@@ -61,4 +61,20 @@ are.
 
 ## Outcome
 
+### What shipped
+
+- Built as decided (#298): `mission::order` picks the tiles, waiting first, and Mission Control
+  draws, numbers, selects and opens them in that order; `s` switches to the sidebar's order and
+  back, with ` sidebar order ` (`mission::sidebar_mark`) on the title row; the footer ends with
+  `s order`; `docs/mission-control.png` shows the demo's waiting session on tile 1.
+- A plain `s` reached no action in Mission Control before (actions need the prefix), so nothing
+  had to yield.
+- Red runs: `tests/mission.rs` (`order`, `sidebar_mark`, the footer) first failed against a
+  stub; the three `order` tests and the narrow `sidebar_mark` test green on the stub went red
+  once the code they cover was broken. `tests/app/mission_order.rs` went red before each wiring:
+  the waiting tile first, a digit by its shown number, the selection kept, `s` and its mark;
+  `s` pressed twice went red with the toggle broken to switch on only.
+
 ## Hurdles
+
+- none recorded

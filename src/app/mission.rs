@@ -10,7 +10,7 @@ use ratatui::widgets::{Block, Paragraph, Wrap};
 use super::previous::Card;
 use super::{App, remember};
 use crate::card::Ended;
-use crate::mission::{Move, border, footer, label, note, order, step, tiles, title};
+use crate::mission::{Move, border, footer, label, note, order, sidebar_mark, step, tiles, title};
 use crate::state::{Counts, State};
 use crate::text::fit;
 
@@ -40,7 +40,7 @@ impl App {
                     .then(|| record.and_then(|record| record.status_since))
             })
             .collect();
-        order(&waits, false)
+        order(&waits, self.mission_sidebar_order)
     }
 
     pub(super) fn leave_mission(&mut self) {
@@ -87,6 +87,7 @@ impl App {
         };
         match key.code {
             KeyCode::Esc => self.mission = None,
+            KeyCode::Char('s') if plain => self.mission_sidebar_order = !self.mission_sidebar_order,
             KeyCode::Enter => {
                 self.mission = None;
                 self.jump(shown[tile]);
@@ -138,7 +139,14 @@ impl App {
             height: 1.min(area.height),
             ..area
         };
-        frame.render_widget(title(self.nerd_font, self.accent, counts, room), top);
+        let mark = if self.mission_sidebar_order {
+            sidebar_mark(room)
+        } else {
+            Line::default()
+        };
+        let titled = room - mark.width();
+        frame.render_widget(title(self.nerd_font, self.accent, counts, titled), top);
+        frame.render_widget(mark.right_aligned(), top);
         let bottom = Rect {
             y: area.bottom().saturating_sub(1),
             height: 1.min(area.height.saturating_sub(1)),

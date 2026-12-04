@@ -3,9 +3,10 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
+use harbour::mission::sidebar_mark;
 use harbour::state::State;
 
-use crate::mission::{label, mission};
+use crate::mission::{label, mission, text};
 use crate::{Screen, in_order, needs_a_terminal, script};
 
 #[test]
@@ -65,6 +66,49 @@ fn the_selection_stays_on_its_session_when_another_starts_waiting() {
 
     let shown = screen.wait_for("acme agent 1 got:");
     assert!(shown.contains("acme agent 1 got: hi"), "{shown}");
+}
+
+#[test]
+fn s_switches_to_the_sidebars_order_and_says_so_on_the_title_row() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    wait(scratch.path(), 3);
+    mission(&mut screen);
+    screen.wait_for(&label(1, State::Blocked, "acme-home 3"));
+
+    screen.press('s');
+
+    let shown = screen.draw();
+    let top = shown.lines().next().unwrap_or_default();
+    assert!(top.contains(&text(&sidebar_mark(120))), "{shown}");
+    assert!(
+        shown.contains(&label(1, State::Unknown, "acme-home 1")),
+        "{shown}"
+    );
+    assert!(
+        shown.contains(&label(3, State::Blocked, "acme-home 3")),
+        "{shown}"
+    );
+}
+
+#[test]
+fn s_again_puts_the_waiting_sessions_first() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    wait(scratch.path(), 3);
+    mission(&mut screen);
+    screen.wait_for(&label(1, State::Blocked, "acme-home 3"));
+
+    screen.press('s');
+    screen.press('s');
+
+    let shown = screen.draw();
+    let top = shown.lines().next().unwrap_or_default();
+    assert!(!top.contains(&text(&sidebar_mark(120))), "{shown}");
+    assert!(
+        shown.contains(&label(1, State::Blocked, "acme-home 3")),
+        "{shown}"
+    );
 }
 
 fn sessions(scratch: &Path, count: usize) -> Screen {
