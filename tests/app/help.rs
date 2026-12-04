@@ -583,7 +583,17 @@ fn a_no_match_line_cut_by_a_narrow_screen_ends_in_an_ellipsis() {
     typed(&mut screen, &"q".repeat(20));
 
     let shown = screen.draw();
-    assert!(shown.contains('\u{2026}'), "{shown}");
+    let row = shown
+        .lines()
+        .find(|line| line.contains("no action matches"))
+        .unwrap();
+    assert!(
+        row.trim_end()
+            .trim_end_matches('│')
+            .trim_end()
+            .ends_with('\u{2026}'),
+        "{shown}"
+    );
 }
 
 #[test]

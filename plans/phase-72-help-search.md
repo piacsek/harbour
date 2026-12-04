@@ -36,8 +36,13 @@ holds a word of the query, under their group headings.
 - The help key closes an empty search as the keymap matches it (`action_on`, its case fallback
   included), so the key that opened the help closes it; that key is logged as any key, and only
   the keys that edit the query are kept out of the log (review round 2).
-- On a screen narrower than the whole help, the rows found and the no-match line are fitted to
-  the screen, so a cut line ends in `…` inside the clipped box (review round 2).
+- On a screen narrower than the whole help, `found` is given the screen's width: the rows found
+  take two columns only when those fit it, and the no-match line is cut to it with `…` inside
+  the clipped box; the rows themselves are clipped at the box's edge, as the whole help's are
+  (review rounds 2 and 3).
+- The search footer draws the query without its control characters and bidi marks, and on a box
+  too narrow for it whole drops `Esc clear · Esc close` before cutting the query from its start,
+  as Mission Control's filter drops its hints first (review round 3).
 - The help key (`?` by default) closes the help only with an empty query; otherwise it is
   typed. Esc clears a query, and closes the help when there is none. Backspace and C-h (what
   C-Backspace and some terminals' Backspace arrive as) remove the last character, and do

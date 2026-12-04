@@ -547,11 +547,23 @@ fn a_long_query_that_matches_nothing_keeps_within_the_room() {
 
 #[test]
 fn the_search_footer_keeps_the_end_of_a_query_too_long_for_the_room() {
-    let footer = text(&search_footer("abcdefghijklmnop", 34));
+    let footer = text(&search_footer("abcdefghijklmnop", 12));
 
-    assert!(footer.width() <= 34, "{footer}");
+    assert!(footer.width() <= 12, "{footer}");
     assert!(footer.contains("nop\u{258f}"), "{footer}");
     assert!(!footer.contains("abc"), "{footer}");
+}
+
+#[test]
+fn the_search_footer_drops_what_esc_does_before_cutting_the_query() {
+    assert_eq!(text(&search_footer("zoom", 12)), " / zoom\u{258f} ");
+}
+
+#[test]
+fn the_search_footer_draws_no_control_or_bidi_mark_of_the_query() {
+    let footer = text(&search_footer("a\u{202e}b\u{85}c", TWO_COLUMNS));
+
+    assert!(footer.contains("abc\u{258f}"), "{footer:?}");
 }
 
 fn keys(group: usize, row: usize) -> (&'static str, &'static str) {

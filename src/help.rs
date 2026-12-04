@@ -184,9 +184,22 @@ pub fn found(keymap: &Keymap, accent: Color, room: usize, query: &str) -> Vec<Li
 }
 
 pub fn search_footer(query: &str, room: usize) -> Line<'static> {
-    let around = text::columns(" / \u{258f}  Esc clear \u{b7} Esc close ");
-    let query = tail(query, room.saturating_sub(around));
-    Line::from(format!(" / {query}\u{258f}  Esc clear \u{b7} Esc close "))
+    let query: String = query
+        .graphemes(true)
+        .map(|grapheme| match grapheme {
+            " " => grapheme.to_string(),
+            _ => text::clean(grapheme),
+        })
+        .collect();
+    let whole = format!(" / {query}\u{258f}  Esc clear \u{b7} Esc close ");
+    if text::columns(&whole) <= room {
+        return Line::from(whole);
+    }
+    let around = text::columns(" / \u{258f} ");
+    Line::from(format!(
+        " / {}\u{258f} ",
+        tail(&query, room.saturating_sub(around))
+    ))
 }
 
 fn tail(query: &str, room: usize) -> String {
