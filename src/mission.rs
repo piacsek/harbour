@@ -70,7 +70,7 @@ pub fn label(number: usize, state: State, title: &str, room: usize) -> Line<'sta
         Span::styled(state.glyph(), state.style()),
         Span::from(" "),
     ];
-    let left = room - 6;
+    let left = room.saturating_sub(6);
     if left > 0 && !title.is_empty() {
         spans.push(Span::from(format!("{} ", fit(title, left))));
     }

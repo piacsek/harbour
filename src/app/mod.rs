@@ -87,7 +87,7 @@ pub struct App {
     sidebar_width: Option<u16>,
     pane_focused: bool,
     zoomed: bool,
-    mission: Option<usize>,
+    mission: Option<previous::Card>,
     side_by_side: bool,
     swapped: bool,
     gesture: Gesture,

@@ -73,6 +73,12 @@ the pane with a grid of up to 9 tiles, each a session's screen, live.
 | 10 or more | the first 9 in the sidebar's order; the rest are not reachable from the grid (#282) |
 | the last card removed while shown | the frame drops Mission Control, the empty view shows |
 | zoomed or side by side before | the grid; Esc brings the zoom or the halves back |
+| cards regrouped or tidied while shown | the selection stays on its card; a card gone hands it to the first tile |
+| the prefix pressed | its name before the footer on the last row |
+| a failure (a key after the prefix that does nothing) | the message in place of the footer |
+| `harbour edit` opens a file | Mission Control closes and the editor shows, as over the help |
+| a width key after the prefix | Mission Control closes and the sidebar changes width |
+| a session's update held open in synchronized output after a shrink | the tile reads the held, taller screen's last rows |
 
 ### Drawn text
 
@@ -107,6 +113,12 @@ The label is the tile's top-border title; room is the tile's width less its two 
 - `C-/ m` shows Mission Control as decided above, in `--demo` too (#293); `docs/mission-control.png`
   shows the demo's six cards as 3x2 tiles.
 - The help row went under SESSIONS, not LAYOUT, to keep the box inside a 120x20 terminal.
+- Review round 1 found seven: a label at 5 columns underflowed; a tile drawn from a held,
+  taller synchronized frame indexed past its buffer; width keys did nothing from Mission Control;
+  `harbour edit` opened an editor under the grid; the waiting prefix and failures did not show;
+  the selection was an index, so a regroup moved it to another card; and `C-/ m` with no session
+  swallowed the next key until a frame. All fixed: the selection is now the card's identity, as
+  the previous card of the prefix twice is.
 
 ## Hurdles
 

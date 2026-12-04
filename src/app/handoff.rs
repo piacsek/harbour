@@ -138,6 +138,7 @@ impl App {
             Ok(()) => {
                 self.helping = false;
                 self.close_changelog();
+                self.leave_mission();
                 self.selected = holder;
                 self.pane_focused = true;
                 self.failed = None;

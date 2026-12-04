@@ -96,6 +96,16 @@ fn six_columns_hold_the_number_and_the_dot() {
 }
 
 #[test]
+fn five_columns_hold_the_number_and_the_dot() {
+    assert_eq!(text(&label(4, State::Working, "api-fix", 5)), " 4 ● ");
+}
+
+#[test]
+fn seven_columns_hold_an_ellipsis_of_the_title() {
+    assert_eq!(text(&label(4, State::Working, "api-fix", 7)), " 4 ● … ");
+}
+
+#[test]
 fn four_columns_hold_the_number_alone() {
     assert_eq!(text(&label(5, State::Working, "api-fix", 4)), " 5 ");
 }

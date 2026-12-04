@@ -248,10 +248,12 @@ impl Session {
     pub fn draw_tail(&self, area: Rect, buffer: &mut Buffer, now: Instant) {
         let mut parser = self.parser.lock().unwrap();
         let (rows, cols) = parser.screen().size();
-        let mut whole = Buffer::empty(Rect::new(0, 0, cols, rows));
+        let mut whole = Buffer::empty(Rect::default());
         let mut used = 0;
         contained(&mut parser, rows, cols, |parser| {
             let screen = shown(parser, now);
+            let (rows, cols) = screen.size();
+            whole = Buffer::empty(Rect::new(0, 0, cols, rows));
             used = screen
                 .rows(0, cols)
                 .enumerate()
@@ -262,10 +264,10 @@ impl Session {
                 .cursor(Cursor::default().visibility(false))
                 .render(whole.area, &mut whole);
         });
-        let used = u16::try_from(used).unwrap_or(rows);
+        let used = u16::try_from(used).unwrap_or(0).min(whole.area.height);
         let first = used.saturating_sub(area.height);
         for y in 0..area.height.min(used - first) {
-            for x in 0..area.width.min(cols) {
+            for x in 0..area.width.min(whole.area.width) {
                 let mut cell = whole[(x, first + y)].clone();
                 if x + 1 == area.width && columns(cell.symbol()) > 1 {
                     cell.set_symbol(" ");

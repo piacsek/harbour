@@ -56,6 +56,27 @@ fn a_wide_character_cut_by_the_right_edge_is_a_space() {
     assert_eq!(buffer[(2, 0)].symbol(), " ");
 }
 
+#[test]
+fn a_tail_drawn_from_an_update_taller_than_the_shrunk_screen_shows_its_last_rows() {
+    let mut session = piped(
+        "printf '\\033[10;1Hacme bottom'; read -r line; \
+         printf '\\033[?2026h\\033[1;1Hacme half'; exec sleep 600",
+        10,
+        20,
+    );
+    wait_for(&session, "acme bottom");
+    let before = Instant::now();
+    session.send(b"\n");
+    wait_for(&session, "acme half");
+
+    session.resize(4, 20);
+    let mut buffer = Buffer::empty(Rect::new(0, 0, 20, 3));
+    session.draw_tail(buffer.area, &mut buffer, before);
+
+    let last: String = (0..20).map(|x| buffer[(x, 2)].symbol()).collect();
+    assert_eq!(last.trim_end(), "acme bottom");
+}
+
 fn tail(session: &Session, width: u16, height: u16) -> Vec<String> {
     let area = Rect::new(2, 1, width, height);
     let mut buffer = Buffer::empty(Rect::new(0, 0, width + 4, height + 2));

@@ -75,8 +75,7 @@ impl App {
             summary.publish(counts);
         }
         if self.draw_mission(frame, now) {
-            self.sidebar = Rect::default();
-            self.shown_pane = Rect::default();
+            self.shown_pane = pane;
             (self.cursor, self.shape) = (None, 0);
             return;
         }

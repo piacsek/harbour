@@ -4,19 +4,29 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph, Wrap};
 
+use super::previous::Card;
 use super::{App, UNFOCUSED_BORDER, remember};
 use crate::mission::{MOST, Move, footer, label, step, tiles, title};
 use crate::state::State;
+use crate::text::fit;
 
 impl App {
     pub(super) fn toggle_mission(&mut self) {
-        self.mission = match self.mission {
-            Some(_) => None,
-            None if self.selected < MOST => Some(self.selected),
-            None => Some(0),
+        if self.mission.take().is_some() {
+            return;
+        }
+        let tile = if self.selected < MOST {
+            self.selected
+        } else {
+            0
         };
+        if let Some(entry) = self.sessions.get(tile) {
+            self.mission = Some(Card::of(entry));
+            self.failed = None;
+        }
     }
 
     pub(super) fn leave_mission(&mut self) {
@@ -24,46 +34,75 @@ impl App {
     }
 
     pub(super) fn settle_mission(&mut self) {
-        let count = self.sessions.len().min(MOST);
-        self.mission = self
-            .mission
-            .filter(|_| count > 0)
-            .map(|tile| tile.min(count - 1));
+        let Some(tile) = self.tile() else {
+            return;
+        };
+        let last = self.sessions.len().min(MOST).saturating_sub(1);
+        self.mission = self.sessions.get(tile.min(last)).map(Card::of);
+    }
+
+    fn tile(&self) -> Option<usize> {
+        let card = self.mission.as_ref()?;
+        Some(self.index_of(card).unwrap_or(0))
+    }
+
+    fn select_tile(&mut self, tile: usize) {
+        if let Some(entry) = self.sessions.get(tile) {
+            self.mission = Some(Card::of(entry));
+        }
     }
 
     pub(super) fn mission_key(&mut self, key: KeyEvent) -> bool {
-        let Some(tile) = self.mission else {
+        let Some(tile) = self.tile() else {
             return false;
         };
         let count = self.sessions.len();
-        let moved = |direction| Some(step(tile, count, direction));
         let plain = key.modifiers - KeyModifiers::SHIFT == KeyModifiers::NONE;
-        self.mission = match key.code {
-            KeyCode::Esc => None,
+        let direction = match key.code {
+            KeyCode::Left | KeyCode::Char('h') if plain => Some(Move::Left),
+            KeyCode::Down | KeyCode::Char('j') if plain => Some(Move::Down),
+            KeyCode::Up | KeyCode::Char('k') if plain => Some(Move::Up),
+            KeyCode::Right | KeyCode::Char('l') if plain => Some(Move::Right),
+            _ => None,
+        };
+        match key.code {
+            KeyCode::Esc => self.mission = None,
             KeyCode::Enter => {
                 self.mission = None;
                 self.jump(tile);
-                return true;
             }
-            KeyCode::Left | KeyCode::Char('h') if plain => moved(Move::Left),
-            KeyCode::Down | KeyCode::Char('j') if plain => moved(Move::Down),
-            KeyCode::Up | KeyCode::Char('k') if plain => moved(Move::Up),
-            KeyCode::Right | KeyCode::Char('l') if plain => moved(Move::Right),
             KeyCode::Char(digit @ '1'..='9') if plain => {
                 let chosen = usize::from(digit as u8 - b'1');
-                Some(if chosen < count.min(MOST) {
-                    chosen
-                } else {
-                    tile
-                })
+                if chosen < count.min(MOST) {
+                    self.select_tile(chosen);
+                }
             }
-            _ => Some(tile),
-        };
+            _ => {
+                if let Some(direction) = direction {
+                    self.select_tile(step(tile, count, direction));
+                }
+            }
+        }
         true
     }
 
+    fn mission_bottom(&self, room: usize) -> Line<'static> {
+        if let Some(failed) = &self.failed {
+            return Line::from(fit(failed, room));
+        }
+        let Some(mark) = self.waiting_mark() else {
+            return footer(room).centered();
+        };
+        let marked = mark.width() + 1;
+        let mut spans = vec![mark, Span::from(" ")];
+        let hints = footer(room.saturating_sub(marked));
+        let style = hints.style;
+        spans.extend(hints.spans.into_iter().map(|span| span.patch_style(style)));
+        Line::from(spans).centered()
+    }
+
     pub(super) fn draw_mission(&self, frame: &mut Frame, now: Instant) -> bool {
-        let Some(selected) = self.mission else {
+        let Some(selected) = self.tile() else {
             return false;
         };
         let area = frame.area();
@@ -78,7 +117,7 @@ impl App {
             height: 1.min(area.height.saturating_sub(1)),
             ..area
         };
-        frame.render_widget(footer(room).centered(), bottom);
+        frame.render_widget(self.mission_bottom(room), bottom);
         let grid = Rect {
             y: area.y + top.height,
             height: area.height - top.height - bottom.height,
