@@ -13,6 +13,7 @@ use crate::finding::FINDER;
 use crate::handoff::soon;
 use crate::keeping::titled;
 use crate::remembering::{ID, OTHER_ID, Scratch, TITLE};
+use crate::sidebar_name;
 use crate::{Screen, focused_title, home, needs_a_terminal, pane_corner, raw_reader, script};
 
 const GONE: &str = "That session is gone";
@@ -551,7 +552,7 @@ fn hold(scratch: &Scratch) {
 }
 
 fn assert_sidebar_focused(screen: &mut Screen, shown: &str) {
-    assert!(focused_title(shown).starts_with("sessions"), "{shown}");
+    assert!(focused_title(shown).starts_with(&sidebar_name()), "{shown}");
     let before = selected_line(shown);
     screen.press('j');
     let moved = screen.draw();

@@ -1,6 +1,7 @@
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 
+use crate::icons;
 use crate::registry::{Record, Status};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +100,28 @@ pub fn counts<'a>(sessions: impl Iterator<Item = (bool, Option<&'a Record>)>) ->
     })
 }
 
+pub fn sidebar_title(
+    counts: Counts,
+    width: usize,
+    nerd_font: bool,
+    accent: Color,
+) -> Line<'static> {
+    let icon = Span::styled(if nerd_font { icons::ANCHOR } else { "≈" }, accent);
+    let iconed = |rest: &str| vec![Span::from(" "), icon.clone(), Span::from(rest.to_string())];
+    let mut fitting = [
+        tallied(iconed(" harbour "), counts, " "),
+        tallied(iconed(" "), counts, " "),
+        tallied(iconed(" "), counts, ""),
+    ]
+    .into_iter();
+    fitting
+        .find(|line| line.width() <= width)
+        .unwrap_or_else(|| match counts == Counts::default() {
+            true => Line::default(),
+            false => counted(" ", counts, ""),
+        })
+}
+
 pub fn title(counts: Counts, width: usize) -> Line<'static> {
     let full = counted(" sessions ", counts, " ");
     if full.width() <= width {
@@ -111,7 +134,10 @@ pub fn title(counts: Counts, width: usize) -> Line<'static> {
 }
 
 fn counted(lead: &str, counts: Counts, gap: &str) -> Line<'static> {
-    let mut spans = vec![Span::from(lead.to_string())];
+    tallied(vec![Span::from(lead.to_string())], counts, gap)
+}
+
+fn tallied(mut spans: Vec<Span<'static>>, counts: Counts, gap: &str) -> Line<'static> {
     for (glyph, style, count) in [
         ("●", State::Working.style(), counts.working),
         ("◉", State::Blocked.style(), counts.blocked),

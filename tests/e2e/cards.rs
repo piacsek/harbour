@@ -2,10 +2,12 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use harbour::facts::{self, Colors, Kind};
+use harbour::footer;
 use harbour::memory::{Memory, Remembered};
 use harbour::tui::SESSION_COMMAND;
 
 use super::{AGENT, Server, in_order};
+use crate::sidebar_name;
 
 const RESUMABLE_AGENT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -219,17 +221,37 @@ fn a_stopped_card_left_alone_longer_than_the_tidy_variable_is_gone_at_start() {
 
 #[test]
 #[ignore]
+fn the_demo_shows_the_version_on_the_sidebars_bottom_border() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("demo-version", 160, 36);
+
+    server.run(home.path(), &[], &["--demo"]);
+
+    let version = format!(" {} ", footer::version(env!("CARGO_PKG_VERSION")));
+    let after_the_hint = |screen: &str| {
+        in_order(
+            screen.lines().last().unwrap_or_default(),
+            &["help", &version],
+        )
+    };
+    let screen = server.wait_until("the version after the hint", after_the_hint);
+    assert!(after_the_hint(&screen), "{screen}");
+}
+
+#[test]
+#[ignore]
 fn the_demo_shows_a_stopped_session_it_remembers() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("demo-stopped", 160, 36);
 
     server.run(home.path(), &[], &["--demo"]);
 
+    let counted = format!(" {} ● 1 ◉ 1 ○ 2 · 1 ", sidebar_name());
     let rows = [
         "○ acme-docs cleanup",
         "stopped",
         "acme-docs · main",
-        " sessions ● 1 ◉ 1 ○ 2 · 1 ",
+        counted.as_str(),
     ];
     let screen = server.wait_for_screen_all(&rows);
     assert!(screen.contains(rows[0]), "{screen}");

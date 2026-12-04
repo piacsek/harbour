@@ -64,3 +64,18 @@ fn columns(line: &str) -> impl Iterator<Item = (usize, usize, char)> + '_ {
         Some((column, at, c))
     })
 }
+
+pub(crate) fn sidebar_name() -> String {
+    harbour::state::sidebar_title(
+        harbour::state::Counts::default(),
+        usize::MAX,
+        false,
+        ratatui::style::Color::Cyan,
+    )
+    .spans
+    .iter()
+    .map(|span| span.content.as_ref())
+    .collect::<String>()
+    .trim()
+    .to_string()
+}

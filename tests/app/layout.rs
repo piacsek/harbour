@@ -5,6 +5,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use harbour::app::App;
 use harbour::session::Transport;
 
+use crate::sidebar_name;
 use crate::{
     Screen, directory, home, needs_a_terminal, numbered_agent, region, script, sized_agent,
 };
@@ -75,7 +76,7 @@ fn a_narrow_terminal_shows_the_pane_alone_while_it_has_focus() {
 
     let shown = screen.wait_for("acme agent 1");
     assert!(shown.contains("acme agent 1"), "{shown}");
-    assert!(!shown.contains("sessions"), "{shown}");
+    assert!(!shown.contains(&sidebar_name()), "{shown}");
 }
 
 #[test]

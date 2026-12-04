@@ -11,6 +11,7 @@ use harbour::picker::Picker;
 use ratatui::layout::Position;
 use ratatui::style::Modifier;
 
+use crate::sidebar_name;
 use crate::{
     Screen, frames, home, needs_a_terminal, pane_corner, reading_agent, script, shows_titled,
     unfocused_title,
@@ -120,12 +121,12 @@ fn the_cursor_comes_back_at_the_same_cell_once_the_pane_has_focus_again() {
     let shown = focused_on_the_pane(&mut screen);
     let corner = pane_corner(&shown);
     screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
-    screen.wait_for_focused("sessions");
+    screen.wait_for_focused(&sidebar_name());
     let beside = screen.cursor();
 
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
-    screen.wait_for_unfocused("sessions");
+    screen.wait_for_unfocused(&sidebar_name());
     assert_eq!(beside, None);
     assert_eq!(screen.cursor(), Some(Position::new(corner + 22, 3)));
     assert_eq!(screen.app.cursor_shape(), 6);
@@ -140,13 +141,13 @@ fn the_editor_shows_no_cursor_while_the_sidebar_has_focus_and_its_cursor_again_a
     let before = screen.cursor();
     screen.mouse(MouseEventKind::Down(MouseButton::Left), 1, 1);
     screen.mouse(MouseEventKind::Up(MouseButton::Left), 1, 1);
-    screen.wait_for_focused("sessions");
+    screen.wait_for_focused(&sidebar_name());
     let beside = screen.cursor();
 
     screen.mouse(MouseEventKind::Down(MouseButton::Left), 70, 10);
     screen.mouse(MouseEventKind::Up(MouseButton::Left), 70, 10);
 
-    screen.wait_for_unfocused("sessions");
+    screen.wait_for_unfocused(&sidebar_name());
     assert!(before.is_some());
     assert_eq!(beside, None);
     assert_eq!(screen.cursor(), before);
@@ -193,7 +194,7 @@ fn a_session_started_through_the_picker_shows_its_cursor_at_once() {
     screen.type_text(&format!("{}\r", home().display()));
 
     let shown = screen.wait_until("the shaped agent with the sidebar unfocused", |shown| {
-        shown.contains("acme agent shaped") && unfocused_title(shown).starts_with("sessions")
+        shown.contains("acme agent shaped") && unfocused_title(shown).starts_with(&sidebar_name())
     });
     let corner = pane_corner(&shown);
     assert_eq!(screen.cursor(), Some(Position::new(corner + 22, 3)));
@@ -234,7 +235,7 @@ fn switching_sessions_hides_the_cursor_before_changing_its_shape() {
     screen.press('k');
     screen.wait_for("acme agent 1");
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
-    screen.wait_for_unfocused("sessions");
+    screen.wait_for_unfocused(&sidebar_name());
     written.clear();
 
     frames
@@ -257,7 +258,7 @@ fn a_frame_hides_the_cursor_before_its_first_cell_and_moves_then_shows_it_in_one
     screen.press('n');
     screen.wait_for("acme agent plain");
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
-    let shown = screen.wait_for_unfocused("sessions");
+    let shown = screen.wait_for_unfocused(&sidebar_name());
     let corner = pane_corner(&shown);
     let written = Written::default();
     let mut frames = frames();
@@ -285,7 +286,7 @@ fn an_exited_session_shows_no_cursor() {
     screen.wait_until("the ended agent with the sidebar unfocused", |shown| {
         shown.contains("exited")
             && shown.contains("acme agent done")
-            && unfocused_title(shown).starts_with("sessions")
+            && unfocused_title(shown).starts_with(&sidebar_name())
     });
 
     assert_eq!(screen.cursor(), None);
@@ -357,7 +358,7 @@ fn a_wide_character_under_the_cursor_is_drawn_whole_and_unstyled() {
     screen.press('n');
     screen.wait_for("京");
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
-    let shown = screen.wait_for_unfocused("sessions");
+    let shown = screen.wait_for_unfocused(&sidebar_name());
     let corner = pane_corner(&shown);
 
     let cell = screen.cell(corner + 8, 1);
@@ -371,7 +372,7 @@ fn focused_on_the_pane(screen: &mut Screen) -> String {
     screen.press('n');
     screen.wait_for("acme agent");
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
-    screen.wait_for_unfocused("sessions")
+    screen.wait_for_unfocused(&sidebar_name())
 }
 
 fn placed_editor() -> Program {
@@ -444,5 +445,5 @@ fn started_through_the_picker(screen: &mut Screen, directory: &Path) {
     screen.type_text(&format!("{}\r", directory.display()));
     screen.wait_for("acme agent shaped");
     screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
-    screen.wait_for_focused("sessions");
+    screen.wait_for_focused(&sidebar_name());
 }

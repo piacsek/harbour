@@ -10,6 +10,7 @@ use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 use super::{App, FOCUSED_BORDER, HINT, Question, UNFOCUSED_BORDER, remember, user_home};
 use crate::card::{Card, Ended};
 use crate::editor::Changes;
+use crate::footer;
 use crate::group::Member;
 use crate::help;
 use crate::state;
@@ -71,7 +72,12 @@ impl App {
         if let Some(summary) = &mut self.summary {
             summary.publish(counts);
         }
-        let title = state::title(counts, usize::from(sidebar.width.saturating_sub(2)));
+        let title = state::sidebar_title(
+            counts,
+            usize::from(sidebar.width.saturating_sub(2)),
+            self.nerd_font,
+            self.accent,
+        );
         let mut sidebar_block = bordered(!self.pane_focused, self.accent).title(title);
         let room = sidebar.width.saturating_sub(2);
         let sidebar_mark = if pane.is_empty() {
@@ -79,7 +85,15 @@ impl App {
         } else {
             None
         };
-        if let Some(bottom) = sidebar_mark.or_else(|| self.bordered_hint(room)) {
+        let bottoms = match sidebar_mark {
+            Some(mark) => vec![mark],
+            None => footer::fitted(
+                self.help_hint(),
+                footer::version(env!("CARGO_PKG_VERSION")),
+                usize::from(room),
+            ),
+        };
+        for bottom in bottoms {
             sidebar_block = sidebar_block.title_bottom(bottom);
         }
         let below_rows = sidebar_block.inner(sidebar);

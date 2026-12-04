@@ -7,6 +7,7 @@ use harbour::editor::Program;
 use harbour::picker::Picker;
 
 use crate::remembering::{ID, OTHER_ID, Scratch, TITLE};
+use crate::sidebar_name;
 use crate::{Screen, focused_title, needs_a_terminal, raw_reader, script};
 
 #[test]
@@ -405,7 +406,7 @@ pub(crate) fn hold(scratch: &Scratch) {
 }
 
 pub(crate) fn assert_sidebar_focused(screen: &mut Screen, shown: &str) {
-    assert!(focused_title(shown).starts_with("sessions"), "{shown}");
+    assert!(focused_title(shown).starts_with(&sidebar_name()), "{shown}");
     let before = selected_line(shown);
     screen.press('j');
     let moved = screen.draw();

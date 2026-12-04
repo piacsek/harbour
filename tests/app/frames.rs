@@ -8,6 +8,7 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::cursor::Shape;
 use ratatui::layout::Position;
 
+use crate::sidebar_name;
 use crate::{Screen, frames, needs_a_terminal, script};
 
 #[test]
@@ -102,7 +103,7 @@ fn a_repaint_its_program_never_ends_still_shows_once_the_wait_is_over() {
     screen.press('n');
     screen.wait_for("acme agent ready to repaint");
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
-    screen.wait_for_unfocused("sessions");
+    screen.wait_for_unfocused(&sidebar_name());
 
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
     let shown = screen.wait_for("acme agent repainted");
@@ -115,7 +116,7 @@ fn focused(agent: Vec<String>) -> Screen {
     screen.press('n');
     screen.wait_for("acme agent shaped");
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
-    screen.wait_for_unfocused("sessions");
+    screen.wait_for_unfocused(&sidebar_name());
     screen
 }
 
