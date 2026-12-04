@@ -8,6 +8,8 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::{Map, Value};
 
 use crate::agent::Agent;
+use crate::registry::{Record, Status};
+use crate::rollout;
 
 const TAIL: u64 = 1024 * 1024;
 const SEARCH_EVERY: Duration = Duration::from_secs(5);
@@ -48,6 +50,9 @@ pub struct Transcript {
     done: HashSet<OsString>,
     list: Option<List>,
     writing: Duration,
+    directory: PathBuf,
+    skipped: Vec<PathBuf>,
+    turn: Option<(Status, SystemTime)>,
 }
 
 #[derive(Default)]
@@ -88,7 +93,40 @@ impl Transcript {
             done: HashSet::new(),
             list: None,
             writing: WRITING,
+            directory: PathBuf::new(),
+            skipped: Vec::new(),
+            turn: None,
         }
+    }
+
+    pub fn rollout(sessions: &Path, directory: &Path) -> Transcript {
+        Transcript {
+            agent: Agent::Codex,
+            directory: directory.to_path_buf(),
+            ..Transcript::new(sessions, "")
+        }
+    }
+
+    pub fn skip(&mut self, followed: Vec<PathBuf>) {
+        self.skipped = followed;
+    }
+
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    pub fn record(&self) -> Option<Record> {
+        self.path.as_ref()?;
+        if self.agent != Agent::Codex {
+            return None;
+        }
+        Some(Record {
+            status: self.turn.map_or(Status::Idle, |(status, _)| status),
+            waiting_for: None,
+            status_since: self.turn.map(|(_, since)| since),
+            session_id: None,
+            cwd: None,
+        })
     }
 
     pub fn since(mut self, started: SystemTime) -> Transcript {
@@ -200,6 +238,10 @@ impl Transcript {
             return None;
         }
         self.searched_at = Some(Instant::now());
+        if self.agent == Agent::Codex {
+            self.path = rollout::find(&self.projects, &self.directory, self.since, &self.skipped);
+            return self.path.clone();
+        }
         if !plain(&self.session_id) {
             return None;
         }
@@ -300,6 +342,14 @@ impl Transcript {
     }
 
     fn learn(&mut self, fields: &Map<String, Value>) {
+        if self.agent == Agent::Codex {
+            if let Some(status) = rollout::learn(&mut self.facts, fields)
+                && self.turn.is_none_or(|(was, _)| was != status)
+            {
+                self.turn = Some((status, SystemTime::now()));
+            }
+            return;
+        }
         let text = |key: &str| {
             fields
                 .get(key)
@@ -356,7 +406,7 @@ fn plain(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-fn shown(text: &str) -> String {
+pub(crate) fn shown(text: &str) -> String {
     let mut end = text.len().min(SHOWN);
     while !text.is_char_boundary(end) {
         end -= 1;

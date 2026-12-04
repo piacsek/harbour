@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use harbour::transcript::{Facts, Transcript};
 
+mod rollout;
 mod tasks;
 #[path = "../support/timing.rs"]
 mod timing;
