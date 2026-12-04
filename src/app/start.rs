@@ -66,6 +66,7 @@ impl App {
                     followed: false,
                     directory: directory.to_path_buf(),
                     remembered: None,
+                    left: Vec::new(),
                     kept: None,
                     why: remember::STOPPED,
                     reservation: None,

@@ -6,10 +6,11 @@ use ratatui::text::Line;
 
 use super::previous::{NO_PREVIOUS, PREVIOUS_ENDED};
 use super::{App, Entry, refusal, user_home};
-use crate::agent::claude;
+use crate::agent::Agent;
 use crate::memory::{Memory, Remembered};
 use crate::registry;
 use crate::repo;
+use crate::rollout;
 use crate::session::{Role, Session};
 use crate::text;
 use crate::transcript::Transcript;
@@ -17,7 +18,7 @@ use crate::transcript::Transcript;
 pub(super) const STOPPED: &str = "stopped";
 const DIRECTORY_GONE: &str = "directory gone";
 const ELSEWHERE: &str = "open elsewhere";
-const GONE: &str = "This conversation is gone: Claude Code no longer has it.";
+const GONE: &str = "This conversation is gone:";
 const HELD: &str = "This conversation is open elsewhere: close it there first.";
 const COME_BACK: &str = "Conversations come back stopped.";
 const UNRESERVED: &str = "Could not reserve this conversation";
@@ -42,9 +43,13 @@ impl App {
             return;
         };
         self.recalled = true;
-        let existing = match self.transcripts.as_deref() {
+        let listed = match self.agent {
+            Agent::ClaudeCode => self.transcripts.as_deref().map(Transcript::existing),
+            Agent::Codex => self.rollouts.as_deref().map(rollout::existing),
+        };
+        let existing = match listed {
             None => None,
-            Some(projects) => match Transcript::existing(projects) {
+            Some(ids) => match ids {
                 None => return,
                 found => found,
             },
@@ -81,6 +86,7 @@ impl App {
                 followed: false,
                 directory: remembered.directory,
                 remembered: Some(remembered.session_id),
+                left: Vec::new(),
                 kept: None,
                 why: STOPPED,
                 reservation: None,
@@ -110,11 +116,9 @@ impl App {
     }
 
     fn clear_refusal(&mut self) {
-        if self
-            .failed
-            .as_deref()
-            .is_some_and(|failed| [GONE, HELD, NO_PREVIOUS, PREVIOUS_ENDED].contains(&failed))
-        {
+        if self.failed.as_deref().is_some_and(|failed| {
+            failed.starts_with(GONE) || [HELD, NO_PREVIOUS, PREVIOUS_ENDED].contains(&failed)
+        }) {
             self.failed = None;
         }
     }
@@ -134,19 +138,20 @@ impl App {
         {
             return false;
         }
+        let agent = entry.agent;
         self.clear_refusal();
-        if !self.transcript_exists(&id) {
+        if !self.transcript_exists(agent, &id) {
             let entry = &mut self.sessions[self.selected];
             if entry.running() {
                 if let Some(memory) = &self.memory {
                     leave(memory, entry);
                 }
-                self.failed = Some(GONE.to_string());
+                self.failed = Some(gone(agent));
                 return true;
             }
             self.sessions.remove(self.selected);
             self.selected = self.selected.min(self.sessions.len().saturating_sub(1));
-            self.failed = Some(GONE.to_string());
+            self.failed = Some(gone(agent));
             return true;
         }
         if self.held_ids().contains(&id) {
@@ -165,13 +170,20 @@ impl App {
             }
             None => None,
         };
-        let command = claude::resume(&self.command, &id);
+        let command = agent.resume(&self.command, &id);
         let started_at = SystemTime::now();
-        let transcript = self
-            .transcripts
-            .as_deref()
-            .map(|projects| Transcript::new(projects, &id).since(started_at));
         let entry = &mut self.sessions[self.selected];
+        let transcript = match agent {
+            Agent::ClaudeCode => self
+                .transcripts
+                .as_deref()
+                .map(|projects| Transcript::new(projects, &id).since(started_at)),
+            Agent::Codex => self.rollouts.as_deref().map(|sessions| {
+                Transcript::rollout(sessions, &entry.directory)
+                    .since(started_at)
+                    .resuming(&id)
+            }),
+        };
         match Session::start(
             self.transport,
             Role::Agent,
@@ -293,12 +305,14 @@ impl App {
         let reservation = (self.sessions[index].remembered.as_deref()
             != Some(wanted.session_id.as_str()))
         .then(|| memory.reserve(&wanted.session_id).ok().flatten());
+        let replaces = self.sessions[index].agent == Agent::ClaudeCode;
         let kept = match &old {
-            Some(old) => memory.replace(old, &wanted),
-            None => memory.keep(&wanted),
+            Some(old) if replaces => memory.replace(old, &wanted),
+            _ => memory.keep(&wanted),
         };
         if kept.is_ok() {
             let entry = &mut self.sessions[index];
+            entry.left.extend(old.filter(|_| !replaces));
             if let Some(reservation) = reservation {
                 entry.reservation = reservation;
             }
@@ -313,15 +327,17 @@ impl App {
     }
 
     pub(super) fn forget_unless(&self, entry: &Entry, held: &HashSet<String>) {
-        let Some((memory, id)) = self.memory.as_ref().zip(entry.remembered.as_ref()) else {
+        let Some(memory) = &self.memory else {
             return;
         };
-        let shared = self
-            .sessions
-            .iter()
-            .any(|other| other.remembered.as_ref() == Some(id));
-        if !shared && !held.contains(id) {
-            memory.forget(id);
+        for id in entry.remembered.iter().chain(&entry.left) {
+            let shared = self
+                .sessions
+                .iter()
+                .any(|other| other.remembered.as_ref() == Some(id));
+            if !shared && !held.contains(id) {
+                memory.forget(id);
+            }
         }
     }
 
@@ -354,10 +370,17 @@ impl App {
             .collect()
     }
 
-    fn transcript_exists(&self, id: &str) -> bool {
-        self.transcripts
-            .as_deref()
-            .is_none_or(|projects| Transcript::exists(projects, id))
+    fn transcript_exists(&self, agent: Agent, id: &str) -> bool {
+        match agent {
+            Agent::ClaudeCode => self
+                .transcripts
+                .as_deref()
+                .is_none_or(|projects| Transcript::exists(projects, id)),
+            Agent::Codex => self
+                .rollouts
+                .as_deref()
+                .is_none_or(|sessions| rollout::located(sessions, id).is_some()),
+        }
     }
 
     pub(super) fn held_ids(&self) -> HashSet<String> {
@@ -371,6 +394,10 @@ impl App {
         }
         held
     }
+}
+
+fn gone(agent: Agent) -> String {
+    format!("{GONE} {} no longer has it.", agent.name())
 }
 
 fn leave(memory: &Memory, entry: &mut Entry) {

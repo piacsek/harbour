@@ -56,6 +56,8 @@ pub struct Transcript {
     born: Option<SystemTime>,
     alone: bool,
     turn: Option<(Status, SystemTime)>,
+    settled: u64,
+    resumed: bool,
 }
 
 #[derive(Default)]
@@ -102,6 +104,8 @@ impl Transcript {
             born: None,
             alone: true,
             turn: None,
+            settled: 0,
+            resumed: false,
         }
     }
 
@@ -111,6 +115,31 @@ impl Transcript {
             directory: directory.to_path_buf(),
             ..Transcript::new(sessions, "")
         }
+    }
+
+    pub fn resuming(mut self, session_id: &str) -> Transcript {
+        self.session_id = session_id.to_string();
+        self.resumed = true;
+        self.locate_resumed();
+        self
+    }
+
+    fn locate_resumed(&mut self) -> bool {
+        if self
+            .searched_at
+            .is_some_and(|at| at.elapsed() < SEARCH_EVERY)
+        {
+            return false;
+        }
+        self.searched_at = Some(Instant::now());
+        let Some(path) = rollout::located(&self.projects, &self.session_id) else {
+            return false;
+        };
+        if self.resumed {
+            self.settled = fs::metadata(&path).map_or(0, |meta| meta.len());
+        }
+        self.path = Some(path);
+        true
     }
 
     pub fn skip(&mut self, followed: Vec<PathBuf>) {
@@ -226,12 +255,16 @@ impl Transcript {
         {
             return;
         }
+        if self.agent == Agent::Codex && fresh && start > 0 {
+            rollout::head(&path, TAIL, &mut self.facts);
+        }
         self.offset = start + bytes.len() as u64;
-        self.take_lines(&bytes);
+        self.take_lines(&bytes, start);
     }
 
     fn lost(&mut self) {
         self.path = None;
+        self.settled = 0;
         self.searched_at = None;
         self.offset = 0;
         self.partial.clear();
@@ -240,24 +273,31 @@ impl Transcript {
     }
 
     fn follow_rollout(&mut self) {
+        if self.path.is_none() && !self.session_id.is_empty() && self.locate_resumed() {
+            return;
+        }
         let search = rollout::Search {
             sessions: &self.projects,
             directory: &self.directory,
             skipped: &self.skipped,
         };
-        let found = match (&self.path, self.born) {
-            (None, _) => search.first(self.since, &mut self.rejected),
-            (Some(_), Some(born)) if self.alone => search.newer(born, &mut self.rejected),
-            _ => None,
+        let found = match self.path {
+            None => search.first(self.since, &mut self.rejected),
+            Some(_) if self.alone => {
+                search.newer(self.born.unwrap_or(self.since), &mut self.rejected)
+            }
+            Some(_) => None,
         };
-        let Some((path, born)) = found else {
+        let Some(found) = found else {
             return;
         };
         if self.path.is_some() {
             self.lost();
         }
-        self.path = Some(path);
-        self.born = Some(born);
+        self.path = Some(found.path);
+        self.born = Some(found.born);
+        self.session_id = found.id.unwrap_or_default();
+        self.resumed = false;
     }
 
     fn forget_rollout(&mut self) {
@@ -295,7 +335,7 @@ impl Transcript {
     }
 
     fn read_tasks(&mut self) {
-        let folder = plain(&self.session_id)
+        let folder = (self.agent == Agent::ClaudeCode && plain(&self.session_id))
             .then(|| claude::tasks(&self.projects, &self.session_id))
             .flatten();
         let listing = match folder {
@@ -352,11 +392,12 @@ impl Transcript {
         count
     }
 
-    fn take_lines(&mut self, bytes: &[u8]) {
+    fn take_lines(&mut self, bytes: &[u8], start: u64) {
         let mut rest = bytes;
         while let Some(end) = rest.iter().position(|byte| *byte == b'\n') {
             let (line, after) = rest.split_at(end);
             rest = &after[1..];
+            let ends_at = start + (bytes.len() - rest.len()) as u64;
             if self.skipping {
                 self.skipping = false;
                 self.partial.clear();
@@ -368,7 +409,7 @@ impl Transcript {
                 continue;
             }
             if let Ok(Value::Object(fields)) = serde_json::from_slice(&whole) {
-                self.learn(&fields);
+                self.learn(&fields, ends_at);
             }
         }
         if self.skipping {
@@ -381,9 +422,10 @@ impl Transcript {
         }
     }
 
-    fn learn(&mut self, fields: &Map<String, Value>) {
+    fn learn(&mut self, fields: &Map<String, Value>, ends_at: u64) {
         if self.agent == Agent::Codex {
             if let Some(status) = rollout::learn(&mut self.facts, fields)
+                && ends_at > self.settled
                 && self.turn.is_none_or(|(was, _)| was != status)
             {
                 self.turn = Some((status, SystemTime::now()));

@@ -1,0 +1,281 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use crossterm::event::{KeyCode, KeyModifiers};
+use harbour::agent::Agent;
+use harbour::app::App;
+use harbour::memory::{Memory, Remembered};
+use harbour::state::State;
+use tempfile::TempDir;
+
+use crate::keeping::remembered_after_a_while;
+use crate::{Screen, below, home, script};
+
+const ID: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const TITLE: &str = "acme fix the login test";
+const OLD_DAY: &str = "2026/11/01";
+const OTHER_ID: &str = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9";
+const HOUR: Duration = Duration::from_secs(60 * 60);
+
+#[test]
+fn a_remembered_codex_session_comes_back_as_a_stopped_card() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let mut screen = Screen::of(codex.app(script("exec sleep 600")));
+
+    let shown = screen.wait_for(TITLE);
+
+    assert_eq!(below(&shown, TITLE), "stopped");
+}
+
+#[test]
+fn a_remembered_codex_session_whose_rollout_is_gone_stays_away() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, OTHER_ID, "acme other");
+    codex.remember(ID, TITLE, 0);
+    let mut screen = Screen::of(codex.app(script("exec sleep 600")));
+
+    let shown = screen.wait_for("press n to start one");
+
+    assert!(!shown.contains(TITLE), "{shown}");
+}
+
+#[test]
+fn enter_resumes_a_stopped_codex_card_with_its_id_in_its_directory() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let mut screen = Screen::of(codex.app(script(
+        "echo \"acme codex $0 $1 in $(basename \"$PWD\")\"; exec sleep 600",
+    )));
+    screen.wait_for(TITLE);
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    let resumed = format!("acme codex resume {ID} in acme-home");
+    let shown = screen.wait_for(&resumed);
+    assert!(shown.contains(&resumed), "{shown}");
+}
+
+#[test]
+fn a_resumed_codex_card_follows_its_own_rollout_in_an_old_day_folder() {
+    let codex = Codex::new();
+    let rollout = codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    fs::create_dir_all(codex.sessions().join("2026/12/03")).unwrap();
+    fs::create_dir_all(codex.sessions().join("2026/12/04")).unwrap();
+    let started = r#"{"type":"event_msg","payload":{"type":"task_started"}}"#;
+    let mut screen = Screen::of(codex.app(script(&format!(
+        "echo '{started}' >> '{}'; echo 'acme codex resumed'; exec sleep 600",
+        rollout.display()
+    ))));
+    screen.wait_for(TITLE);
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    let working = format!("{} {TITLE}", State::Working.glyph());
+    let shown = screen.wait_for_all(&["acme codex resumed", &working]);
+    assert!(shown.contains(&working), "{shown}");
+}
+
+#[test]
+fn enter_on_a_codex_card_whose_rollout_is_gone_drops_it() {
+    let codex = Codex::new();
+    let rollout = codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let mut screen = Screen::of(codex.app(script("echo 'acme codex resumed'; exec sleep 600")));
+    screen.wait_for(TITLE);
+    fs::remove_file(rollout).unwrap();
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    let shown = screen.wait_for("This conversation is gone: Codex no longer has it.");
+    assert!(!shown.contains(TITLE), "{shown}");
+    assert!(!shown.contains("acme codex resumed"), "{shown}");
+}
+
+#[test]
+fn a_codex_session_is_remembered_by_its_rollouts_id_once_found() {
+    let codex = Codex::new();
+    let mut screen = Screen::of(codex.app(script("echo 'acme codex ready'; exec sleep 600")));
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+
+    codex.rollout("2026/12/04", ID, TITLE);
+    screen.wait_for(TITLE);
+
+    let remembered = remembered_after_a_while(&mut screen, &codex.memory());
+    assert_eq!(remembered.len(), 1);
+    let remembered = &remembered[0];
+    assert_eq!(remembered.session_id, ID);
+    assert_eq!(remembered.title, TITLE);
+    assert_eq!(remembered.directory, home());
+}
+
+#[test]
+fn a_codex_card_that_moves_to_a_newer_rollout_keeps_the_first_remembered() {
+    let codex = Codex::new();
+    let mut screen = Screen::of(codex.app(script("echo 'acme codex ready'; exec sleep 600")));
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    codex.rollout("2026/12/04", ID, TITLE);
+    screen.wait_for(TITLE);
+    let first = remembered_after_a_while(&mut screen, &codex.memory());
+    assert_eq!(first.len(), 1);
+    std::thread::sleep(Duration::from_millis(300));
+
+    codex.rollout("2026/12/04", OTHER_ID, "acme newer task");
+    screen.wait_until("the newer task alone", |shown| {
+        shown.contains("acme newer task") && !shown.contains(TITLE)
+    });
+
+    let kept = remembered_when(&mut screen, &codex.memory(), |kept| {
+        kept.iter()
+            .any(|remembered| remembered.session_id == OTHER_ID)
+    });
+    assert!(kept.iter().any(|remembered| remembered.session_id == ID));
+    assert!(
+        kept.iter()
+            .any(|remembered| remembered.session_id == OTHER_ID)
+    );
+}
+
+#[test]
+fn closing_a_codex_card_forgets_the_conversation_it_left_too() {
+    let codex = Codex::new();
+    let mut screen = Screen::of(codex.app(script("echo 'acme codex ready'; exec sleep 600")));
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    codex.rollout("2026/12/04", ID, TITLE);
+    screen.wait_for(TITLE);
+    remembered_after_a_while(&mut screen, &codex.memory());
+    std::thread::sleep(Duration::from_millis(300));
+    codex.rollout("2026/12/04", OTHER_ID, "acme newer task");
+    remembered_when(&mut screen, &codex.memory(), |kept| kept.len() == 2);
+
+    screen.press('X');
+    screen.wait_for("End and remove? y/n");
+    screen.press('y');
+
+    screen.wait_for("press n to start one");
+    assert_eq!(codex.memory().recall(), Vec::new());
+}
+
+#[test]
+fn x_forgets_a_stopped_codex_card() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let mut screen = Screen::of(codex.app(script("exec sleep 600")));
+    screen.wait_for(TITLE);
+
+    screen.press('x');
+
+    let shown = screen.draw();
+    assert!(!shown.contains(TITLE), "{shown}");
+    assert_eq!(codex.memory().recall(), Vec::new());
+}
+
+#[test]
+fn a_stopped_codex_card_whose_rollout_has_not_changed_for_the_setting_is_tidied() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let old = codex.rollout(OLD_DAY, OTHER_ID, "acme old task");
+    codex.remember(OTHER_ID, "acme old task", 1);
+    fs::File::options()
+        .write(true)
+        .open(&old)
+        .unwrap()
+        .set_modified(SystemTime::now() - 2 * HOUR)
+        .unwrap();
+    let mut screen = Screen::of(codex.app(script("exec sleep 600")).with_tidy_after(HOUR));
+
+    let shown = screen.wait_until("the old card tidied", |shown| {
+        shown.contains(TITLE) && !shown.contains("acme old task")
+    });
+
+    assert!(shown.contains(TITLE), "{shown}");
+    assert!(!shown.contains("acme old task"), "{shown}");
+}
+
+struct Codex {
+    dir: TempDir,
+}
+
+impl Codex {
+    fn new() -> Codex {
+        Codex {
+            dir: tempfile::tempdir().unwrap(),
+        }
+    }
+
+    fn sessions(&self) -> PathBuf {
+        self.dir.path().join("codex/sessions")
+    }
+
+    fn memory(&self) -> Memory {
+        Memory::new(&self.dir.path().join("state/harbour/sessions"))
+    }
+
+    fn app(&self, command: Vec<String>) -> App {
+        App::new(command)
+            .with_agent(Agent::Codex)
+            .with_rollouts(self.sessions())
+            .with_memory(self.memory())
+    }
+
+    fn remember(&self, id: &str, title: &str, position: usize) {
+        self.memory()
+            .keep(&Remembered {
+                session_id: id.to_string(),
+                directory: home(),
+                title: title.to_string(),
+                given_title: None,
+                position,
+            })
+            .unwrap();
+    }
+
+    fn rollout(&self, day: &str, id: &str, title: &str) -> PathBuf {
+        rollout_in(&self.sessions().join(day), id, title)
+    }
+}
+
+fn rollout_in(day: &Path, id: &str, title: &str) -> PathBuf {
+    fs::create_dir_all(day).unwrap();
+    let cwd = fs::canonicalize(home()).unwrap();
+    let meta = serde_json::json!({
+        "type": "session_meta",
+        "payload": {"id": id, "cwd": cwd.display().to_string(), "source": "cli"},
+    });
+    let user = serde_json::json!({
+        "type": "event_msg",
+        "payload": {
+            "type": "item_completed",
+            "item": {"type": "UserMessage", "content": [{"type": "text", "text": title}]},
+        },
+    });
+    let file = day.join(format!("rollout-2026-11-01T09-15-00-{id}.jsonl"));
+    fs::write(&file, format!("{meta}\n{user}\n")).unwrap();
+    file
+}
+
+fn remembered_when(
+    screen: &mut Screen,
+    memory: &Memory,
+    done: impl Fn(&[Remembered]) -> bool,
+) -> Vec<Remembered> {
+    let deadline = std::time::Instant::now() + 5 * crate::timing::deadline();
+    loop {
+        screen.draw();
+        let kept = memory.recall();
+        if done(&kept) {
+            return kept;
+        }
+        assert!(std::time::Instant::now() < deadline, "remembered {kept:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}

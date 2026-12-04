@@ -1,5 +1,12 @@
 #!/bin/sh
 home="${CODEX_HOME:-$HOME/.codex}"
+if [ "$1" = resume ]; then
+  for file in "$home"/sessions/*/*/*/rollout-*-"$2".jsonl; do
+    printf '{"type":"event_msg","payload":{"type":"task_started"}}\n' >> "$file"
+  done
+  echo "acme codex resumed $2"
+  exec sleep 600
+fi
 day="$home/sessions/2026/12/04"
 id="7c9e2f41-3b8a-4d6e-9f05-$(printf '%012d' $$)"
 title="${ACME_TITLE:-Fix the flaky login test}"

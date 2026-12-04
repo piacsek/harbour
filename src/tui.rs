@@ -89,7 +89,7 @@ pub fn run(config: Config) -> io::Result<()> {
     if let Some(summary) = published() {
         app = app.with_summary(summary);
     }
-    if let Some(memory) = remembered().filter(|_| agent == Agent::ClaudeCode) {
+    if let Some(memory) = remembered(agent) {
         app = app.with_memory(memory);
     }
     if let Some(dir) = handoff::directory_from_env() {
@@ -392,11 +392,15 @@ fn logging() -> Option<Log> {
     log::directory_from_env().map(|dir| Log::open(&dir))
 }
 
-fn remembered() -> Option<Memory> {
+fn remembered(agent: Agent) -> Option<Memory> {
     let state = summary::directory_from_env()?;
+    let conversations = match agent {
+        Agent::ClaudeCode => claude_projects()?,
+        Agent::Codex => codex_sessions()?,
+    };
     Some(Memory::of(
         &state.with_file_name("sessions"),
-        &claude_projects()?,
+        &conversations,
     ))
 }
 
