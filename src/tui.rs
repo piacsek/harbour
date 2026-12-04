@@ -51,8 +51,10 @@ pub const EDITOR: &str = "HARBOUR_EDITOR";
 pub const LOG: &str = "HARBOUR_LOG";
 
 pub fn run(config: Config) -> io::Result<()> {
+    let agents = on_path(&config);
+    let codex = agents.iter().any(|(agent, _)| *agent == Agent::Codex);
     let mut app = App::new(config.command_for(Agent::ClaudeCode))
-        .with_agents(on_path(&config))
+        .with_agents(agents)
         .with_agent_place(summary::directory_from_env().map(|dir| dir.with_file_name("agent")))
         .with_picker(dir_picker(&config))
         .with_editor(Program::command(config.editor().value.clone()))
@@ -97,7 +99,9 @@ pub fn run(config: Config) -> io::Result<()> {
         app = app.with_summary(summary);
     }
     for agent in [Agent::ClaudeCode, Agent::Codex] {
-        if let Some(memory) = remembered(agent) {
+        if (agent == Agent::ClaudeCode || codex)
+            && let Some(memory) = remembered(agent)
+        {
             app = app.with_memory_of(agent, memory);
         }
     }

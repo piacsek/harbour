@@ -84,6 +84,7 @@ pub struct Config {
     colors: [(&'static str, Setting<Color>); 3],
     bindings: Vec<Binding>,
     ignored: Vec<&'static str>,
+    left_agent: Vec<&'static str>,
 }
 
 #[derive(Deserialize, Default)]
@@ -105,8 +106,7 @@ struct Written {
     tidy_after: Option<Spanned<Value>>,
     colors: Option<Spanned<Value>>,
     keys: Option<Spanned<Value>>,
-    #[serde(rename = "agent")]
-    _agent: Option<IgnoredAny>,
+    agent: Option<IgnoredAny>,
 }
 
 #[derive(Deserialize, Default)]
@@ -160,6 +160,7 @@ impl Config {
                 })
             })
         };
+        let left_agent = agent::left(written.agent.is_some(), set(agent::VARIABLE).is_some());
         let ignored = [DIR_PICKER, SESSION_COMMAND, PREFIX_VARIABLE, TIDY_VARIABLE]
             .into_iter()
             .filter(|name| set(name).is_some_and(|setting| setting.value.to_str().is_none()))
@@ -241,6 +242,7 @@ impl Config {
             bindings,
             path,
             ignored,
+            left_agent,
         })
     }
 

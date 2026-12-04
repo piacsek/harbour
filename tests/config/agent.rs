@@ -85,6 +85,19 @@ fn the_first_agent_program_a_wrapper_runs_decides() {
 }
 
 #[test]
+fn a_variable_or_an_option_naming_an_agents_path_is_not_its_program() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "session_command = [\"env\", \"ACME_HOME=/opt/codex\", \"acme-wrap\", \"--config=/etc/codex\", \"claude\"]\n",
+    );
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(config.command_for(Agent::Codex), words(&["codex"]));
+}
+
+#[test]
 fn a_wrapper_running_neither_program_is_claude_codes() {
     let home = tempfile::tempdir().unwrap();
     write_config(
@@ -122,6 +135,19 @@ fn an_agent_line_left_from_an_older_harbour_is_ignored() {
 
     assert_eq!(config.command_for(Agent::ClaudeCode), words(&["claude"]));
     assert_eq!(config.command_for(Agent::Codex), words(&["codex"]));
+}
+
+#[test]
+fn harbour_config_says_an_agent_line_alone_is_ignored() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "agent = \"codex\"\n");
+
+    let report = read_at(home.path(), None).unwrap().report();
+
+    assert!(
+        report.contains("\nagent: ignored (the file's agent line); n picks the agent, and session_command runs for the agent its words name, else Claude Code\n"),
+        "{report}"
+    );
 }
 
 #[test]

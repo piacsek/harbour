@@ -474,7 +474,7 @@ impl App {
         if self.mission_paste(text) {
             return;
         }
-        if self.rename_paste(text) || self.new_session_open() {
+        if self.rename_paste(text) || self.new_session_open() && self.picking.is_none() {
             return;
         }
         if self.usage_paste(text) {
@@ -504,7 +504,10 @@ impl App {
         if matches!(event.kind, MouseEventKind::Down(_)) {
             self.cancel_prefix();
         }
-        if self.renaming() || self.mission.is_some() || self.new_session_open() {
+        if self.renaming()
+            || self.mission.is_some()
+            || self.new_session_open() && self.picking.is_none()
+        {
             self.gesture = Gesture::Idle;
             return;
         }

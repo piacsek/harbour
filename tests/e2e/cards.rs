@@ -131,6 +131,30 @@ fn a_codex_session_comes_back_stopped_after_quitting_and_resumes_on_its_rollout(
 
 #[test]
 #[ignore]
+fn a_remembered_codex_session_stays_away_while_codex_is_not_on_path() {
+    let home = tempfile::tempdir().unwrap();
+    let codex = home.path().join("acme-codex").display().to_string();
+    codex_on_path(home.path());
+    let env = [("CODEX_HOME", codex.as_str())];
+    let server = Server::start("codex-gone", 160, 20);
+    server.run(home.path(), &env, &[]);
+    server.wait_for_screen("press n to start one");
+    server.send_keys(&["n"]);
+    server.wait_for_screen("● Fix the flaky login test");
+    server.send_keys(&["C-/", "q"]);
+    server.wait_for_screen("Quit? y/n");
+    server.send_keys(&["y"]);
+    server.wait_for_screen("harbour exited 0");
+    std::fs::remove_file(Path::new(&tools(home.path())).join("codex")).unwrap();
+
+    server.run(home.path(), &env, &[]);
+
+    let shown = server.wait_for_screen("press n to start one");
+    assert!(!shown.contains("Fix the flaky login test"), "{shown}");
+}
+
+#[test]
+#[ignore]
 fn the_prefix_then_r_renames_the_selected_card() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("rename", 160, 26);

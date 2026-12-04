@@ -5,9 +5,9 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, OnceLock};
 use std::thread;
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
-use ratatui::layout::Constraint;
+use ratatui::layout::{Constraint, Rect};
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
@@ -98,6 +98,9 @@ impl App {
             self.pick_or_start(agents[0].0);
             return;
         }
+        if box_size(self.screen).is_none() {
+            return;
+        }
         let wanted = self.new_session.last_agent.unwrap_or(Agent::ClaudeCode);
         let chosen = agents
             .iter()
@@ -147,6 +150,9 @@ impl App {
         let Some(open) = &mut self.new_session.open else {
             return false;
         };
+        if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
+            return true;
+        }
         match key.code {
             KeyCode::Esc => self.new_session.open = None,
             KeyCode::Enter => self.start_chosen(),
@@ -255,11 +261,9 @@ impl App {
             return false;
         };
         let screen = frame.area();
-        let width = WIDEST.min(screen.width.saturating_sub(4));
-        let height = TALLEST.min(screen.height);
-        if width < 3 || height < 3 {
+        let Some((width, height)) = box_size(screen) else {
             return false;
-        }
+        };
         let area = screen.centered(Constraint::Length(width), Constraint::Length(height));
         let mut block = Block::bordered()
             .border_type(BorderType::Rounded)
@@ -297,6 +301,12 @@ impl App {
         frame.render_widget(Paragraph::new(lines), inner);
         true
     }
+}
+
+fn box_size(screen: Rect) -> Option<(u16, u16)> {
+    let width = WIDEST.min(screen.width.saturating_sub(4));
+    let height = TALLEST.min(screen.height);
+    (width >= 3 && height >= 3).then_some((width, height))
 }
 
 fn read_checkout(git: &[String], directory: &Path) -> Arc<OnceLock<Checkout>> {

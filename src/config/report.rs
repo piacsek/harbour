@@ -81,6 +81,7 @@ impl Config {
             ),
         ]
         .into_iter()
+        .chain(self.agent_note())
         .chain([self.line_of(
             PREFIX_VARIABLE,
             "prefix",

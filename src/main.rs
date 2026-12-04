@@ -28,14 +28,14 @@ U+100000, which only a font of your own draws; in Ghostty, map it with
 font-codepoint-map = U+100000=<font family>).
 session_command runs for the first agent among its words, claude or codex, so
 a wrapper such as npx codex runs Codex; one naming neither runs for Claude
-Code, and the other agent runs its own program. codex_icon is the glyph before codex: \"console\", the
-default, or \"openai\", U+100001, mapped the same way. HARBOUR_EDITOR,
-HARBOUR_DIR_PICKER, HARBOUR_SESSION_COMMAND and HARBOUR_PREFIX outrank the
-file's editor, picker, session_command and prefix; the other settings are read
-from the file only. prefix names another prefix (C-] or
-C-Space, for one), and a [keys] table moves an action to another key, or to
-none, as zoom = \"f\" or usage = \"none\". A [colors] table sets the colour
-of a card's repository, branch and pull_request (each a colour name or
+Code, and the other agent runs its own program. codex_icon is the glyph
+before codex: \"console\", the default, or \"openai\", U+100001, mapped the
+same way. HARBOUR_EDITOR, HARBOUR_DIR_PICKER, HARBOUR_SESSION_COMMAND and
+HARBOUR_PREFIX outrank the file's editor, picker, session_command and prefix;
+the other settings are read from the file only. prefix names another prefix
+(C-] or C-Space, for one), and a [keys] table moves an action to another key,
+or to none, as zoom = \"f\" or usage = \"none\". A [colors] table sets the
+colour of a card's repository, branch and pull_request (each a colour name or
 #rrggbb; blue, magenta and cyan by default). config prints each setting and
 where it comes from.
 With claude and codex both on PATH, n opens a new session window: the

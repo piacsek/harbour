@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use crossterm::event::{KeyCode, KeyModifiers};
+use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::agent::Agent;
 use harbour::app::App;
 use harbour::new_session;
@@ -345,6 +345,70 @@ fn opening_the_window_again_while_git_still_reads_starts_no_second_git() {
 
     settled(&mut screen, |_| reads(&count) > 1);
     assert_eq!(reads(&count), 1);
+}
+
+#[test]
+fn a_paste_reaches_the_picker_opened_from_the_window() {
+    crate::needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let web = scratch.path().join("acme-web");
+    fs::create_dir(&web).unwrap();
+    let picker = script("echo 'acme picker' >&2; read -r line; printf '%s\\n' \"$line\"");
+    let mut screen = Screen::of(both().with_picker(Picker::Command(picker)));
+    screen.press('n');
+    screen.wait_for(new_session::TITLE);
+    screen.press('l');
+    screen.wait_for("acme picker");
+
+    screen.app.paste(&web.display().to_string());
+    screen.type_text("\r");
+
+    let shown = screen.wait_for("acme-web 1");
+    assert!(shown.contains("acme-web 1"), "{shown}");
+}
+
+#[test]
+fn a_click_reaches_the_picker_opened_from_the_window() {
+    let picker = script(
+        "stty raw -echo; printf '\\033[?1000h\\033[?1006h' >&2; echo 'acme picker' >&2; \
+         got=$(dd bs=1 count=5 2>/dev/null | tr '\\033' E); \
+         printf 'acme picker got %s\\r\\n' \"$got\" >&2; exec sleep 600",
+    );
+    let mut screen = Screen::of(both().with_picker(Picker::Command(picker)));
+    screen.press('n');
+    screen.wait_for(new_session::TITLE);
+    screen.press('l');
+    screen.wait_for("acme picker");
+
+    screen.mouse(MouseEventKind::Down(MouseButton::Left), 20, 6);
+
+    let shown = screen.wait_for("acme picker got E[<0;");
+    assert!(shown.contains("acme picker got E[<0;"), "{shown}");
+}
+
+#[test]
+fn a_screen_too_narrow_for_the_box_opens_no_window() {
+    let mut screen = started(both());
+    screen.resize(6, 20);
+
+    screen.press('n');
+    screen.resize(120, 20);
+
+    let shown = screen.draw();
+    assert!(!shown.contains(new_session::TITLE), "{shown}");
+}
+
+#[test]
+fn a_key_with_ctrl_held_does_nothing_in_the_window() {
+    let mut screen = Screen::of(both());
+    screen.press('n');
+    screen.wait_for(new_session::TITLE);
+
+    screen.key(KeyCode::Char('j'), KeyModifiers::CONTROL);
+
+    let shown = settled(&mut screen, |shown| shown.contains("h l"));
+    assert!(!shown.contains("h l"), "{shown}");
+    assert!(shown.contains(new_session::TITLE), "{shown}");
 }
 
 fn both() -> App {

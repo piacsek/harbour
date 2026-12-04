@@ -29,14 +29,19 @@ on `PATH`, `n` opens the picker as before. The `agent` setting and `HARBOUR_AGEN
 
 - `session_command` is used only for the agent whose program is the first agent program among
   its words (`Agent::runs`, the way `agent::codex::resume` finds its `codex` word), so a wrapper
-  such as `npx codex` or `env ACME=1 claude` runs that agent (review round 1); a command naming
+  such as `npx codex` or `env ACME=1 claude` runs that agent (review round 1); a `NAME=value`
+  word or an option starting with `-` never counts, so `ACME_HOME=/opt/codex` does not (round
+  2); a command naming
   neither applies to Claude Code, as today. Otherwise harbour starts the picked agent's own
   program (`claude` or `codex`). A wrapper counts as on `PATH` when its own program resolves.
   `harbour --help` and its pinned copy in `tests/cli.rs` say so.
 - `agent` and `HARBOUR_AGENT` are removed. Review round 1 overrode the issue's "refused as an
   unknown key": `agent` in the file, of any type, is accepted and ignored, so a file from an older
   release still opens (as #314 fixed for another key); `harbour config` lists neither and
-  `HARBOUR_AGENT` is not read. The inference of #315 goes with them.
+  `HARBOUR_AGENT` is not read. Round 2: while either is set, `harbour config` prints `agent:
+  ignored (the file's agent line, HARBOUR_AGENT); n picks the agent, and session_command runs
+  for the agent its words name, else Claude Code`, so a wrapper naming no agent that an old
+  `agent = "codex"` pointed at Codex is not silently run as Claude Code unexplained. The inference of #315 goes with them.
 - An agent is on `PATH` when the program of the command harbour would run for it resolves: a
   bare name found on `PATH` (`tmux::located`), a path that is an executable file. So a
   `session_command` naming `/opt/acme/bin/claude` counts for Claude Code. Read once at start.
@@ -73,6 +78,10 @@ on `PATH`, `n` opens the picker as before. The `agent` setting and `HARBOUR_AGEN
 - `u` reports Claude Code's usage, run from Claude Code's command; with Codex alone on `PATH` it
   says `Codex has no usage report` (review round 1).
 - Enter in the window focuses the new session's pane, as a pick from the picker does (round 1).
+- Round 2: paste and mouse reach the picker opened from the window; a key with a modifier other
+  than Shift does nothing in the window; on a screen too small for the box (under 3 by 3), `n`
+  opens no window rather than one that takes keys unseen; Codex's remembered sessions come back
+  only while Codex is on `PATH`, since resuming one needs it.
 - Remembered cards of both agents are sorted together by saved position before the cap of 100,
   so a mixed order survives a restart (round 1).
 - With no card, the pane border's agent falls back to Claude Code: round 1 asked for the first
@@ -133,3 +142,4 @@ on `PATH`, `n` opens the picker as before. The `agent` setting and `HARBOUR_AGEN
 - `tooling` The screenshot script ran its non-demo shots on the user's `PATH`, where both agents may be installed, so `n` would open the window there → code
 - `review-loop` Round 1 found that a wrapper such as `npx codex` could no longer run Codex and that an old `agent` line would stop harbour from opening, the same upgrade trap #314 fixed → code
 - `review-loop` Round 1 found that recalled cards were capped and ordered per agent, losing a mixed order across a restart → code
+- `review-loop` Round 2 found the window still swallowing paste and clicks meant for the picker opened from it, and an old `agent` line on a wrapper naming no agent switching to Claude Code without a word → code

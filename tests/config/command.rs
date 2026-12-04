@@ -362,6 +362,7 @@ fn harbour_config_lists_no_agent_and_names_the_codex_icon_from_the_file() {
         "{shown}"
     );
     assert!(!shown.contains("\nagent = "), "{shown}");
+    assert!(shown.contains(&format!("\n{}\n", IGNORED_AGENT)), "{shown}");
     assert!(
         shown.contains("\ncodex_icon = \"openai\"  (file)\n"),
         "{shown}"
@@ -414,3 +415,5 @@ fn stdout(output: &Output) -> String {
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
+
+const IGNORED_AGENT: &str = "agent: ignored (the file's agent line, HARBOUR_AGENT); n picks the agent, and session_command runs for the agent its words name, else Claude Code";
