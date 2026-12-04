@@ -34,6 +34,7 @@ mod logging_lives;
 mod marks;
 mod mission;
 mod mission_order;
+mod mission_zoom;
 mod moving;
 mod navigating;
 mod nearest;
@@ -594,4 +595,72 @@ fn sidebar_name() -> String {
     .collect::<String>()
     .trim()
     .to_string()
+}
+
+fn mission(screen: &mut Screen) {
+    screen.prefixed('m');
+}
+
+fn sessions(scratch: &Path, count: usize) -> Screen {
+    let mut screen = Screen::new(lined_agent(scratch));
+    for n in 1..=count {
+        screen.press('n');
+        screen.wait_for(&format!("acme agent {n}"));
+    }
+    screen
+}
+
+fn lined_agent(scratch: &Path) -> Vec<String> {
+    let count = scratch.join("count");
+    script(&format!(
+        "n=$(($(cat '{count}' 2>/dev/null || echo 0) + 1)); echo $n > '{count}'; \
+         echo \"acme agent $n\"; \
+         while read -r line; do echo \"acme agent $n got: $line\"; done; exec sleep 600",
+        count = count.display()
+    ))
+}
+
+fn heading() -> String {
+    text(&harbour::mission::title(
+        false,
+        ratatui::style::Color::Cyan,
+        harbour::state::Counts::default(),
+        120,
+    ))
+}
+
+fn zoomed_footer(title: &str) -> String {
+    text(&harbour::mission::zoom_footer(
+        title,
+        &harbour::keymap::Keymap::default(),
+        120,
+    ))
+}
+
+fn mission_footer() -> String {
+    text(&harbour::mission::footer(120))
+}
+
+fn label(number: usize, state: harbour::state::State, title: &str) -> String {
+    let headline = harbour::zoom::Headline {
+        state,
+        title: title.to_string(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    };
+    text(&harbour::mission::label(
+        number,
+        &headline,
+        200,
+        &harbour::facts::Colors::default(),
+        false,
+    ))
+}
+
+fn text(line: &ratatui::text::Line) -> String {
+    line.spans
+        .iter()
+        .map(|span| span.content.as_ref())
+        .collect()
 }

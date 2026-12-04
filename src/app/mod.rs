@@ -90,6 +90,8 @@ pub struct App {
     zoomed: bool,
     mission: Option<previous::Card>,
     mission_sidebar_order: bool,
+    mission_zoomed: bool,
+    mission_sized: Option<previous::Card>,
     side_by_side: bool,
     swapped: bool,
     gesture: Gesture,
@@ -245,6 +247,8 @@ impl App {
             zoomed: false,
             mission: None,
             mission_sidebar_order: false,
+            mission_zoomed: false,
+            mission_sized: None,
             side_by_side: false,
             swapped: false,
             gesture: Gesture::Idle,
@@ -462,7 +466,7 @@ impl App {
 
     fn paste_handled(&mut self, text: &str) {
         self.cancel_prefix();
-        if self.mission.is_some() {
+        if self.mission_paste(text) {
             return;
         }
         if self.rename_paste(text) {

@@ -11,7 +11,10 @@ use harbour::picker::Picker;
 
 use crate::logging::{logged, only, read};
 use crate::remembering::{ID, OTHER_ID, Scratch};
-use crate::{Screen, deadline, directory, needs_a_terminal, script, settled};
+use crate::{
+    Screen, deadline, directory, mission, mission_footer, needs_a_terminal, script, settled,
+    zoomed_footer,
+};
 
 const HOUR: Duration = Duration::from_secs(60 * 60);
 const THIRD_ID: &str = "5c4b3a29-1807-4f6e-9d8c-7b6a59483726";
@@ -255,6 +258,28 @@ fn kept_while_in(
         !shown.contains(&card(2)) && shown.contains(&card(1))
     });
     assert!(shown.contains(&card(1)), "{shown}");
+}
+
+#[test]
+fn a_zoomed_card_tidied_away_leaves_the_zoom_for_the_grid() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(tidying(exiting_agent(scratch.path(), 1), deadline()));
+    screen.press('n');
+    screen.wait_for("exited");
+    screen.press('n');
+    screen.wait_for("acme agent 2 ready");
+    mission(&mut screen);
+    screen.press('1');
+    screen.press('z');
+
+    let shown = screen.wait_until("the zoomed card removed", |shown| {
+        !shown.contains(&card(1)) && shown.contains(&mission_footer())
+    });
+    assert!(shown.contains(&mission_footer()), "{shown}");
+    screen.press('z');
+
+    let shown = screen.draw();
+    assert!(shown.contains(&zoomed_footer(&card(2))), "{shown}");
 }
 
 fn tidying(command: Vec<String>, after: Duration) -> App {

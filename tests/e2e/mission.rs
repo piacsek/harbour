@@ -1,3 +1,4 @@
+use harbour::keymap::Keymap;
 use harbour::mission;
 use harbour::state::Counts;
 use ratatui::style::Color;
@@ -53,6 +54,40 @@ fn the_demos_waiting_session_comes_first_and_s_switches_to_the_sidebars_order() 
     let mark = text(&mission::sidebar_mark(&Line::default(), 160));
     let screen = server.wait_for_screen(mark.trim_end());
     assert!(screen.contains(mark.trim_end()), "{screen}");
+}
+
+#[test]
+#[ignore]
+fn enter_zooms_the_demos_waiting_session_types_to_it_flips_and_goes_back() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("mission-zoom", 160, 34);
+    server.run(home.path(), &[], &["--demo"]);
+    server.wait_for_screen("permission prompt");
+    server.send_keys(&["C-/", "m"]);
+    server.wait_for_screen("Publish the acme-api crate");
+
+    server.send_keys(&["1", "Enter"]);
+    let zoomed = zoomed_footer("Publish the acme-api crate");
+    server.wait_for_screen(&zoomed);
+    server.send_keys(&["acmetyped"]);
+    server.wait_for_screen("acmetyped");
+    server.send_keys(&["C-/", "l"]);
+    server.wait_for_screen_showing_without("typing goes to", &zoomed);
+    server.send_keys(&["C-/", "h"]);
+    server.wait_for_screen(&zoomed);
+    server.send_keys(&["C-/", "z"]);
+    let grid = text(&mission::footer(160));
+    server.wait_for_screen(&grid);
+    server.send_keys(&["z"]);
+
+    let screen = server.wait_for_screen_all(&[&zoomed, "acmetyped"]);
+    assert!(screen.contains(&zoomed), "{screen}");
+    assert!(screen.contains("acmetyped"), "{screen}");
+    assert!(!screen.contains(&grid), "{screen}");
+}
+
+fn zoomed_footer(title: &str) -> String {
+    text(&mission::zoom_footer(title, &Keymap::default(), 160))
 }
 
 fn text(line: &Line) -> String {
