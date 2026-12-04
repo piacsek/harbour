@@ -98,6 +98,12 @@ narrowest sidebar does not apply (no sidebar shows).
   back with the restore removed.
 - Tests that said Enter opens a session now zoom and type to it, or read the zoomed footer.
 - `docs/mission-control.png` rerendered for `⏎ zoom`; `docs/mission-zoom.png` added.
+- Review round 1 found two should findings, fixed: `C-/ p` while zoomed went to the pane
+  underneath, and now sends the prefix to the zoomed session; a zoomed card removed or pushed
+  past the ninth tile moved the zoom to the first tile, often a waiting prompt, so the next key
+  answered the wrong session, and now drops back to the grid. Its three nits were fixed: input to
+  the zoomed session is logged under it, the shared test helpers moved to `tests/app/main.rs`,
+  and the size test waits for the pane's exact size. Each fix to `src/` went red first.
 - The review skill's key list zooms, types, flips and goes back to the grid; it ran at every
   size with no panic.
 

@@ -116,7 +116,7 @@ impl App {
         }
         session.send(&bytes);
         entry.used_at = SystemTime::now();
-        self.log_input(Input::Shown, bytes.len());
+        self.log_input(Input::Session(index), bytes.len());
     }
 
     pub(super) fn zoomed_action(&mut self, action: Action) -> bool {
@@ -131,6 +131,7 @@ impl App {
             Action::Zoom => self.mission_zoomed = false,
             Action::Sidebar => self.select_tile(&shown, tile.saturating_sub(1)),
             Action::Pane => self.select_tile(&shown, (tile + 1).min(shown.len() - 1)),
+            Action::SendPrefix => self.zoomed_key(self.keymap.prefix_key()),
             _ => return false,
         }
         true
@@ -147,7 +148,7 @@ impl App {
         if let Some(session) = &entry.session {
             let bytes = session.paste(text);
             entry.used_at = SystemTime::now();
-            self.log_input(Input::Shown, bytes);
+            self.log_input(Input::Session(index), bytes);
         }
         true
     }
@@ -157,6 +158,14 @@ impl App {
         let Some(tile) = self.tile(&shown) else {
             return;
         };
+        let kept = self
+            .mission
+            .as_ref()
+            .and_then(|card| self.index_of(card))
+            .is_some_and(|index| shown.contains(&index));
+        if !kept {
+            self.mission_zoomed = false;
+        }
         self.select_tile(&shown, tile);
     }
 

@@ -1,18 +1,14 @@
 use std::fs;
-use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use harbour::app::App;
 use harbour::card::Ended;
-use harbour::facts::Colors;
 use harbour::handoff::Verb;
-use harbour::keymap::Keymap;
-use harbour::mission;
+use harbour::mission as control;
 use harbour::state::{Counts, State};
 use harbour::zoom::Headline;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
-use ratatui::text::Line;
 use ratatui::widgets::BorderType;
 
 use crate::directory::{cwd, recording_agent, repository, write_transcript};
@@ -24,7 +20,8 @@ use crate::status::{showing, watching, written};
 use crate::zoom::corners;
 use crate::zoom_border::{Claude, started};
 use crate::{
-    Screen, in_order, needs_a_terminal, pane_corner, raw_reader, script, settled, sized_agent,
+    Screen, heading, in_order, label, mission, mission_footer, needs_a_terminal, pane_corner,
+    raw_reader, script, sessions, settled, sized_agent, text, zoomed_footer,
 };
 
 #[test]
@@ -36,7 +33,7 @@ fn the_prefix_then_m_shows_a_tile_for_every_session_in_place_of_the_sidebar() {
 
     let shown = screen.wait_for_all(&["acme agent 1", "acme agent 2", "acme agent 3"]);
     assert!(shown.starts_with(&heading()), "{shown}");
-    assert!(shown.contains(&footer()), "{shown}");
+    assert!(shown.contains(&mission_footer()), "{shown}");
     assert!(
         shown.contains(&label(1, State::Unknown, "acme-home 1")),
         "{shown}"
@@ -158,7 +155,7 @@ fn the_selected_tile_is_bold_and_the_others_are_not() {
     screen.press('1');
 
     let shown = screen.wait_for("acme agent 2");
-    let second = mission::tiles(Rect::new(0, 1, 120, 18), 2)[1].x;
+    let second = control::tiles(Rect::new(0, 1, 120, 18), 2)[1].x;
     assert!(
         screen.cell(0, 1).modifier.contains(Modifier::BOLD),
         "{shown}"
@@ -294,7 +291,7 @@ fn the_prefix_waiting_shows_on_the_footer_row() {
 
     let shown = screen.draw();
     let last = shown.lines().last().unwrap_or_default();
-    assert!(in_order(last, &["C-/", &footer()]), "{shown}");
+    assert!(in_order(last, &["C-/", &mission_footer()]), "{shown}");
 }
 
 #[test]
@@ -308,7 +305,7 @@ fn a_failure_shows_in_place_of_the_footer() {
     let shown = screen.draw();
     let last = shown.lines().last().unwrap_or_default();
     assert!(last.contains("C-/ w does nothing"), "{shown}");
-    assert!(!last.contains(&footer()), "{shown}");
+    assert!(!last.contains(&mission_footer()), "{shown}");
 }
 
 #[test]
@@ -436,13 +433,13 @@ fn a_waiting_tile_has_a_heavy_border_in_the_waiting_colour_and_the_selected_one_
         blocked: 2,
         ..Counts::default()
     };
-    screen.wait_for(&text(&mission::title(false, accent, both, 120)));
+    screen.wait_for(&text(&control::title(false, accent, both, 120)));
 
     screen.press('2');
 
     let shown = screen.draw();
     let heavy = BorderType::Thick.to_border_set().top_left;
-    let second = mission::tiles(Rect::new(0, 1, 120, 18), 2)[1].x;
+    let second = control::tiles(Rect::new(0, 1, 120, 18), 2)[1].x;
     assert_eq!(screen.cell(0, 1).symbol(), heavy, "{shown}");
     assert_eq!(
         Some(screen.cell(0, 1).fg),
@@ -471,7 +468,7 @@ fn a_waiting_tiles_bottom_border_says_it_waits_on_you() {
         branch: None,
         age: None,
     };
-    let note = text(&mission::note(&waiting, None, 200));
+    let note = text(&control::note(&waiting, None, 200));
     let shown = screen.wait_for(&note);
     let bottom = shown.lines().nth(18).unwrap_or_default();
     assert!(bottom.contains(&note), "{shown}");
@@ -523,7 +520,7 @@ fn the_title_bar_counts_the_sessions_by_dot() {
         unknown: 3,
         ..Counts::default()
     };
-    let counted = text(&mission::title(false, Color::Cyan, unknown, 120));
+    let counted = text(&control::title(false, Color::Cyan, unknown, 120));
     let shown = screen.wait_for(&heading());
     assert!(shown.starts_with(&counted), "{shown}");
 }
@@ -543,7 +540,7 @@ fn a_tile_that_exited_with_a_code_shows_it_on_its_bottom_border() {
         branch: None,
         age: None,
     };
-    let note = text(&mission::note(
+    let note = text(&control::note(
         &exited,
         Some(&Ended::Exited(" 1".to_string())),
         200,
@@ -573,7 +570,7 @@ fn a_one_row_tile_leaves_its_note_out() {
         branch: None,
         age: None,
     };
-    let note = text(&mission::note(&waiting, None, 200));
+    let note = text(&control::note(&waiting, None, 200));
     let shown = screen.draw();
     let row = shown.lines().nth(1).unwrap_or_default();
     assert!(
@@ -581,63 +578,4 @@ fn a_one_row_tile_leaves_its_note_out() {
         "{shown}"
     );
     assert!(!row.contains(&note), "{shown}");
-}
-
-pub(crate) fn mission(screen: &mut Screen) {
-    screen.prefixed('m');
-}
-
-pub(crate) fn sessions(scratch: &Path, count: usize) -> Screen {
-    let mut screen = Screen::new(lined_agent(scratch));
-    for n in 1..=count {
-        screen.press('n');
-        screen.wait_for(&format!("acme agent {n}"));
-    }
-    screen
-}
-
-fn lined_agent(scratch: &Path) -> Vec<String> {
-    let count = scratch.join("count");
-    script(&format!(
-        "n=$(($(cat '{count}' 2>/dev/null || echo 0) + 1)); echo $n > '{count}'; \
-         echo \"acme agent $n\"; \
-         while read -r line; do echo \"acme agent $n got: $line\"; done; exec sleep 600",
-        count = count.display()
-    ))
-}
-
-fn heading() -> String {
-    text(&mission::title(false, Color::Cyan, Counts::default(), 120))
-}
-
-fn zoomed_footer(title: &str) -> String {
-    text(&mission::zoom_footer(title, &Keymap::default(), 120))
-}
-
-fn footer() -> String {
-    text(&mission::footer(120))
-}
-
-pub(crate) fn label(number: usize, state: State, title: &str) -> String {
-    let headline = Headline {
-        state,
-        title: title.to_string(),
-        repository: String::new(),
-        branch: None,
-        age: None,
-    };
-    text(&mission::label(
-        number,
-        &headline,
-        200,
-        &Colors::default(),
-        false,
-    ))
-}
-
-pub(crate) fn text(line: &Line) -> String {
-    line.spans
-        .iter()
-        .map(|span| span.content.as_ref())
-        .collect()
 }

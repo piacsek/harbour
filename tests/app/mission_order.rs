@@ -7,8 +7,10 @@ use harbour::mission::sidebar_mark;
 use harbour::state::State;
 use ratatui::text::Line;
 
-use crate::mission::{label, mission, text};
-use crate::{Screen, in_order, needs_a_terminal, script};
+use crate::{
+    Screen, in_order, label, mission, mission_footer, needs_a_terminal, script, settled, text,
+    zoomed_footer,
+};
 
 #[test]
 fn a_waiting_session_takes_the_first_tile() {
@@ -170,6 +172,25 @@ fn mission_control_opens_on_a_selected_waiting_card_past_the_sidebars_ninth_plac
 
     let shown = screen.wait_for("acme agent 11 got: hi");
     assert!(shown.contains("acme agent 11 got: hi"), "{shown}");
+}
+
+#[test]
+fn a_zoomed_session_pushed_past_the_ninth_tile_goes_back_to_the_grid() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 10);
+    mission(&mut screen);
+    screen.press('9');
+    screen.press('z');
+    screen.wait_for(&zoomed_footer("acme-home 9"));
+
+    wait(scratch.path(), 10);
+    screen.wait_for(&label(1, State::Blocked, "acme-home 10"));
+    screen.type_text("acmetyped");
+
+    let shown = settled(&mut screen, |shown| shown.contains("acmetyped"));
+    assert!(!shown.contains("acmetyped"), "{shown}");
+    assert!(shown.contains(&mission_footer()), "{shown}");
 }
 
 fn sessions(scratch: &Path, count: usize) -> Screen {

@@ -1,14 +1,18 @@
 use crossterm::event::{KeyCode, KeyModifiers};
-use harbour::keymap::Keymap;
-use harbour::mission::{strip, zoom_areas, zoom_footer};
+use harbour::mission::{strip, zoom_areas};
 use harbour::state::State;
 use harbour::zoom::Headline;
 use ratatui::layout::{Position, Rect};
 use ratatui::widgets::Block;
 
-use crate::mission::{label, mission, sessions, text};
+use harbour::app::App;
+
+use crate::logging::{count, logged, read};
 use crate::remembering::{ID, Scratch, TITLE};
-use crate::{Screen, needs_a_terminal, raw_reader, script, settled, sized_agent};
+use crate::{
+    Screen, heading, label, mission, mission_footer, needs_a_terminal, pane_corner, raw_reader,
+    reading_agent, script, sessions, settled, sized_agent, text, zoomed_footer,
+};
 
 #[test]
 fn enter_zooms_the_selected_tile_with_the_strip_and_its_footer_below() {
@@ -26,7 +30,7 @@ fn enter_zooms_the_selected_tile_with_the_strip_and_its_footer_below() {
         "{shown}"
     );
     assert!(rows[18].starts_with(&chips(3, 1)), "{shown}");
-    assert!(rows[19].contains(&footer("acme-home 2")), "{shown}");
+    assert!(rows[19].contains(&zoomed_footer("acme-home 2")), "{shown}");
     assert!(!rows[1].contains("acme-home 1"), "{shown}");
 }
 
@@ -158,7 +162,7 @@ fn the_prefix_then_z_goes_back_to_the_grid_with_the_zoomed_tile_selected() {
 
     let shown = screen.draw();
     let last = shown.lines().last().unwrap_or_default();
-    assert!(last.contains(&grid_footer()), "{shown}");
+    assert!(last.contains(&mission_footer()), "{shown}");
     assert!(
         shown.contains(&label(1, State::Unknown, "acme-home 1")),
         "{shown}"
@@ -166,7 +170,7 @@ fn the_prefix_then_z_goes_back_to_the_grid_with_the_zoomed_tile_selected() {
     screen.press('z');
     let shown = screen.draw();
     let last = shown.lines().last().unwrap_or_default();
-    assert!(last.contains(&footer("acme-home 2")), "{shown}");
+    assert!(last.contains(&zoomed_footer("acme-home 2")), "{shown}");
 }
 
 #[test]
@@ -175,20 +179,18 @@ fn the_prefix_then_z_gives_the_session_back_the_size_it_had() {
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = Screen::new(sized_agent(scratch.path()));
     screen.press('n');
-    screen.wait_for("acme agent 1");
+    let shown = screen.wait_for("acme agent 1");
+    let corner = pane_corner(&shown);
+    let pane = format!("size:{} {}", 20 - 2, 120 - corner - 2);
     mission(&mut screen);
     screen.press('z');
     let inside = inside();
     screen.wait_for(&format!("size:{} {}", inside.height, inside.width));
 
     screen.prefixed('z');
-    screen.wait_until("the size given back", |shown| {
-        shown.matches("size:").count() == 2
-    });
-    mission(&mut screen);
 
-    let shown = settled(&mut screen, |shown| shown.matches("size:").count() > 2);
-    assert_eq!(shown.matches("size:").count(), 2, "{shown}");
+    let shown = screen.wait_for(&pane);
+    assert!(shown.contains(&pane), "{shown}");
 }
 
 #[test]
@@ -200,17 +202,17 @@ fn the_prefix_then_l_zooms_the_next_chip_and_h_the_previous() {
     screen.press('z');
 
     screen.prefixed('l');
-    assert!(bottom(&mut screen).contains(&footer("acme-home 2")));
+    assert!(bottom(&mut screen).contains(&zoomed_footer("acme-home 2")));
     screen.prefixed('l');
     screen.prefixed('l');
-    assert!(bottom(&mut screen).contains(&footer("acme-home 3")));
+    assert!(bottom(&mut screen).contains(&zoomed_footer("acme-home 3")));
     screen.prefixed('h');
 
     let shown = screen.draw();
     let strip_row = shown.lines().nth(18).unwrap_or_default();
     assert!(strip_row.starts_with(&chips(3, 1)), "{shown}");
     assert!(
-        bottom(&mut screen).contains(&footer("acme-home 2")),
+        bottom(&mut screen).contains(&zoomed_footer("acme-home 2")),
         "{shown}"
     );
 }
@@ -228,7 +230,7 @@ fn the_prefix_then_h_on_the_first_chip_stays_zoomed_on_it() {
     let shown = screen.draw();
     assert!(shown.starts_with(&heading()), "{shown}");
     assert!(
-        bottom(&mut screen).contains(&footer("acme-home 1")),
+        bottom(&mut screen).contains(&zoomed_footer("acme-home 1")),
         "{shown}"
     );
 }
@@ -252,6 +254,56 @@ fn an_escape_typed_fast_before_the_prefix_reaches_the_zoomed_session() {
     assert!(shown.starts_with(&heading()), "{shown}");
 }
 
+#[test]
+fn the_prefix_then_p_sends_the_prefix_to_the_zoomed_session() {
+    let mut screen = Screen::new(raw_reader(1));
+    screen.press('n');
+    screen.wait_for("acme agent ready");
+    mission(&mut screen);
+    screen.press('z');
+
+    screen.prefixed('p');
+
+    let shown = screen.wait_for("acme agent read: 1f");
+    assert!(shown.contains("acme agent read: 1f"), "{shown}");
+    assert!(shown.starts_with(&heading()), "{shown}");
+}
+
+#[test]
+fn keys_typed_to_the_zoomed_session_are_logged_under_it() {
+    let (app, lines) = logged(App::new(reading_agent()));
+    let mut screen = Screen::of(app);
+    screen.press('n');
+    screen.press('n');
+    mission(&mut screen);
+    screen.press('1');
+    screen.press('z');
+
+    screen.press('a');
+
+    let lines = read(&lines);
+    assert_eq!(count(&lines, " input to=session session=1 bytes=1"), 1);
+    assert_eq!(count(&lines, " input to=session session=2 "), 0);
+}
+
+#[test]
+fn a_paste_to_the_zoomed_session_is_logged_under_it() {
+    let (app, lines) = logged(App::new(reading_agent()));
+    let mut screen = Screen::of(app);
+    screen.press('n');
+    screen.press('n');
+    mission(&mut screen);
+    screen.press('1');
+    screen.press('z');
+
+    screen.app.paste("ab");
+    screen.draw();
+
+    let lines = read(&lines);
+    assert_eq!(count(&lines, " input to=session session=1 bytes=2"), 1);
+    assert_eq!(count(&lines, " input to=session session=2 "), 0);
+}
+
 fn inside() -> Rect {
     let (tile, _) = zoom_areas(Rect::new(0, 1, 120, 18));
     Block::bordered().inner(tile)
@@ -268,23 +320,6 @@ fn chips(count: usize, zoomed: usize) -> String {
         })
         .collect();
     text(&strip(&headlines, zoomed, 120))
-}
-
-fn footer(title: &str) -> String {
-    text(&zoom_footer(title, &Keymap::default(), 120))
-}
-
-fn heading() -> String {
-    text(&harbour::mission::title(
-        false,
-        ratatui::style::Color::Cyan,
-        harbour::state::Counts::default(),
-        120,
-    ))
-}
-
-fn grid_footer() -> String {
-    text(&harbour::mission::footer(120))
 }
 
 fn bottom(screen: &mut Screen) -> String {
