@@ -148,6 +148,7 @@ impl App {
             let (kind, style) = border(state, index == selected, self.accent);
             let noted = headline
                 .as_ref()
+                .filter(|_| tile.height >= 2)
                 .map(|headline| note(headline, ended.get(index).and_then(Option::as_ref), width))
                 .unwrap_or_default();
             let block = Block::bordered()

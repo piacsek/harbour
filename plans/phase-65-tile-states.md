@@ -8,7 +8,7 @@ looked like any other until you read its dot (#284).
 - **`State`** (`src/state.rs`) gives a card's state from its exit and its registry file:
   `Blocked` (waiting, red), `Working`, `Idle`, `Exited` (a stopped card is `Exited` too, as
   `Entry::ended` counts it), `Unknown`.
-- **`Headline::age`** (`src/app/zoom.rs`) is the time since the status last changed, or since
+- **`Headline::age`** (`src/zoom.rs`, filled by `App::headline_of` in `src/app/zoom.rs`) is the time since the status last changed, or since
   the session exited, as `card::age` writes it (`2h`).
 - **`state::sidebar_title`** fits ` <icon> harbour ` before the counts, dropping the name first,
   then packing the counts; `mission::title` drew ` <icon> mission control` with no counts.
@@ -65,6 +65,8 @@ Skipped at the owner's word on 2026-12-04.
 - Review round 1 found one should (a test opening Mission Control before its second session
   was read; it now waits for the title bar to count both) and four nits, all fixed: an exit with
   a code or signal shows it in red on the bottom border, as the card's `card::exited` draws it.
+- Review round 2 found no must or should; its two nits were fixed: a one-row tile leaves its
+  note out, which would cover its top label, and this plan's citation of `Headline::age`.
 - Red runs: `tests/mission.rs` (`border`, `note`, `title` with counts) first failed to compile or
   against a stub; the three `note` tests green on the stub went red once the code they cover
   was broken. `tests/app/mission.rs` went red before each wiring: the heavy border, the waiting

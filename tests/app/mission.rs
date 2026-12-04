@@ -552,6 +552,36 @@ fn a_tile_that_exited_with_a_code_shows_it_on_its_bottom_border() {
     assert!(bottom.contains(&note), "{shown}");
 }
 
+#[test]
+fn a_one_row_tile_leaves_its_note_out() {
+    let registry = tempfile::tempdir().unwrap();
+    let mut screen = watching(
+        registry.path(),
+        written(registry.path(), r#"{"status":"waiting"}"#),
+    );
+    screen.press('n');
+    screen.wait_for("◉ ");
+    mission(&mut screen);
+
+    screen.resize(120, 3);
+
+    let waiting = Headline {
+        state: State::Blocked,
+        title: String::new(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    };
+    let note = text(&mission::note(&waiting, None, 200));
+    let shown = screen.draw();
+    let row = shown.lines().nth(1).unwrap_or_default();
+    assert!(
+        row.contains(&label(1, State::Blocked, "acme-home 1")),
+        "{shown}"
+    );
+    assert!(!row.contains(&note), "{shown}");
+}
+
 fn mission(screen: &mut Screen) {
     screen.prefixed('m');
 }
