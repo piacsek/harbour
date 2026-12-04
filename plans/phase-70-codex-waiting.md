@@ -113,6 +113,20 @@ No Codex session was run and nothing under the real `~/.codex` was read or writt
   Codex card wait adds no new element on screen but would change the demo's counts and the tests
   and screenshots that pin them.
 
+## Decided in review round 5
+
+- **A user's own approving hook stays a known limit**: Codex writes a tool's call line before it
+  asks, so a `function_call` or `custom_tool_call` line is never newer than the request and
+  cannot end the wait; the card waits until the tool's output.
+- **A harbour hook line counts with its words quoted** (`"…/harbour" codex-hook`), and only in a
+  group with no `matcher` or a match-all one (`""`, `*`): a group for some tools gets harbour's own.
+- **The moment between the re-read and the rename** stays a known limit: no lock, as Codex takes
+  none.
+- **`codex-hook` still records nothing when draining its input fails** (declined): Codex writes
+  through a pipe, and a pipe read never fails after the bounded read succeeded, so the case is
+  unreachable and no test could show it red.
+- The fragment says the hook is added at each Codex start or resume and Codex asks to trust it.
+
 ## Outcome
 
 - **Parked after review round 3**, the 3-round limit, with round 3's two must findings fixed;
@@ -152,11 +166,13 @@ Skipped at the owner's word on 2026-12-04.
   output (against the stub). Green on their first run, the token count transcript test and the
   look-alike program were made red by breaking `moved_on` and the program match, then restored.
 - `kind: feat` fragment. `toml_edit` added; `nix` gains its `fs` feature for `access`.
-
 - Review round 4: the freeform and MCP tool output tests in `tests/transcript/rollout.rs`, the
   coarse-clock and FIFO tests in `tests/codex_hook/statuses.rs` (the second timing out), and the
   both-failures jump in `tests/app/codex_resume.rs` failed before the fix; the old-file fallback,
   green on its first run, was made red by dropping the fallback, then restored.
+- Review round 5: in `tests/codex_hook/`, the double- and single-quoted hook lines and the group
+  for some tools only failed before the fix; the match-all group, green on its first run, was made
+  red by dropping `*` from the match-all matchers, then restored.
 
 ## Hurdles
 

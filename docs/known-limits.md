@@ -206,10 +206,18 @@ good; a finding on one still counts as must when it shows new impact.
   rollout's working and idle dots. Codex has no hook for a question it asks the user
   (`request_user_input`), so only an approval prompt shows as waiting. A wait ends at the next
   hook or at a rollout line written after it that shows a tool's output or the turn's end
-  (`function_call_output`, `task_complete`, `turn_aborted`), timed by the line's own `timestamp`
-  (when harbour read it for a line without one), so an approved command keeps the dot until it
-  finishes. The status files under `harbour/codex/` are never swept
-  (`plans/phase-70-codex-waiting.md`).
+  (`function_call_output`, `custom_tool_call_output`, `mcp_tool_call_output`, `task_complete`,
+  `turn_aborted`), timed by the line's own `timestamp` (when harbour read it for a line without
+  one), so an approved command keeps the dot until it finishes. The status files under
+  `harbour/codex/` are never swept (`plans/phase-70-codex-waiting.md`).
+- **A tool the user's own hook approves may still show waiting until it finishes**: if another
+  `PermissionRequest` hook approves the call, Codex shows no prompt, yet harbour's hook (if Codex
+  runs it too) marks the card waiting until the tool's output line. The tool's call line comes
+  before the request, so it cannot end the wait; which hooks Codex runs is not checked without
+  running Codex.
+- **A trust Codex writes to `config.toml` while harbour installs its hook can be lost**: harbour
+  reads the file again just before renaming its edit over it, but a write in the moment between
+  that read and the rename is overwritten. Harbour takes no lock, since Codex takes none either.
 - **`docs/details.png` shows no waiting Codex card**: the demo's Claude Code card already shows
   the waiting dot and `permission prompt`, all a waiting Codex card adds. Making the demo's
   Codex card wait would wire the hook into the demo, change its counts and the tests and

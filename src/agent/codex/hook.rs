@@ -185,14 +185,24 @@ fn tables(item: &Item) -> Vec<&dyn TableLike> {
 fn holds_ours(groups: &Item) -> bool {
     tables(groups)
         .into_iter()
+        .filter(|group| matches_every_tool(*group))
         .filter_map(|group| group.get("hooks"))
         .flat_map(tables)
         .filter_map(|entry| entry.get("command").and_then(Item::as_str))
         .any(runs_codex_hook)
 }
 
+fn matches_every_tool(group: &dyn TableLike) -> bool {
+    group
+        .get("matcher")
+        .is_none_or(|matcher| matches!(matcher.as_str(), Some("" | "*")))
+}
+
 fn runs_codex_hook(command: &str) -> bool {
-    let words: Vec<&str> = command.split_whitespace().collect();
+    let words: Vec<&str> = command
+        .split_whitespace()
+        .map(|word| word.trim_matches(|c| c == '"' || c == '\''))
+        .collect();
     words.windows(2).any(|pair| {
         let program = pair[0].rsplit('/').next().unwrap_or_default();
         matches!(program, "harbour" | "harbour-dev") && pair[1] == "codex-hook"

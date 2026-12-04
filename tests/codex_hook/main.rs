@@ -440,6 +440,56 @@ fn a_hook_line_running_another_program_named_like_harbour_does_not_count() {
 }
 
 #[test]
+fn a_hook_line_naming_harbour_in_double_quotes_counts_as_installed() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    let text = users_hooks(r#"\"/opt/acme/bin/harbour\" codex-hook"#);
+    fs::write(&config, &text).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(fs::read_to_string(&config).unwrap(), text);
+}
+
+#[test]
+fn a_hook_line_naming_harbour_in_single_quotes_counts_as_installed() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    let text = users_hooks("'/opt/acme/bin/harbour' 'codex-hook'");
+    fs::write(&config, &text).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(fs::read_to_string(&config).unwrap(), text);
+}
+
+#[test]
+fn a_hook_line_for_some_tools_only_does_not_count() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(&config, matched_hooks("Bash")).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(
+        command_of(&parsed(&config), "PermissionRequest"),
+        Some(hook::COMMAND)
+    );
+}
+
+#[test]
+fn a_hook_line_matching_every_tool_counts_as_installed() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    let text = matched_hooks("*");
+    fs::write(&config, &text).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(fs::read_to_string(&config).unwrap(), text);
+}
+
+#[test]
 fn a_read_only_file_is_refused_and_left_whole() {
     let home = tempfile::tempdir().unwrap();
     let config = home.path().join("config.toml");
@@ -511,6 +561,13 @@ fn command_of<'a>(table: &'a toml::Table, event: &str) -> Option<&'a str> {
         .flatten()
         .filter_map(|entry| entry["command"].as_str())
         .find(|command| *command == hook::COMMAND)
+}
+
+fn matched_hooks(matcher: &str) -> String {
+    users_hooks("harbour codex-hook").replace(
+        "]]\n[[hooks.",
+        &format!("]]\nmatcher = \"{matcher}\"\n[[hooks."),
+    )
 }
 
 fn users_hooks(command: &str) -> String {
