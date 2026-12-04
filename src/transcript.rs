@@ -56,6 +56,7 @@ pub struct Transcript {
     born: Option<SystemTime>,
     alone: bool,
     turn: Option<(Status, SystemTime)>,
+    moved_on: Option<SystemTime>,
     settled: u64,
     resumed: bool,
 }
@@ -104,6 +105,7 @@ impl Transcript {
             born: None,
             alone: true,
             turn: None,
+            moved_on: None,
             settled: 0,
             resumed: false,
         }
@@ -180,6 +182,10 @@ impl Transcript {
 
     pub fn session_id(&self) -> &str {
         &self.session_id
+    }
+
+    pub fn moved_on(&self) -> Option<SystemTime> {
+        self.moved_on
     }
 
     pub fn existing(projects: &Path) -> Option<HashSet<String>> {
@@ -304,6 +310,7 @@ impl Transcript {
         if self.agent == Agent::Codex {
             self.facts = Facts::default();
             self.turn = None;
+            self.moved_on = None;
         }
     }
 
@@ -424,6 +431,11 @@ impl Transcript {
 
     fn learn(&mut self, fields: &Map<String, Value>, ends_at: u64) {
         if self.agent == Agent::Codex {
+            if ends_at > self.settled
+                && let Some(at) = rollout::moved_on(fields)
+            {
+                self.moved_on = self.moved_on.max(Some(at));
+            }
             if let Some(status) = rollout::learn(&mut self.facts, fields)
                 && ends_at > self.settled
                 && self.turn.is_none_or(|(was, _)| was != status)

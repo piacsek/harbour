@@ -1,9 +1,13 @@
-use std::io::IsTerminal;
+use std::io::{IsTerminal, Read};
 use std::process::ExitCode;
 
+use harbour::agent::Agent;
+use harbour::agent::codex::hook;
 use harbour::changelog::CHANGELOG;
 use harbour::config::Config;
-use harbour::{handoff, log, state, summary};
+use harbour::{handoff, log, state, summary, tui};
+
+const HOOK_INPUT: u64 = 16 * 1024 * 1024;
 
 const USAGE: &str = "harbour: Harbour: where shipping begins
 
@@ -129,15 +133,19 @@ fn main() -> ExitCode {
             print_status();
             ExitCode::SUCCESS
         }
+        [Some("codex-hook"), ..] => {
+            codex_hook();
+            ExitCode::SUCCESS
+        }
         [Some("log")] => print_log(),
         [Some("config")] => print_config(),
         [Some("edit"), Some("--"), file] if file != Some("") => edit(&args[2]),
         [Some("edit"), file] if !matches!(file, Some("--" | "")) => edit(&args[1]),
         [] if on_a_terminal() => match Config::from_env() {
-            Ok(config) => shown(harbour::tui::run(config)),
+            Ok(config) => shown(tui::run(config)),
             Err(refusal) => refused(&refusal),
         },
-        [Some("--demo")] if on_a_terminal() => shown(harbour::tui::demo()),
+        [Some("--demo")] if on_a_terminal() => shown(tui::demo()),
         _ => {
             eprintln!("{USAGE}");
             ExitCode::FAILURE
@@ -155,15 +163,50 @@ fn print_status() {
     }
 }
 
+fn codex_hook() {
+    let mut stdin = std::io::stdin().lock();
+    let mut input = Vec::new();
+    let read = (&mut stdin).take(HOOK_INPUT).read_to_end(&mut input);
+    let drained = std::io::copy(&mut stdin, &mut std::io::sink());
+    if read.is_err() || drained.is_err() {
+        return;
+    }
+    if let Some(dir) = summary::directory_from_env() {
+        hook::record(&hook::statuses(&dir), &input);
+    }
+}
+
 fn print_config() -> ExitCode {
     match Config::from_env() {
         Ok(config) => {
             for line in config.report().lines() {
                 println!("{}", escaped(line));
             }
+            if tui::on_path(&config)
+                .iter()
+                .any(|(agent, _)| *agent == Agent::Codex)
+            {
+                print_codex_hook(&config);
+            }
             ExitCode::SUCCESS
         }
         Err(refusal) => refused(&refusal),
+    }
+}
+
+fn print_codex_hook(config: &Config) {
+    let Some(file) = hook::config_from_env() else {
+        println!("{}", escaped(hook::RELATIVE_HOME));
+        return;
+    };
+    match hook::version_known(&config.command_for(Agent::Codex)) {
+        None => println!("{}", escaped(hook::VERSION_UNKNOWN)),
+        Some(false) => println!("{}", escaped(hook::NOT_SUPPORTED)),
+        Some(true) => {
+            if let Err(failure) = hook::check(&file) {
+                println!("{}", escaped(&hook::not_installed(&failure)));
+            }
+        }
     }
 }
 

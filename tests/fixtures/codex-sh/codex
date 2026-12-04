@@ -1,0 +1,16 @@
+#!/bin/sh
+if [ "$1" = --version ]; then
+  if [ -n "$ACME_VERSION_HANG_ONCE" ] && [ ! -e "$ACME_VERSION_HANG_ONCE" ]; then
+    : > "$ACME_VERSION_HANG_ONCE"
+    exec sleep 600
+  fi
+  if [ -n "$ACME_VERSION_LOG" ]; then
+    echo asked >> "$ACME_VERSION_LOG"
+  fi
+  if [ -n "$ACME_VERSION_NOT_UTF8" ]; then
+    printf '\377 '
+  fi
+  echo "codex-cli ${ACME_CODEX_VERSION:-0.156.1}"
+  exit 0
+fi
+exec /bin/sh "$@"

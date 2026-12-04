@@ -24,6 +24,7 @@ use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::low_level::{emulate_default_handler, signal_name};
 
 use crate::agent::Agent;
+use crate::agent::codex::hook;
 use crate::app::App;
 use crate::config::{Config, Source};
 use crate::cursor::Shape;
@@ -91,6 +92,9 @@ pub fn run(config: Config) -> io::Result<()> {
     }
     if let Some(dir) = codex_sessions() {
         app = app.with_rollouts(dir);
+    }
+    if let (Some(config), Some(state)) = (hook::config_from_env(), summary::directory_from_env()) {
+        app = app.with_codex_hooks(config, hook::statuses(&state));
     }
     if config.names_sessions() {
         app = app.naming_sessions();
@@ -402,7 +406,7 @@ fn codex_sessions() -> Option<std::path::PathBuf> {
         .and_then(|dir| std::path::absolute(agent.transcripts(&dir)).ok())
 }
 
-fn on_path(config: &Config) -> Vec<(Agent, Vec<String>)> {
+pub fn on_path(config: &Config) -> Vec<(Agent, Vec<String>)> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let opened = std::env::current_dir().unwrap_or_default();
     [Agent::ClaudeCode, Agent::Codex]

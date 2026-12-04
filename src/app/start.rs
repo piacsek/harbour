@@ -30,6 +30,7 @@ impl App {
         if let Some(transcript) = &transcript {
             command.extend(claude::start_arguments(transcript.session_id()));
         }
+        let hook_failure = self.install_codex_hook(agent);
         match Session::start(
             self.transport,
             Role::Agent,
@@ -39,7 +40,7 @@ impl App {
             self.pane.width,
         ) {
             Ok(session) => {
-                self.failed = None;
+                self.failed = self.told_codex(hook_failure);
                 self.started += 1;
                 self.named += 1;
                 self.sessions.push(Entry {

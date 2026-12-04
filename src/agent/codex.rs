@@ -1,5 +1,7 @@
 use std::path::Path;
 
+pub mod hook;
+
 const IMAGES: [&str; 2] = ["-i", "--image"];
 
 const TAKES_A_VALUE: [&str; 18] = [

@@ -79,6 +79,13 @@ impl App {
         self
     }
 
+    pub(super) fn runs_agent(&self, agent: Agent) -> bool {
+        self.new_session
+            .agents
+            .iter()
+            .any(|(each, _)| *each == agent)
+    }
+
     pub(super) fn command_of(&self, agent: Agent) -> Vec<String> {
         match self
             .new_session
