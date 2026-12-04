@@ -6,6 +6,7 @@ use harbour::app::App;
 use harbour::card::Ended;
 use harbour::facts::Colors;
 use harbour::handoff::Verb;
+use harbour::keymap::Keymap;
 use harbour::mission;
 use harbour::state::{Counts, State};
 use harbour::zoom::Headline;
@@ -117,7 +118,7 @@ fn the_prefix_then_m_with_no_session_does_nothing() {
 }
 
 #[test]
-fn enter_opens_the_selected_tiles_session_focused() {
+fn enter_zooms_the_selected_tile_and_typing_reaches_its_session() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = sessions(scratch.path(), 3);
@@ -127,9 +128,9 @@ fn enter_opens_the_selected_tiles_session_focused() {
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
     screen.type_text("hi\r");
 
-    let shown = screen.wait_for("acme agent 1 got:");
+    let shown = screen.wait_for("acme agent 1 got: hi");
     assert!(shown.contains("acme agent 1 got: hi"), "{shown}");
-    assert_eq!(corners(&shown), 2, "{shown}");
+    assert!(shown.starts_with(&heading()), "{shown}");
 }
 
 #[test]
@@ -338,10 +339,10 @@ fn the_selected_tile_follows_its_card_through_a_regroup() {
         in_order(shown, &["acme-one 1", "acme-three 3", "acme-two 2"])
     });
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
-    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
 
     let shown = screen.draw();
-    assert!(shown.contains("▌ · acme-three 3"), "{shown}");
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(last.contains(&zoomed_footer("acme-three 3")), "{shown}");
 }
 
 #[test]
@@ -412,10 +413,10 @@ fn a_selected_card_regrouped_past_the_ninth_tile_hands_the_selection_to_the_firs
         in_order(shown, &["acme-one 1", "acme-three 11", "acme-two 2"])
     });
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
-    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
 
     let shown = screen.draw();
-    assert!(shown.contains("▌ · acme-one 1"), "{shown}");
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(last.contains(&zoomed_footer("acme-one 1")), "{shown}");
 }
 
 #[test]
@@ -586,7 +587,7 @@ pub(crate) fn mission(screen: &mut Screen) {
     screen.prefixed('m');
 }
 
-fn sessions(scratch: &Path, count: usize) -> Screen {
+pub(crate) fn sessions(scratch: &Path, count: usize) -> Screen {
     let mut screen = Screen::new(lined_agent(scratch));
     for n in 1..=count {
         screen.press('n');
@@ -607,6 +608,10 @@ fn lined_agent(scratch: &Path) -> Vec<String> {
 
 fn heading() -> String {
     text(&mission::title(false, Color::Cyan, Counts::default(), 120))
+}
+
+fn zoomed_footer(title: &str) -> String {
+    text(&mission::zoom_footer(title, &Keymap::default(), 120))
 }
 
 fn footer() -> String {

@@ -74,9 +74,10 @@ impl App {
         if let Some(summary) = &mut self.summary {
             summary.publish(counts);
         }
-        if self.draw_mission(frame, now, counts, &notes) {
+        self.size_mission(frame.area());
+        if let Some(cursor) = self.draw_mission(frame, now, counts, &notes) {
             self.shown_pane = pane;
-            (self.cursor, self.shape) = (None, 0);
+            (self.cursor, self.shape) = cursor;
             return;
         }
         let title = state::sidebar_title(

@@ -1,0 +1,178 @@
+use crossterm::event::{KeyCode, KeyModifiers};
+use harbour::keymap::Keymap;
+use harbour::mission::{strip, zoom_areas, zoom_footer};
+use harbour::state::State;
+use harbour::zoom::Headline;
+use ratatui::layout::{Position, Rect};
+use ratatui::widgets::Block;
+
+use crate::mission::{label, mission, sessions, text};
+use crate::remembering::{ID, Scratch, TITLE};
+use crate::{Screen, needs_a_terminal, raw_reader, script, settled, sized_agent};
+
+#[test]
+fn enter_zooms_the_selected_tile_with_the_strip_and_its_footer_below() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+    screen.press('2');
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    let shown = screen.draw();
+    let rows: Vec<&str> = shown.lines().collect();
+    assert!(
+        rows[1].contains(&label(2, State::Unknown, "acme-home 2")),
+        "{shown}"
+    );
+    assert!(rows[18].starts_with(&chips(3, 1)), "{shown}");
+    assert!(rows[19].contains(&footer("acme-home 2")), "{shown}");
+    assert!(!rows[1].contains("acme-home 1"), "{shown}");
+}
+
+#[test]
+fn z_zooms_the_selected_tile_too() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 2);
+    mission(&mut screen);
+
+    screen.press('z');
+
+    let shown = screen.draw();
+    let strip_row = shown.lines().nth(18).unwrap_or_default();
+    assert!(strip_row.starts_with(&chips(2, 1)), "{shown}");
+}
+
+#[test]
+fn the_zoomed_session_is_resized_to_the_tiles_inside() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = Screen::new(sized_agent(scratch.path()));
+    screen.press('n');
+    screen.wait_for("acme agent 1");
+    mission(&mut screen);
+
+    screen.press('z');
+
+    let inside = inside();
+    let size = format!("size:{} {}", inside.height, inside.width);
+    let shown = screen.wait_for(&size);
+    assert!(shown.contains(&size), "{shown}");
+}
+
+#[test]
+fn the_terminal_cursor_sits_on_the_zoomed_sessions_cursor_cell() {
+    let mut screen = Screen::new(script(
+        "printf '\\033[3;5Hacme agent placed'; exec sleep 600",
+    ));
+    screen.press('n');
+    screen.wait_for("acme agent placed");
+    mission(&mut screen);
+
+    screen.press('z');
+    screen.wait_for("acme agent placed");
+
+    let inside = inside();
+    assert_eq!(
+        screen.cursor(),
+        Some(Position::new(inside.x + 21, inside.y + 2))
+    );
+}
+
+#[test]
+fn no_session_but_the_zoomed_one_is_resized() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = Screen::new(sized_agent(scratch.path()));
+    screen.press('n');
+    screen.wait_for("acme agent 1");
+    screen.press('n');
+    screen.wait_for("acme agent 2");
+    mission(&mut screen);
+    screen.press('1');
+
+    screen.press('z');
+
+    let inside = inside();
+    let size = format!("size:{} {}", inside.height, inside.width);
+    screen.wait_for(&size);
+    let shown = settled(&mut screen, |shown| shown.matches("size:").count() > 1);
+    assert_eq!(shown.matches("size:").count(), 1, "{shown}");
+}
+
+#[test]
+fn escape_goes_to_the_zoomed_session() {
+    let mut screen = Screen::new(raw_reader(1));
+    screen.press('n');
+    screen.wait_for("acme agent ready");
+    mission(&mut screen);
+    screen.press('z');
+
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+
+    let shown = screen.wait_for("acme agent read: 1b");
+    assert!(shown.contains("acme agent read: 1b"), "{shown}");
+    assert!(shown.starts_with(&heading()), "{shown}");
+}
+
+#[test]
+fn a_paste_goes_to_the_zoomed_session() {
+    let mut screen = Screen::new(raw_reader(2));
+    screen.press('n');
+    screen.wait_for("acme agent ready");
+    mission(&mut screen);
+    screen.press('z');
+
+    screen.app.paste("ab");
+
+    let shown = screen.wait_for("acme agent read: 61 62");
+    assert!(shown.contains("acme agent read: 61 62"), "{shown}");
+}
+
+#[test]
+fn enter_on_a_zoomed_stopped_card_leaves_and_resumes_it() {
+    let scratch = Scratch::new();
+    scratch.remember(ID, TITLE, 0);
+    scratch.transcript(ID, r#"{"type":"user","message":{}}"#);
+    let mut screen = scratch.watching(script("echo \"acme agent resumed\"; exec sleep 600"));
+    screen.wait_for(TITLE);
+    mission(&mut screen);
+    screen.press('z');
+    screen.wait_for("Stopped.");
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    let shown = screen.wait_for("acme agent resumed");
+    assert!(!shown.starts_with(&heading()), "{shown}");
+}
+
+fn inside() -> Rect {
+    let (tile, _) = zoom_areas(Rect::new(0, 1, 120, 18));
+    Block::bordered().inner(tile)
+}
+
+fn chips(count: usize, zoomed: usize) -> String {
+    let headlines: Vec<Headline> = (1..=count)
+        .map(|n| Headline {
+            state: State::Unknown,
+            title: format!("acme-home {n}"),
+            repository: String::new(),
+            branch: None,
+            age: None,
+        })
+        .collect();
+    text(&strip(&headlines, zoomed, 120))
+}
+
+fn footer(title: &str) -> String {
+    text(&zoom_footer(title, &Keymap::default(), 120))
+}
+
+fn heading() -> String {
+    text(&harbour::mission::title(
+        false,
+        ratatui::style::Color::Cyan,
+        harbour::state::Counts::default(),
+        120,
+    ))
+}

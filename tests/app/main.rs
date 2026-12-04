@@ -33,6 +33,7 @@ mod logging_lives;
 mod marks;
 mod mission;
 mod mission_order;
+mod mission_zoom;
 mod moving;
 mod navigating;
 mod nearest;
