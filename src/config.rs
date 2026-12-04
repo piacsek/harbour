@@ -75,6 +75,7 @@ pub struct Config {
     sidebar_width: Setting<Option<u16>>,
     accent: Setting<Color>,
     nerd_font: Setting<bool>,
+    hints: Setting<bool>,
     claude_icon: Setting<ClaudeIcon>,
     prefix: Setting<char>,
     tidy_after: Setting<Option<Duration>>,
@@ -94,6 +95,7 @@ struct Written {
     sidebar_width: Option<Spanned<Value>>,
     accent: Option<Spanned<Value>>,
     nerd_font: Option<Spanned<Value>>,
+    hints: Option<Spanned<Value>>,
     claude_icon: Option<Spanned<Value>>,
     prefix: Option<Spanned<Value>>,
     tidy_after: Option<Spanned<Value>>,
@@ -215,6 +217,9 @@ impl Config {
             nerd_font: reader
                 .boolean("nerd_font", written.nerd_font)?
                 .map_or_else(|| default(false), from_file),
+            hints: reader
+                .boolean("hints", written.hints)?
+                .map_or_else(|| default(true), from_file),
             claude_icon: reader
                 .claude_icon(written.claude_icon)?
                 .map_or_else(|| default(ClaudeIcon::Sparkle), from_file),
@@ -282,6 +287,10 @@ impl Config {
 
     pub fn nerd_font(&self) -> &Setting<bool> {
         &self.nerd_font
+    }
+
+    pub fn hints(&self) -> &Setting<bool> {
+        &self.hints
     }
 
     pub fn keymap(&self) -> Keymap {

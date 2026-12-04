@@ -11,7 +11,7 @@ use crate::transcript::Facts;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 
-const HEIGHT: usize = 4;
+pub const HEIGHT: usize = 4;
 const STEP: usize = HEIGHT + 1;
 const INDENT: &str = "  ";
 

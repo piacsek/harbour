@@ -98,6 +98,8 @@ fn without_a_file_every_setting_is_its_default() {
     assert_eq!(config.accent().source, Source::Default);
     assert!(!config.nerd_font().value);
     assert_eq!(config.nerd_font().source, Source::Default);
+    assert!(config.hints().value);
+    assert_eq!(config.hints().source, Source::Default);
 }
 
 #[test]
@@ -216,6 +218,17 @@ fn the_file_turns_the_nerd_font_on() {
 
     assert!(config.nerd_font().value);
     assert_eq!(config.nerd_font().source, Source::File);
+}
+
+#[test]
+fn the_file_turns_the_hints_off() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "hints = false\n");
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert!(!config.hints().value);
+    assert_eq!(config.hints().source, Source::File);
 }
 
 #[test]
