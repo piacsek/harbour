@@ -307,8 +307,8 @@ impl App {
         if let Some(at) = self.draw_rename(frame) {
             cursor = (Some(at), 0);
         }
-        if self.helping {
-            self.draw_help(frame);
+        if let Some(query) = &self.helping {
+            self.draw_help(frame, query);
             cursor = (None, 0);
         }
         if self.draw_changelog(frame) {
@@ -369,10 +369,20 @@ impl App {
         ]))
     }
 
-    fn draw_help(&self, frame: &mut Frame) {
+    fn draw_help(&self, frame: &mut Frame, query: &str) {
         let area = frame.area();
-        let lines = help::lines(&self.keymap, self.accent, usize::from(area.width));
-        let width = help::width(&lines);
+        let whole = help::lines(&self.keymap, self.accent, usize::from(area.width));
+        let width = help::width(&whole);
+        let lines = if query.is_empty() {
+            whole
+        } else {
+            help::found(
+                &self.keymap,
+                self.accent,
+                width.min(usize::from(area.width)),
+                query,
+            )
+        };
         let height = lines.len() + 2;
         let shown = area.centered(
             Constraint::Length(u16::try_from(width).unwrap_or(u16::MAX).min(area.width)),
@@ -380,7 +390,11 @@ impl App {
         );
         let inner = usize::from(shown.width.saturating_sub(2));
         let prefix = help::prefix_title(&self.keymap, self.accent);
-        let footer = help::footer(&self.keymap);
+        let footer = if query.is_empty() {
+            help::footer(&self.keymap)
+        } else {
+            help::search_footer(query, inner)
+        };
         let mut block = Block::bordered()
             .border_type(BorderType::Rounded)
             .title(help::TITLE);

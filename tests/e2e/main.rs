@@ -21,6 +21,7 @@ mod cursor;
 mod edit;
 mod editor;
 mod finding;
+mod help;
 mod keys;
 mod log;
 mod mission;
