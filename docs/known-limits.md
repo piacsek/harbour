@@ -200,3 +200,4 @@ good; a finding on one still counts as must when it shows new impact.
 - **A session that exits while Mission Control zooms it keeps the zoomed size**: an exited
   session's screen is never resized again (phase 27, so its last screen is not cut), so it is
   clipped to the pane when drawn there (`plans/phase-67-mission-zoom.md`).
+- Mission Control finds Claude Code's input box from the screen's content; when Claude Code changes its layout, tiles fall back to the screen's last rows.

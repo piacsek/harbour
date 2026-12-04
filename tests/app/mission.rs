@@ -1,6 +1,7 @@
 use std::fs;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use harbour::agent::Agent;
 use harbour::app::App;
 use harbour::card::Ended;
 use harbour::handoff::Verb;
@@ -23,6 +24,59 @@ use crate::{
     Screen, heading, in_order, label, mission, mission_footer, needs_a_terminal, pane_corner,
     raw_reader, script, sessions, settled, sized_agent, text, zoomed_footer,
 };
+
+const ANSWER: &str = "acme answer: the retry waits on its clock";
+const BOX_PROMPT: &str = "> acme prompt";
+const BOX_STATUS: &str = "? for acme shortcuts";
+const BOXED: &str = "printf '\\n\\n╭───────────────────╮\\n│ > acme prompt     │\\n\\
+                     ╰───────────────────╯\\n  ? for acme shortcuts\\033[1;1H\\
+                     acme answer: the retry waits on its clock'; exec sleep 600";
+
+#[test]
+fn a_claude_code_tile_ends_above_its_input_box() {
+    let mut screen = Screen::new(script(BOXED));
+    screen.press('n');
+    screen.wait_for(BOX_PROMPT);
+
+    mission(&mut screen);
+
+    let shown = screen.wait_for_all(&[&mission_footer(), ANSWER]);
+    assert!(shown.contains(ANSWER), "{shown}");
+    assert!(!shown.contains(BOX_PROMPT), "{shown}");
+    assert!(!shown.contains(BOX_STATUS), "{shown}");
+}
+
+#[test]
+fn a_codex_tile_keeps_the_screens_last_rows_whatever_they_draw() {
+    let codex = tempfile::tempdir().unwrap();
+    let app = App::new(script(BOXED))
+        .with_agent(Agent::Codex)
+        .with_rollouts(codex.path().join("sessions"));
+    let mut screen = Screen::of(app);
+    screen.press('n');
+    screen.wait_for(BOX_PROMPT);
+
+    mission(&mut screen);
+
+    let shown = screen.wait_for_all(&[&mission_footer(), ANSWER, BOX_PROMPT, BOX_STATUS]);
+    assert!(shown.contains(BOX_PROMPT), "{shown}");
+    assert!(shown.contains(BOX_STATUS), "{shown}");
+}
+
+#[test]
+fn a_zoomed_claude_code_tile_shows_its_input_box() {
+    let mut screen = Screen::new(script(BOXED));
+    screen.press('n');
+    screen.wait_for(BOX_PROMPT);
+    mission(&mut screen);
+    screen.wait_for(ANSWER);
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    let shown = screen.wait_for_all(&[&zoomed_footer("acme-home 1"), ANSWER, BOX_PROMPT]);
+    assert!(shown.contains(BOX_PROMPT), "{shown}");
+    assert!(shown.contains(BOX_STATUS), "{shown}");
+}
 
 #[test]
 fn the_prefix_then_m_shows_a_tile_for_every_session_in_place_of_the_sidebar() {

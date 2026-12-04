@@ -255,3 +255,19 @@ pub fn zoom_footer(title: &str, keymap: &Keymap, room: usize) -> Line<'static> {
         .unwrap_or_else(|| fit(&hints[0], room));
     Line::styled(shown, Modifier::DIM)
 }
+
+pub fn input_box(rows: &[String]) -> Option<usize> {
+    rows.windows(2)
+        .rposition(|pair| top_border(&pair[0]) && prompt(&pair[1]))
+}
+
+fn top_border(row: &str) -> bool {
+    let row = row.trim();
+    row.starts_with('╭') || (!row.is_empty() && row.chars().all(|c| c == '─'))
+}
+
+fn prompt(row: &str) -> bool {
+    let row = row.trim();
+    let row = row.strip_prefix('│').unwrap_or(row).trim_start();
+    row.starts_with('>') || row.starts_with('❯')
+}
