@@ -3,6 +3,7 @@ use harbour::app::{App, UNFOCUSED_BORDER};
 use harbour::editor::Program;
 use ratatui::style::Modifier;
 
+use crate::sidebar_name;
 use crate::{
     Screen, in_order, needs_a_terminal, reading_agent, script, shows_titled, sidebar_title,
     vertical,
@@ -199,7 +200,11 @@ fn a_session_with_an_editor_keeps_its_card_and_counts_once() {
 
     let shown = screen.draw();
 
-    assert_eq!(sidebar_title(&shown), " sessions · 1 ", "{shown}");
+    assert_eq!(
+        sidebar_title(&shown),
+        format!(" {} · 1 ", sidebar_name()),
+        "{shown}"
+    );
     assert_eq!(shown.matches("acme-home 1").count(), 1, "{shown}");
     assert_eq!(card_text(&shown), "acme-home", "{shown}");
 }

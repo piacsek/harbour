@@ -6,11 +6,14 @@ use std::time::{Duration, Instant};
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
 use harbour::editor::Program;
+use harbour::icons;
 use harbour::picker::Picker;
+use harbour::state::{Counts, sidebar_title as named};
 use harbour::summary::Summary;
 use ratatui::buffer::Cell;
 use ratatui::style::{Color, Modifier};
 
+use crate::sidebar_name;
 use crate::{Screen, below, directory, needs_a_terminal, script, sidebar_title};
 
 use crate::deadline;
@@ -262,10 +265,11 @@ fn the_sidebar_title_counts_the_sessions_by_dot() {
         screen.wait_for(&format!("acme agent {status}"));
     }
 
-    let shown = screen.wait_for(" sessions ● 1 ◉ 1 ○ 1 · 1 ");
-    assert!(shown.contains(" sessions ● 1 ◉ 1 ○ 1 · 1 "), "{shown}");
-    assert_eq!(screen.cell(11, 0).fg, Color::Yellow);
-    assert_eq!(screen.cell(15, 0).fg, Color::Red);
+    let counted = format!(" {} ● 1 ◉ 1 ○ 1 · 1 ", sidebar_name());
+    let shown = screen.wait_for(&counted);
+    assert!(shown.contains(&counted), "{shown}");
+    assert_eq!(screen.cell(12, 0).fg, Color::Yellow);
+    assert_eq!(screen.cell(16, 0).fg, Color::Red);
 }
 
 #[test]
@@ -285,19 +289,51 @@ fn the_narrowest_sidebar_keeps_every_count_in_the_title_even_past_nine() {
         wait_for_files(registry.path(), started + 1, 5 * deadline());
     }
 
-    let shown = screen.wait_for("●10 ◉1 ○1 ");
-    assert_eq!(sidebar_title(&shown), " ●10 ◉1 ○1 ", "{shown}");
+    let counts = Counts {
+        working: 10,
+        blocked: 1,
+        idle: 1,
+        ..Counts::default()
+    };
+    let shown = screen.wait_for(&titled(counts, 18));
+    assert_eq!(sidebar_title(&shown), titled(counts, 18), "{shown}");
 }
 
 #[test]
-fn a_wide_sidebar_names_the_sessions_in_the_title() {
+fn a_wide_sidebar_names_harbour_in_the_title() {
     let registry = tempfile::tempdir().unwrap();
     let mut screen = watching(registry.path(), registered(registry.path(), "busy"));
     screen.resize(120, 20);
 
     let shown = screen.draw();
 
-    assert_eq!(sidebar_title(&shown), " sessions ", "{shown}");
+    assert_eq!(
+        sidebar_title(&shown),
+        titled(Counts::default(), 38),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_sidebar_titles_icon_is_in_the_accent() {
+    let registry = tempfile::tempdir().unwrap();
+    let mut screen =
+        showing(App::new(registered(registry.path(), "busy")).with_accent(Color::Magenta));
+
+    screen.draw();
+
+    assert_eq!(screen.cell(2, 0).symbol(), "≈");
+    assert_eq!(screen.cell(2, 0).fg, Color::Magenta);
+}
+
+#[test]
+fn the_sidebar_title_draws_the_anchor_with_nerd_font_on() {
+    let registry = tempfile::tempdir().unwrap();
+    let mut screen = showing(App::new(registered(registry.path(), "busy")).with_nerd_font());
+
+    screen.draw();
+
+    assert_eq!(screen.cell(2, 0).symbol(), icons::ANCHOR);
 }
 
 #[test]
@@ -339,13 +375,17 @@ fn a_short_waiting_reason_shows_whole() {
 }
 
 #[test]
-fn with_no_session_the_title_names_the_sessions_alone() {
+fn with_no_session_the_title_names_harbour_alone() {
     let registry = tempfile::tempdir().unwrap();
     let mut screen = watching(registry.path(), registered(registry.path(), "busy"));
 
     let shown = screen.draw();
 
-    assert_eq!(sidebar_title(&shown), " sessions ", "{shown}");
+    assert_eq!(
+        sidebar_title(&shown),
+        titled(Counts::default(), 38),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -557,4 +597,12 @@ fn wait_for_files(registry: &Path, count: usize, patience: Duration) {
         );
         sleep(Duration::from_millis(20));
     }
+}
+
+fn titled(counts: Counts, room: usize) -> String {
+    named(counts, room, false, Color::Cyan)
+        .spans
+        .iter()
+        .map(|span| span.content.as_ref())
+        .collect()
 }

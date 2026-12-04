@@ -6,6 +6,7 @@ use harbour::memory::{Memory, Remembered};
 use harbour::tui::SESSION_COMMAND;
 
 use super::{AGENT, Server, in_order};
+use crate::sidebar_name;
 
 const RESUMABLE_AGENT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -225,11 +226,12 @@ fn the_demo_shows_a_stopped_session_it_remembers() {
 
     server.run(home.path(), &[], &["--demo"]);
 
+    let counted = format!(" {} ● 1 ◉ 1 ○ 2 · 1 ", sidebar_name());
     let rows = [
         "○ acme-docs cleanup",
         "stopped",
         "acme-docs · main",
-        " sessions ● 1 ◉ 1 ○ 2 · 1 ",
+        counted.as_str(),
     ];
     let screen = server.wait_for_screen_all(&rows);
     assert!(screen.contains(rows[0]), "{screen}");

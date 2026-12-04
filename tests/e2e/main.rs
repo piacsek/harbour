@@ -8,7 +8,8 @@ use harbour::facts::Kind;
 use harbour::tui::{DIR_PICKER, EDITOR, SESSION_COMMAND};
 
 use borders::{
-    corner, focused_at, focused_corner, focused_on, pane_corner, unfocused_at, vertical,
+    corner, focused_at, focused_corner, focused_on, pane_corner, sidebar_name, unfocused_at,
+    vertical,
 };
 
 mod borders;
@@ -336,8 +337,9 @@ fn the_demo_shows_a_made_up_session_in_each_state() {
 
     let working = activity(&[(Kind::Subagents, "2"), (Kind::Tasks, "3/7")]);
     let finished = activity(&[(Kind::TasksDone, "4/4")]);
+    let counted = format!(" {} ● 1 ◉ 1 ○ 2 · 1 ", sidebar_name());
     let rows = [
-        " sessions ● 1 ◉ 1 ○ 2 · 1 ",
+        counted.as_str(),
         "● Fix the flaky retry test",
         "fix-retry · #128",
         working.as_str(),

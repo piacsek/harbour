@@ -8,6 +8,7 @@ use tempfile::TempDir;
 use super::edit::{handed, source_file};
 use super::nvim_on_path::{is_executable, real_nvim};
 use super::{AGENT, Server, focused_on, in_order, tools, vertical};
+use crate::sidebar_name;
 
 const CLEAN_NVIM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/nvim/nvim");
 const WAITING: &str = "harbour: Neovim is waiting for a key; answer it and try again\n";
@@ -351,9 +352,9 @@ impl Neovim {
         self.server.send_bytes(SIDEBAR_CLICK);
         self.server.send_bytes(SIDEBAR_RELEASE);
         let focused = self.server.wait_until("focus on the sidebar", |screen| {
-            focused_on(screen, "sessions")
+            focused_on(screen, &sidebar_name())
         });
-        assert!(focused_on(&focused, "sessions"), "{focused}");
+        assert!(focused_on(&focused, &sidebar_name()), "{focused}");
         self.server.send_keys(&["x"]);
         self.server.wait_for_screen(question)
     }

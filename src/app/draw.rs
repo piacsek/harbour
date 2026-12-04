@@ -71,7 +71,12 @@ impl App {
         if let Some(summary) = &mut self.summary {
             summary.publish(counts);
         }
-        let title = state::title(counts, usize::from(sidebar.width.saturating_sub(2)));
+        let title = state::sidebar_title(
+            counts,
+            usize::from(sidebar.width.saturating_sub(2)),
+            self.nerd_font,
+            self.accent,
+        );
         let mut sidebar_block = bordered(!self.pane_focused, self.accent).title(title);
         let room = sidebar.width.saturating_sub(2);
         let sidebar_mark = if pane.is_empty() {
