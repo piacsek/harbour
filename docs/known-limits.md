@@ -174,3 +174,12 @@ good; a finding on one still counts as must when it shows new impact.
 - **Ctrl+z never reaches any program harbour runs**, nor do Ctrl+Shift+z and Ctrl+Alt+z, in
   every form: an editor where Ctrl+z is undo (micro, or a Neovim mapping) loses it, an editor's
   Ctrl+Shift+z redo is lost as well, and a C-z prefix sent with `send_prefix` sends nothing (`src/keys.rs`).
+- **The help shows two columns from 79 columns; narrower, it is one column clipped at the
+  bottom** (on 24 rows its last groups and the legend do not show), its legend line cut below 74
+  columns and its key rows only below about 42 (`plans/phase-58-help-overlay.md`).
+- **The help draws `n`, `x` and `X` as keys pressed alone**, with no note that they also work
+  after the prefix from a focused pane, as in the owner's mock-up
+  (`plans/phase-58-help-overlay.md`).
+- **The help tells keys after the prefix from keys pressed alone by the accent colour only**, so
+  an accent close to the default foreground (white) or a monochrome terminal shows them alike
+  (`plans/phase-58-help-overlay.md`).

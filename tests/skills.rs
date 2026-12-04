@@ -127,6 +127,12 @@ fn the_review_skill_sends_no_prefixed_key_of_the_help_without_the_prefix() {
 }
 
 #[test]
+fn the_review_skill_opens_the_help() {
+    let (prefixed, _) = after_the_prefix(&review_keys());
+    assert!(prefixed.contains(&"?".to_string()), "{prefixed:?}");
+}
+
+#[test]
 fn the_review_skill_ends_by_quitting_and_answering_yes() {
     let keys = review_keys();
     let last = keys.len() - 1;
@@ -245,24 +251,17 @@ fn keys(sent: &[&str]) -> Vec<String> {
 }
 
 fn prefixed_keys() -> Vec<String> {
-    KEYS.iter()
-        .filter_map(|(keys, _)| keys.strip_prefix("C-/ "))
+    help_keys()
+        .filter_map(|keys| keys.strip_prefix("C-/ "))
         .flat_map(|keys| keys.split(' '))
         .flat_map(|keys| {
             if keys == "C-/" {
                 return vec![PREFIX.to_string()];
             }
-            if let Some(rest) = keys.strip_prefix("C-//") {
-                return std::iter::once(PREFIX.to_string())
-                    .chain(rest.chars().map(String::from))
-                    .collect();
+            match keys.split_once('‥') {
+                Some((first, _)) => vec![first.to_string()],
+                None => keys.chars().map(String::from).collect(),
             }
-            keys.split('/')
-                .flat_map(|word| match word.split_once("..") {
-                    Some((first, _)) => vec![first.to_string()],
-                    None => word.chars().map(String::from).collect(),
-                })
-                .collect()
         })
         .collect()
 }
@@ -299,11 +298,18 @@ fn unprefixed(sent: &[String]) -> Vec<String> {
 }
 
 fn keys_alone() -> Vec<String> {
-    KEYS.iter()
-        .filter(|(keys, _)| !keys.starts_with("C-/ "))
-        .flat_map(|(keys, _)| keys.split([' ', '/']))
+    help_keys()
+        .filter(|keys| !keys.starts_with("C-/ "))
+        .flat_map(str::split_whitespace)
+        .map(|key| if key == "⏎" { "Enter" } else { key })
         .map(String::from)
         .collect()
+}
+
+fn help_keys() -> impl Iterator<Item = &'static str> {
+    KEYS.iter()
+        .flat_map(|(_, rows)| rows.iter())
+        .map(|(_, keys, _)| *keys)
 }
 
 fn missing_alone(sent: &[String]) -> Vec<String> {

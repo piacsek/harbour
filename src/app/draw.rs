@@ -5,7 +5,7 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Color, Modifier, Stylize};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Block, BorderType, Clear, Paragraph, Wrap};
 
 use super::{App, FOCUSED_BORDER, HINT, Question, UNFOCUSED_BORDER, remember, user_home};
 use crate::card::{Card, Ended};
@@ -328,25 +328,28 @@ impl App {
     }
 
     fn draw_help(&self, frame: &mut Frame) {
-        let rows = help::rows(&self.keymap);
-        let width = rows
-            .iter()
-            .map(|(key, _)| text::columns(key))
-            .max()
-            .unwrap_or_default()
-            .max(10);
-        let keys = rows.into_iter().map(|(key, what)| {
-            let pad = width - text::columns(&key);
-            Line::from(format!("{key}{:pad$} {what}", ""))
-        });
-        let lines: Vec<Line> = keys.chain(state::legend()).collect();
-        frame.render_widget(Clear, frame.area());
-        frame.render_widget(
-            Paragraph::new(lines)
-                .wrap(Wrap { trim: false })
-                .block(Block::bordered().title(" help ")),
-            frame.area(),
+        let area = frame.area();
+        let lines = help::lines(&self.keymap, self.accent, usize::from(area.width));
+        let width = help::width(&lines);
+        let height = lines.len() + 2;
+        let shown = area.centered(
+            Constraint::Length(u16::try_from(width).unwrap_or(u16::MAX).min(area.width)),
+            Constraint::Length(u16::try_from(height).unwrap_or(u16::MAX).min(area.height)),
         );
+        let inner = usize::from(shown.width.saturating_sub(2));
+        let prefix = help::prefix_title(&self.keymap, self.accent);
+        let footer = help::footer(&self.keymap);
+        let mut block = Block::bordered()
+            .border_type(BorderType::Rounded)
+            .title(help::TITLE);
+        if help::TITLE.len() + 1 + prefix.width() <= inner {
+            block = block.title(prefix.right_aligned());
+        }
+        if footer.width() <= inner {
+            block = block.title_bottom(footer.right_aligned());
+        }
+        frame.render_widget(Clear, shown);
+        frame.render_widget(Paragraph::new(lines).block(block), shown);
     }
 }
 

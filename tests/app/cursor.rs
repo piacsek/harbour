@@ -7,6 +7,7 @@ use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::app::App;
 use harbour::cursor::Shape;
 use harbour::editor::Program;
+use harbour::help;
 use harbour::picker::Picker;
 use ratatui::layout::Position;
 use ratatui::style::Modifier;
@@ -86,7 +87,7 @@ fn the_help_view_shows_no_cursor_and_the_default_shape() {
 
     screen.prefixed('?');
 
-    screen.wait_until("the help", |shown| shows_titled(shown, "help"));
+    screen.wait_until("the help", |shown| shows_titled(shown, help::TITLE.trim()));
     assert_eq!(screen.cursor(), None);
     assert_eq!(screen.app.cursor_shape(), 0);
 }
