@@ -107,6 +107,33 @@ fn typing_a_filter_after_a_failure_shows_the_typing_line() {
 }
 
 #[test]
+fn a_failure_while_typing_the_filter_leaves_the_typing_line() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 1);
+    mission(&mut screen);
+    screen.type_text("/ap");
+
+    screen.prefixed('y');
+
+    let shown = screen.draw();
+    let last = shown.lines().last().unwrap_or_default();
+    assert!(last.contains(&text(&typing("ap", 120))), "{shown}");
+}
+
+#[test]
+fn ctrl_h_takes_the_last_character_of_the_filter_as_backspace_does() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+    screen.type_text("/home 33");
+
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+
+    let shown = screen.draw();
+    assert!(shown.contains(&text(&typing("home 3", 120))), "{shown}");
+}
+
+#[test]
 fn a_zoomed_session_that_stops_waiting_under_w_stays_zoomed_and_typed_to() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();

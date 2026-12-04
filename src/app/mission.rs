@@ -98,6 +98,9 @@ impl App {
             KeyCode::Backspace => {
                 filter.query.pop();
             }
+            KeyCode::Char('h') if key.modifiers == KeyModifiers::CONTROL => {
+                filter.query.pop();
+            }
             KeyCode::Char(c) if typed && filter.query.chars().count() < QUERY_MOST => {
                 filter.query.push(c);
             }
@@ -308,7 +311,7 @@ impl App {
     }
 
     fn mission_bottom(&self, room: usize, hints: impl Fn(usize) -> Line<'static>) -> Line<'static> {
-        if let Some(failed) = &self.failed {
+        if let Some(failed) = self.failed.as_ref().filter(|_| !self.mission_filter.typing) {
             return Line::from(fit(failed, room));
         }
         let Some(mark) = self.waiting_mark() else {

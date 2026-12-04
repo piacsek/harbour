@@ -32,7 +32,7 @@ title or repository, and more than nine tiles turn in pages of nine with `[` and
   the last row (`● ○ ○`); `1`-`9` select on the current page; no match shows one centred line,
   `no session matches "<query>"`.
 - Split: the three-line view of tiles under 30 columns or 6 rows (title, state and time, the
-  last tool call) goes to a follow-up. It needs the last tool call read from the transcript,
+  last tool call) goes to a follow-up, #311. It needs the last tool call read from the transcript,
   which `src/transcript.rs` skips today and phase 70's builder is changing.
 - Mine: the shown set is the order (waiting first or the sidebar's) with `w` and the filter
   applied; every rule that read "the first nine" now reads that set and its pages.
@@ -133,6 +133,10 @@ the dots are kept and the footer takes what they leave. A CJK query is measured 
   while nothing else was shown left the zoom on with no card, so every key was lost (the zoom is
   now dropped before the empty set returns); a failure on the last row hid the filter being
   typed (`/` now clears it).
+- Review round 2 found no must or should; its three nits were fixed in one commit, each red
+  first: a failure arriving while typing no longer hides the typing line, a long kept filter mark
+  is cut from its start so ` sidebar order ` keeps its room, and Ctrl+h (0x08, how harbour reads
+  a terminal's Backspace sent as ^H) deletes like Backspace while typing.
 
 ## Hurdles
 

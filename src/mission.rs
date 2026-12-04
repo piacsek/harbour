@@ -179,7 +179,7 @@ pub fn marks(title: &Line, marks: &Marks, accent: Color, room: usize) -> Line<'s
         marks
             .waiting
             .then(|| Span::styled(format!(" {WAITING_ONLY} "), Style::new().fg(accent))),
-        (!marks.query.is_empty()).then(|| Span::from(format!(" /{} ", marks.query))),
+        query_mark(title, marks, room),
         marks
             .sidebar
             .then(|| Span::from(format!(" {SIDEBAR_ORDER} "))),
@@ -194,6 +194,21 @@ pub fn marks(title: &Line, marks: &Marks, accent: Color, room: usize) -> Line<'s
         spans.push(span);
     }
     Line::from(spans)
+}
+
+fn query_mark(title: &Line, marks: &Marks, room: usize) -> Option<Span<'static>> {
+    if marks.query.is_empty() {
+        return None;
+    }
+    let others = usize::from(marks.waiting) * columns(&format!(" {WAITING_ONLY} "))
+        + usize::from(marks.sidebar) * columns(&format!(" {SIDEBAR_ORDER} "));
+    let left = room.saturating_sub(title.width() + others);
+    let whole = format!(" /{} ", marks.query);
+    if columns(&whole) <= left {
+        return Some(Span::from(whole));
+    }
+    let inner = left.saturating_sub(3);
+    (inner > columns(CUT)).then(|| Span::from(format!(" /{} ", cut_start(marks.query, inner))))
 }
 
 pub fn page(selected: usize, count: usize) -> Range<usize> {

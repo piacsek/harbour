@@ -69,7 +69,7 @@ fn every_mark_shows_in_order() {
 }
 
 #[test]
-fn a_mark_wider_than_the_room_left_is_left_out_with_those_after_it() {
+fn a_mark_wider_than_the_room_left_is_left_out() {
     let all = Marks {
         waiting: true,
         query: "acme",
@@ -78,11 +78,29 @@ fn a_mark_wider_than_the_room_left_is_left_out_with_those_after_it() {
 
     assert_eq!(
         text(&marks(&Line::default(), &all, Color::Cyan, 34)),
-        " waiting only  /acme "
+        " waiting only  /…e  sidebar order "
+    );
+    assert_eq!(
+        text(&marks(&Line::default(), &all, Color::Cyan, 32)),
+        " waiting only  sidebar order "
     );
     assert_eq!(
         text(&marks(&Line::default(), &all, Color::Cyan, 20)),
         " waiting only "
+    );
+}
+
+#[test]
+fn a_long_filter_mark_is_cut_from_its_start_so_the_marks_after_it_fit() {
+    let all = Marks {
+        waiting: true,
+        query: "acme-infrastructure",
+        sidebar: true,
+    };
+
+    assert_eq!(
+        text(&marks(&Line::default(), &all, Color::Cyan, 50)),
+        " waiting only  /…me-infrastructure  sidebar order "
     );
 }
 
