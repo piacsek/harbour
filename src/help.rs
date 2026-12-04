@@ -205,7 +205,7 @@ pub fn footer(keymap: &Keymap) -> Line<'static> {
     }
 }
 
-fn prefix(keymap: &Keymap) -> String {
+pub fn prefix(keymap: &Keymap) -> String {
     keymap.prefix_name().replace("Space", "\u{2423}")
 }
 
@@ -268,7 +268,7 @@ fn cell_width(cell: &Cell) -> usize {
     cell.iter().map(|span| text::columns(&span.content)).sum()
 }
 
-fn key_style(prefixed: bool, accent: Color) -> Style {
+pub fn key_style(prefixed: bool, accent: Color) -> Style {
     let bold = Style::default().add_modifier(Modifier::BOLD);
     if prefixed { bold.fg(accent) } else { bold }
 }

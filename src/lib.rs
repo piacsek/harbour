@@ -12,6 +12,7 @@ pub mod footer;
 pub mod group;
 pub mod handoff;
 pub mod help;
+pub mod hints;
 pub mod icons;
 pub mod input;
 pub mod keymap;
