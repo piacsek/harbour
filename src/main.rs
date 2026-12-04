@@ -26,7 +26,8 @@ shows as v<version> with an arrow on the sidebar) and claude_icon (the glyph
 before claude with nerd_font on: \"sparkle\", the default, or \"clawd\",
 U+100000, which only a font of your own draws; in Ghostty, map it with
 font-codepoint-map = U+100000=<font family>).
-agent (\"claude\", the default, or \"codex\") picks the agent n starts, and
+agent (\"claude\" or \"codex\"; codex by default when session_command runs
+codex, else claude) picks the agent n starts, and
 codex_icon the glyph before codex: \"console\", the default, or \"openai\",
 U+100001, mapped the same way. HARBOUR_EDITOR, HARBOUR_DIR_PICKER,
 HARBOUR_SESSION_COMMAND, HARBOUR_AGENT and HARBOUR_PREFIX outrank the file's
