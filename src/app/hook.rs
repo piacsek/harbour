@@ -12,6 +12,11 @@ pub(super) struct CodexHooks {
 }
 
 impl App {
+    pub fn with_rollouts(mut self, sessions: PathBuf) -> App {
+        self.rollouts = Some(sessions);
+        self
+    }
+
     pub fn with_codex_hooks(mut self, config: PathBuf, statuses: PathBuf) -> App {
         self.codex_hooks = Some(CodexHooks { config, statuses });
         self

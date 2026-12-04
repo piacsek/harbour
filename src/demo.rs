@@ -199,6 +199,16 @@ printf '  \033[2m31 passed, 0 failed\033[0m\n\n'
 printf 'Working: the list command prints one JSON object a line.\n'
 exec sleep 86400"#;
 
+pub fn update(running: &str) -> String {
+    let mut parts = running.split('.');
+    let major = parts.next().unwrap_or("0");
+    let minor: u64 = parts
+        .next()
+        .and_then(|minor| minor.parse().ok())
+        .unwrap_or(0);
+    format!("{major}.{}.0", minor + 1)
+}
+
 pub fn rollouts(registry: &Path) -> PathBuf {
     Agent::Codex.transcripts(&registry.join("codex"))
 }

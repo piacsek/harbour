@@ -10,6 +10,8 @@ use crate::mouse::Gesture;
 use crate::picker::Pick;
 use crate::session::Session;
 
+const HELP_QUERY_MOST: usize = 64;
+
 impl App {
     pub fn key(&mut self, key: KeyEvent) {
         self.key_handled(key);
@@ -35,6 +37,9 @@ impl App {
             return;
         }
         if self.prefix_closes_view(key) {
+            return;
+        }
+        if self.help_key(key) {
             return;
         }
         if self.changelog_key(key) {
@@ -120,6 +125,40 @@ impl App {
             KeyCode::Char('k') => self.select(self.selected.saturating_sub(1)),
             _ => {}
         }
+    }
+
+    fn help_key(&mut self, key: KeyEvent) -> bool {
+        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        let closing = match key.code {
+            KeyCode::Char(c) if typing => {
+                self.keymap.action_on(typed(key, c)) == Some(Action::Help)
+            }
+            _ => false,
+        };
+        let Some(query) = &mut self.helping else {
+            return false;
+        };
+        match key.code {
+            KeyCode::Esc if !query.is_empty() => query.clear(),
+            KeyCode::Backspace => {
+                query.pop();
+            }
+            KeyCode::Char('h') if key.modifiers == KeyModifiers::CONTROL => {
+                query.pop();
+            }
+            KeyCode::Char(_) if closing && query.is_empty() => {
+                self.helping = None;
+                return true;
+            }
+            KeyCode::Char(c) if typing => {
+                if query.chars().count() < HELP_QUERY_MOST {
+                    query.push(typed(key, c));
+                }
+            }
+            _ => return false,
+        }
+        self.log_unforwarded();
+        true
     }
 
     pub(super) fn forward(&mut self, key: KeyEvent) -> bool {

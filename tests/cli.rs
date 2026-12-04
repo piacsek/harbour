@@ -413,7 +413,9 @@ Settings come from $XDG_CONFIG_HOME/harbour/config.toml, else
 session_command (each a list: the program, then its arguments), editor_dir
 (\"root\", \"exact\" or \"mirror\", see C-l), sidebar_width (columns), accent
 (a colour name or #rrggbb), nerd_font (true draws Nerd Font icons), hints
-(false hides the most-used keys under the cards) and claude_icon (the glyph
+(false hides the most-used keys under the cards), check_updates (false stops
+harbour asking GitHub, at most once a day, whether a newer release is out; one
+shows as v<version> with an arrow on the sidebar) and claude_icon (the glyph
 before claude with nerd_font on: \"sparkle\", the default, or \"clawd\",
 U+100000, which only a font of your own draws; in Ghostty, map it with
 font-codepoint-map = U+100000=<font family>).

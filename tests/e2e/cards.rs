@@ -3,10 +3,10 @@ use std::time::{Duration, SystemTime};
 
 use harbour::agent::codex::hook;
 use harbour::facts::{self, Colors, Kind};
-use harbour::footer;
 use harbour::memory::{Memory, Remembered};
 use harbour::state::State;
 use harbour::tui::SESSION_COMMAND;
+use harbour::{demo, footer};
 
 use super::{AGENT, Server, in_order};
 use crate::sidebar_name;
@@ -349,7 +349,8 @@ fn the_demo_shows_the_version_on_the_sidebars_bottom_border_under_the_hint_bar()
 
     server.run(home.path(), &[], &["--demo"]);
 
-    let version = format!(" {} ", footer::version(env!("CARGO_PKG_VERSION")));
+    let newer = demo::update(env!("CARGO_PKG_VERSION"));
+    let version = format!(" {} ", footer::version(&newer));
     let under_the_bar = |screen: &str| {
         let lines: Vec<&str> = screen.lines().collect();
         lines.len() >= 2

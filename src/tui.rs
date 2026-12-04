@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::io;
 use std::os::fd::AsFd;
 use std::panic::PanicHookInfo;
@@ -27,7 +28,7 @@ use crate::agent::codex::hook;
 use crate::app::App;
 use crate::config::{Config, Source};
 use crate::cursor::Shape;
-use crate::demo::Registry;
+use crate::demo::{self, Registry};
 use crate::editor::Program;
 use crate::handoff::{self, Listener};
 use crate::input::Input;
@@ -38,6 +39,7 @@ use crate::registry;
 use crate::session;
 use crate::summary::{self, Summary};
 use crate::tmux::Tmux;
+use crate::update::{self, Update};
 
 const EXTENDED_KEYS_ON: &[u8] = b"\x1b[>4;2m";
 const EXTENDED_KEYS_OFF: &[u8] = b"\x1b[>4m";
@@ -72,6 +74,11 @@ pub fn run(config: Config) -> io::Result<()> {
     app = app
         .with_claude_icon(config.claude_icon().value)
         .with_codex_icon(config.codex_icon().value);
+    if update::checks(env!("CARGO_PKG_VERSION"), config.check_updates().value) {
+        let cache = summary::directory_from_env().map(|dir| dir.with_file_name("update"));
+        let curl = vec![OsString::from("curl")];
+        app = app.with_update(update::check(curl, cache, env!("CARGO_PKG_VERSION")));
+    }
     if let Some(after) = config.tidy_after().value {
         app = app.with_tidy_after(after);
     }
@@ -115,7 +122,9 @@ pub fn run(config: Config) -> io::Result<()> {
 
 pub fn demo() -> io::Result<()> {
     let registry = Registry::create_in(&std::env::temp_dir())?;
-    let shown = show(App::demo(registry.path().to_path_buf()));
+    let newer = demo::update(env!("CARGO_PKG_VERSION"));
+    let app = App::demo(registry.path().to_path_buf()).with_update(Update::ready(&newer));
+    let shown = show(app);
     drop(registry);
     ended(shown)
 }

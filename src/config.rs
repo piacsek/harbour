@@ -20,6 +20,7 @@ use crate::tui::{DIR_PICKER, EDITOR, SESSION_COMMAND};
 
 mod agent;
 mod report;
+mod tidy;
 
 const LONGEST: u64 = 64 * 1024;
 const PROGRAM: &str = "expected a list of strings: the program, then its arguments";
@@ -28,7 +29,6 @@ const ACCENT: &str = "expected one of the 16 colour names or #rrggbb";
 const BOOLEAN: &str = "expected true or false";
 const CLAUDE_ICON: &str = "expected \"sparkle\" or \"clawd\"";
 const EDITOR_DIR: &str = "expected \"root\", \"exact\" or \"mirror\"";
-const TIDY: &str = "expected a whole number of hours above 0, as \"6h\", or \"off\"";
 const KEYS: &str = "expected a table of action = \"key\"";
 const COLORS: &str = "expected a table of fact = \"colour\"";
 const FACTS: [(&str, Color); 3] = [
@@ -76,6 +76,7 @@ pub struct Config {
     accent: Setting<Color>,
     nerd_font: Setting<bool>,
     hints: Setting<bool>,
+    check_updates: Setting<bool>,
     claude_icon: Setting<ClaudeIcon>,
     codex_icon: Setting<CodexIcon>,
     agent: Setting<Agent>,
@@ -98,6 +99,7 @@ struct Written {
     accent: Option<Spanned<Value>>,
     nerd_font: Option<Spanned<Value>>,
     hints: Option<Spanned<Value>>,
+    check_updates: Option<Spanned<Value>>,
     claude_icon: Option<Spanned<Value>>,
     codex_icon: Option<Spanned<Value>>,
     agent: Option<Spanned<Value>>,
@@ -184,7 +186,7 @@ impl Config {
         let written_tidy = reader.tidy(written.tidy_after)?;
         let tidy_after = match set_text(TIDY_VARIABLE) {
             Some(setting) => Setting {
-                value: parse_tidy(&setting.value[0])
+                value: tidy::parse_tidy(&setting.value[0])
                     .map_err(|what| Refusal(format!("{TIDY_VARIABLE}: {what}")))?,
                 source: setting.source,
             },
@@ -231,6 +233,9 @@ impl Config {
                 .map_or_else(|| default(false), from_file),
             hints: reader
                 .boolean("hints", written.hints)?
+                .map_or_else(|| default(true), from_file),
+            check_updates: reader
+                .boolean("check_updates", written.check_updates)?
                 .map_or_else(|| default(true), from_file),
             claude_icon: reader
                 .claude_icon(written.claude_icon)?
@@ -313,6 +318,10 @@ impl Config {
 
     pub fn hints(&self) -> &Setting<bool> {
         &self.hints
+    }
+
+    pub fn check_updates(&self) -> &Setting<bool> {
+        &self.check_updates
     }
 
     pub fn keymap(&self) -> Keymap {
@@ -473,19 +482,6 @@ impl Reader<'_> {
         parsed
             .map(Some)
             .map_err(|what| self.refusal(&value.span(), "prefix", &what))
-    }
-
-    fn tidy(&self, value: Option<Spanned<Value>>) -> Result<Option<Option<Duration>>, Refusal> {
-        let Some(value) = value else {
-            return Ok(None);
-        };
-        let parsed = match value.get_ref() {
-            Value::String(text) => parse_tidy(text),
-            _ => Err(TIDY.to_string()),
-        };
-        parsed
-            .map(Some)
-            .map_err(|what| self.refusal(&value.span(), "tidy_after", &what))
     }
 
     fn colors(
@@ -656,19 +652,6 @@ fn written(path: &Path) -> Result<String, Refusal> {
         return Err(refused("larger than 64 KiB".to_string()));
     }
     String::from_utf8(bytes).map_err(|_| refused("stream did not contain valid UTF-8".to_string()))
-}
-
-fn parse_tidy(text: &str) -> Result<Option<Duration>, String> {
-    if text == "off" {
-        return Ok(None);
-    }
-    let hours = text
-        .strip_suffix('h')
-        .filter(|digits| !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()))
-        .and_then(|digits| digits.parse::<u32>().ok())
-        .filter(|hours| *hours > 0)
-        .ok_or_else(|| TIDY.to_string())?;
-    Ok(Some(Duration::from_secs(u64::from(hours) * HOUR)))
 }
 
 fn no_such_action() -> String {

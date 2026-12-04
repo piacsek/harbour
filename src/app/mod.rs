@@ -28,6 +28,7 @@ mod side;
 mod split;
 mod start;
 mod tidy;
+mod update;
 mod usage;
 mod zoom;
 
@@ -100,7 +101,7 @@ pub struct App {
     failed: Option<String>,
     asking: Option<Question>,
     closing: bool,
-    helping: bool,
+    helping: Option<String>,
     changelog: String,
     reading: Option<changelog::Reading>,
     quitting: bool,
@@ -131,6 +132,7 @@ pub struct App {
     tidy_clock: Box<dyn Fn() -> SystemTime>,
     transcript_paths: HashMap<String, PathBuf>,
     codex_hooks: Option<hook::CodexHooks>,
+    update: crate::update::Update,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -260,7 +262,7 @@ impl App {
             failed: None,
             asking: None,
             closing: false,
-            helping: false,
+            helping: None,
             changelog: crate::changelog::CHANGELOG.to_string(),
             reading: None,
             quitting: false,
@@ -291,6 +293,7 @@ impl App {
             tidy_clock: Box::new(SystemTime::now),
             transcript_paths: HashMap::new(),
             codex_hooks: None,
+            update: Default::default(),
         }
     }
 
@@ -353,11 +356,6 @@ impl App {
     pub fn with_agent(mut self, agent: Agent) -> App {
         self.agent = agent;
         self.usage = usage::Usage::new(agent, &self.command);
-        self
-    }
-
-    pub fn with_rollouts(mut self, sessions: PathBuf) -> App {
-        self.rollouts = Some(sessions);
         self
     }
 
@@ -531,7 +529,7 @@ impl App {
             self.gesture = Gesture::Idle;
             return;
         }
-        if self.helping || self.asking.is_some() {
+        if self.helping.is_some() || self.asking.is_some() {
             self.gesture = Gesture::Idle;
             if matches!(event.kind, MouseEventKind::Down(_)) {
                 self.dismiss(false);
@@ -570,8 +568,8 @@ impl App {
     }
 
     fn dismiss(&mut self, yes: bool) -> bool {
-        if self.helping || self.reading.is_some() {
-            self.helping = false;
+        if self.helping.is_some() || self.reading.is_some() {
+            self.helping = None;
             self.close_changelog();
             return true;
         }

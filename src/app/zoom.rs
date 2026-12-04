@@ -44,6 +44,10 @@ impl App {
             .filter(|mark| self.zoomed && mark.width() < room);
         let marked = mark.as_ref().map_or(0, |mark| mark.width() + 1);
         let mut counted = state::title(counts, room - marked);
+        let arrow = Span::from(" \u{2191}");
+        if self.update.available().is_some() && marked + arrow.width() + counted.width() <= room {
+            counted.spans.insert(0, arrow);
+        }
         if let Some(mark) = mark {
             counted.spans.splice(0..0, [Span::from(" "), mark]);
         }

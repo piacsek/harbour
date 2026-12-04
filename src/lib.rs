@@ -37,5 +37,6 @@ pub mod tidy;
 pub mod tmux;
 pub mod transcript;
 pub mod tui;
+pub mod update;
 pub mod usage;
 pub mod zoom;
