@@ -114,6 +114,7 @@ A CJK title never reaches this row: it holds only keys and fixed words.
 - `help::prefix` and `help::key_style` became `pub` so the bar writes and styles keys as the box
   does (`C-␣` for `C-Space`).
 - Every screenshot showing the sidebar was rerendered, and `docs/help.png` for the usage line.
+- Review stopped at the 3-round limit with only minor findings left, listed in the PR body.
 
 ## Hurdles
 
