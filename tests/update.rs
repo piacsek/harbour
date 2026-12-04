@@ -1,4 +1,13 @@
-use harbour::update::newer;
+use std::ffi::OsString;
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use harbour::update::{LATEST, latest, newer};
+
+const ANSWER: &str = r#"{"url":"https://api.github.com/repos/acme/harbour/releases/1","tag_name":"v0.42.0","name":"v0.42.0"}"#;
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[test]
 fn a_greater_patch_is_newer() {
@@ -68,4 +77,244 @@ fn a_word_is_not_a_version() {
 #[test]
 fn a_running_version_that_does_not_parse_sees_nothing_newer() {
     assert_eq!(newer("dev", "v0.42.0"), None);
+}
+
+#[test]
+fn the_request_gives_the_answers_tag() {
+    let scratch = tempfile::tempdir().unwrap();
+
+    let tag = latest(
+        &answering(ANSWER),
+        Some(&scratch.path().join("update")),
+        now(),
+    );
+
+    assert_eq!(tag, Some("v0.42.0".to_string()));
+}
+
+#[test]
+fn the_request_asks_github_for_the_latest_release_within_five_seconds() {
+    let scratch = tempfile::tempdir().unwrap();
+    let asked = scratch.path().join("asked");
+
+    latest(
+        &recording(&asked),
+        Some(&scratch.path().join("update")),
+        now(),
+    );
+
+    assert_eq!(
+        fs::read_to_string(&asked).unwrap(),
+        format!("-fsS --max-time 5 {LATEST}\n")
+    );
+}
+
+#[test]
+fn the_url_names_harbours_own_releases() {
+    assert_eq!(
+        LATEST,
+        "https://api.github.com/repos/piacsek/harbour/releases/latest"
+    );
+}
+
+#[test]
+fn the_answer_and_its_time_are_cached() {
+    let scratch = tempfile::tempdir().unwrap();
+    let cache = scratch.path().join("update");
+
+    latest(&answering(ANSWER), Some(&cache), now());
+
+    assert_eq!(
+        fs::read_to_string(&cache).unwrap(),
+        format!("v0.42.0\n{}\n", seconds(now()))
+    );
+}
+
+#[test]
+fn a_missing_state_folder_is_made_private() {
+    let scratch = tempfile::tempdir().unwrap();
+    let folder = scratch.path().join("state/harbour");
+
+    latest(&answering(ANSWER), Some(&folder.join("update")), now());
+
+    assert_eq!(
+        fs::metadata(&folder).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+}
+
+#[test]
+fn a_cache_younger_than_a_day_is_used_without_a_request() {
+    let scratch = tempfile::tempdir().unwrap();
+    let cache = scratch.path().join("update");
+    let asked = scratch.path().join("asked");
+    cached(&cache, "v0.43.0", now() - DAY + Duration::from_secs(60));
+
+    let tag = latest(&recording(&asked), Some(&cache), now());
+
+    assert_eq!(tag, Some("v0.43.0".to_string()));
+    assert!(!asked.exists());
+}
+
+#[test]
+fn a_cache_a_day_old_is_asked_again() {
+    let scratch = tempfile::tempdir().unwrap();
+    let cache = scratch.path().join("update");
+    cached(&cache, "v0.43.0", now() - DAY);
+
+    let tag = latest(&answering(ANSWER), Some(&cache), now());
+
+    assert_eq!(tag, Some("v0.42.0".to_string()));
+}
+
+#[test]
+fn a_cache_from_the_future_is_asked_again() {
+    let scratch = tempfile::tempdir().unwrap();
+    let cache = scratch.path().join("update");
+    cached(&cache, "v0.43.0", now() + Duration::from_secs(60));
+
+    let tag = latest(&answering(ANSWER), Some(&cache), now());
+
+    assert_eq!(tag, Some("v0.42.0".to_string()));
+}
+
+#[test]
+fn a_malformed_cache_is_asked_again() {
+    let scratch = tempfile::tempdir().unwrap();
+    let cache = scratch.path().join("update");
+    fs::write(&cache, "v0.43.0\nyesterday\n").unwrap();
+
+    let tag = latest(&answering(ANSWER), Some(&cache), now());
+
+    assert_eq!(tag, Some("v0.42.0".to_string()));
+}
+
+#[test]
+fn a_failed_request_gives_nothing() {
+    let scratch = tempfile::tempdir().unwrap();
+
+    let tag = latest(&failing(), Some(&scratch.path().join("update")), now());
+
+    assert_eq!(tag, None);
+}
+
+#[test]
+fn a_failed_request_is_cached_without_a_tag() {
+    let scratch = tempfile::tempdir().unwrap();
+    let cache = scratch.path().join("update");
+
+    latest(&failing(), Some(&cache), now());
+
+    assert_eq!(
+        fs::read_to_string(&cache).unwrap(),
+        format!("\n{}\n", seconds(now()))
+    );
+}
+
+#[test]
+fn a_failure_cached_less_than_a_day_ago_is_not_asked_again() {
+    let scratch = tempfile::tempdir().unwrap();
+    let cache = scratch.path().join("update");
+    let asked = scratch.path().join("asked");
+    cached(&cache, "", now() - Duration::from_secs(60));
+
+    let tag = latest(&recording(&asked), Some(&cache), now());
+
+    assert_eq!(tag, None);
+    assert!(!asked.exists());
+}
+
+#[test]
+fn a_missing_program_gives_nothing() {
+    let scratch = tempfile::tempdir().unwrap();
+    let missing = vec![OsString::from(scratch.path().join("no-curl"))];
+
+    let tag = latest(&missing, Some(&scratch.path().join("update")), now());
+
+    assert_eq!(tag, None);
+}
+
+#[test]
+fn an_answer_that_is_not_json_gives_nothing() {
+    let scratch = tempfile::tempdir().unwrap();
+
+    let tag = latest(
+        &answering("<html>"),
+        Some(&scratch.path().join("update")),
+        now(),
+    );
+
+    assert_eq!(tag, None);
+}
+
+#[test]
+fn an_answer_without_a_tag_gives_nothing() {
+    let scratch = tempfile::tempdir().unwrap();
+
+    let tag = latest(
+        &answering(r#"{"message":"Not Found"}"#),
+        Some(&scratch.path().join("update")),
+        now(),
+    );
+
+    assert_eq!(tag, None);
+}
+
+#[test]
+fn a_tag_spanning_lines_gives_nothing_and_caches_no_tag() {
+    let scratch = tempfile::tempdir().unwrap();
+    let cache = scratch.path().join("update");
+
+    let tag = latest(
+        &answering(r#"{"tag_name":"v0.42.0\n1"}"#),
+        Some(&cache),
+        now(),
+    );
+
+    assert_eq!(tag, None);
+    assert_eq!(
+        fs::read_to_string(&cache).unwrap(),
+        format!("\n{}\n", seconds(now()))
+    );
+}
+
+#[test]
+fn without_a_state_folder_the_request_still_answers() {
+    let tag = latest(&answering(ANSWER), None, now());
+
+    assert_eq!(tag, Some("v0.42.0".to_string()));
+}
+
+fn answering(answer: &str) -> Vec<OsString> {
+    shell(&format!("printf '%s' '{answer}'"))
+}
+
+fn recording(asked: &Path) -> Vec<OsString> {
+    shell(&format!(
+        "echo \"$*\" > '{}'; printf '%s' '{ANSWER}'",
+        asked.display()
+    ))
+}
+
+fn failing() -> Vec<OsString> {
+    shell("exit 22")
+}
+
+fn shell(script: &str) -> Vec<OsString> {
+    ["/bin/sh", "-c", script, "curl"]
+        .into_iter()
+        .map(OsString::from)
+        .collect()
+}
+
+fn cached(cache: &Path, tag: &str, at: SystemTime) {
+    fs::write(cache, format!("{tag}\n{}\n", seconds(at))).unwrap();
+}
+
+fn now() -> SystemTime {
+    UNIX_EPOCH + Duration::from_secs(1_796_400_000)
+}
+
+fn seconds(at: SystemTime) -> u64 {
+    at.duration_since(UNIX_EPOCH).unwrap().as_secs()
 }
