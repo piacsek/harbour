@@ -1,9 +1,11 @@
-use harbour::icons;
+use harbour::facts::Colors;
+use harbour::icons::{self, BRANCH, REPOSITORY};
 use harbour::mission::{Move, footer, grid, label, step, tiles, title};
 use harbour::state::State;
+use harbour::zoom::Headline;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
-use ratatui::text::Line;
+use ratatui::text::{Line, Span};
 
 #[test]
 fn one_or_two_sessions_sit_side_by_side() {
@@ -61,23 +63,26 @@ fn only_the_first_nine_sessions_get_a_tile() {
 #[test]
 fn a_wide_label_holds_the_number_the_dot_and_the_title() {
     assert_eq!(
-        text(&label(1, State::Working, "api-fix", 44)),
+        text(&plain(1, &titled(State::Working, "api-fix"), 44)),
         " 1 ● api-fix "
     );
 }
 
 #[test]
 fn the_dot_takes_its_states_colour() {
-    let shown = label(2, State::Blocked, "billing", 44);
+    let shown = plain(2, &titled(State::Blocked, "billing"), 44);
 
-    assert_eq!(shown.spans[1].content, "◉");
-    assert_eq!(shown.spans[1].style, State::Blocked.style());
+    assert_eq!(span(&shown, "◉").style, State::Blocked.style());
 }
 
 #[test]
 fn a_long_title_is_cut_to_the_room() {
     assert_eq!(
-        text(&label(2, State::Working, "Fix the flaky retry test", 12)),
+        text(&plain(
+            2,
+            &titled(State::Working, "Fix the flaky retry test"),
+            12
+        )),
         " 2 ● Fix t… "
     );
 }
@@ -85,34 +90,90 @@ fn a_long_title_is_cut_to_the_room() {
 #[test]
 fn a_cjk_title_is_cut_between_wide_characters() {
     assert_eq!(
-        text(&label(3, State::Idle, "修复不稳定的重试测试", 12)),
+        text(&plain(3, &titled(State::Idle, "修复不稳定的重试测试"), 12)),
         " 3 ○ 修复… "
     );
 }
 
 #[test]
 fn six_columns_hold_the_number_and_the_dot() {
-    assert_eq!(text(&label(4, State::Working, "api-fix", 6)), " 4 ● ");
+    assert_eq!(
+        text(&plain(4, &titled(State::Working, "api-fix"), 6)),
+        " 4 ● "
+    );
 }
 
 #[test]
 fn five_columns_hold_the_number_and_the_dot() {
-    assert_eq!(text(&label(4, State::Working, "api-fix", 5)), " 4 ● ");
+    assert_eq!(
+        text(&plain(4, &titled(State::Working, "api-fix"), 5)),
+        " 4 ● "
+    );
 }
 
 #[test]
 fn seven_columns_hold_an_ellipsis_of_the_title() {
-    assert_eq!(text(&label(4, State::Working, "api-fix", 7)), " 4 ● … ");
+    assert_eq!(
+        text(&plain(4, &titled(State::Working, "api-fix"), 7)),
+        " 4 ● … "
+    );
 }
 
 #[test]
 fn four_columns_hold_the_number_alone() {
-    assert_eq!(text(&label(5, State::Working, "api-fix", 4)), " 5 ");
+    assert_eq!(
+        text(&plain(5, &titled(State::Working, "api-fix"), 4)),
+        " 5 "
+    );
 }
 
 #[test]
 fn two_columns_hold_no_label() {
-    assert_eq!(text(&label(6, State::Working, "api-fix", 2)), "");
+    assert_eq!(text(&plain(6, &titled(State::Working, "api-fix"), 2)), "");
+}
+
+#[test]
+fn a_wide_label_holds_the_place_and_the_time_after_the_title() {
+    assert_eq!(
+        text(&plain(1, &fixing(), 44)),
+        " 1 ● api-fix  acme/api · fix-auth  4m "
+    );
+}
+
+#[test]
+fn a_narrow_label_cuts_the_place_first() {
+    assert_eq!(text(&plain(1, &fixing(), 24)), " 1 ● api-fix  acme…  4m ");
+}
+
+#[test]
+fn a_narrower_label_drops_the_place_then_cuts_the_title() {
+    assert_eq!(text(&plain(1, &fixing(), 14)), " 1 ● api…  4m ");
+}
+
+#[test]
+fn the_repository_and_branch_take_their_colours_and_the_time_is_dimmed() {
+    let colors = Colors {
+        repository: Color::Red,
+        branch: Color::Green,
+        pull_request: Color::Cyan,
+    };
+
+    let shown = label(1, &fixing(), 44, &colors, false);
+
+    let repository = span(&shown, "acme/api");
+    let branch = span(&shown, "fix-auth");
+    let age = span(&shown, "4m");
+    assert_eq!(repository.style.fg, Some(Color::Red));
+    assert_eq!(branch.style.fg, Some(Color::Green));
+    assert_eq!(age.style.add_modifier, Modifier::DIM);
+}
+
+#[test]
+fn with_a_nerd_font_the_place_shows_its_glyphs() {
+    assert_eq!(
+        text(&label(1, &fixing(), 44, &Colors::default(), true)),
+        format!(" 1 ● api-fix  {REPOSITORY} acme/api {BRANCH} fix-auth  4m ")
+    );
 }
 
 #[test]
@@ -182,4 +243,35 @@ fn text(line: &Line) -> String {
         .iter()
         .map(|span| span.content.as_ref())
         .collect()
+}
+
+fn plain(number: usize, headline: &Headline, room: usize) -> Line<'static> {
+    label(number, headline, room, &Colors::default(), false)
+}
+
+fn titled(state: State, title: &str) -> Headline {
+    Headline {
+        state,
+        title: title.to_string(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    }
+}
+
+fn fixing() -> Headline {
+    Headline {
+        state: State::Working,
+        title: "api-fix".to_string(),
+        repository: "acme/api".to_string(),
+        branch: Some("fix-auth".to_string()),
+        age: Some("4m".to_string()),
+    }
+}
+
+fn span<'a>(line: &'a Line<'static>, content: &str) -> &'a Span<'static> {
+    line.spans
+        .iter()
+        .find(|span| span.content == content)
+        .unwrap()
 }

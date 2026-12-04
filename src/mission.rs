@@ -2,9 +2,10 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
 use ratatui::text::{Line, Span};
 
+use crate::facts::Colors;
 use crate::icons;
-use crate::state::State;
-use crate::text::{columns, fit};
+use crate::text::columns;
+use crate::zoom::{Headline, info};
 
 pub const MOST: usize = 9;
 
@@ -57,23 +58,22 @@ fn cuts(start: u16, length: u16, parts: usize) -> Vec<(u16, u16)> {
         .collect()
 }
 
-pub fn label(number: usize, state: State, title: &str, room: usize) -> Line<'static> {
-    let number = Span::from(format!(" {number} "));
+pub fn label(
+    number: usize,
+    headline: &Headline,
+    room: usize,
+    colors: &Colors,
+    icons: bool,
+) -> Line<'static> {
     if room < 3 {
         return Line::default();
     }
     if room < 5 {
-        return Line::from(number);
+        return Line::from(format!(" {number} "));
     }
-    let mut spans = vec![
-        number,
-        Span::styled(state.glyph(), state.style()),
-        Span::from(" "),
-    ];
-    let left = room.saturating_sub(6);
-    if left > 0 && !title.is_empty() {
-        spans.push(Span::from(format!("{} ", fit(title, left))));
-    }
+    let number = format!(" {number}");
+    let mut spans = vec![Span::from(number.clone())];
+    spans.extend(info(headline, room - columns(&number), colors, icons));
     Line::from(spans)
 }
 

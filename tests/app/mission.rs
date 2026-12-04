@@ -3,9 +3,11 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use harbour::app::App;
+use harbour::facts::Colors;
 use harbour::handoff::Verb;
 use harbour::mission;
 use harbour::state::State;
+use harbour::zoom::Headline;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
 use ratatui::text::Line;
@@ -16,6 +18,7 @@ use crate::handing::answering;
 use crate::handoff::{file, harbour, soon, start_in};
 use crate::remembering::{ID, Scratch, TITLE};
 use crate::zoom::corners;
+use crate::zoom_border::{Claude, started};
 use crate::{
     Screen, in_order, needs_a_terminal, pane_corner, raw_reader, script, settled, sized_agent,
 };
@@ -36,6 +39,22 @@ fn the_prefix_then_m_shows_a_tile_for_every_session_in_place_of_the_sidebar() {
     );
     assert!(
         shown.contains(&label(3, State::Unknown, "acme-home 3")),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_tiles_top_border_shows_its_repository_branch_and_time_after_the_title() {
+    let claude = Claude::new("Fix the login");
+    let mut screen = Screen::of(claude.app());
+    started(&mut screen);
+
+    mission(&mut screen);
+
+    let shown = screen.draw();
+    let border = shown.lines().nth(1).unwrap_or_default();
+    assert!(
+        in_order(border, &[" 1 ● Fix the login ", "acme-api", "main", "3m"]),
         "{shown}"
     );
 }
@@ -420,7 +439,20 @@ fn footer() -> String {
 }
 
 fn label(number: usize, state: State, title: &str) -> String {
-    text(&mission::label(number, state, title, 200))
+    let headline = Headline {
+        state,
+        title: title.to_string(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    };
+    text(&mission::label(
+        number,
+        &headline,
+        200,
+        &Colors::default(),
+        false,
+    ))
 }
 
 fn text(line: &Line) -> String {

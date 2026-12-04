@@ -10,7 +10,6 @@ use ratatui::widgets::{Block, Paragraph, Wrap};
 use super::previous::Card;
 use super::{App, UNFOCUSED_BORDER, remember};
 use crate::mission::{MOST, Move, footer, label, step, tiles, title};
-use crate::state::State;
 use crate::text::fit;
 
 impl App {
@@ -131,14 +130,18 @@ impl App {
             let Some(entry) = self.sessions.get(index) else {
                 continue;
             };
-            let state = State::of(entry.ended(), entry.record.as_ref());
-            let shown_title = self.title_of(index).unwrap_or_default();
-            let named = label(
-                index + 1,
-                state,
-                &shown_title,
-                usize::from(tile.width.saturating_sub(2)),
-            );
+            let named = self
+                .headline_of(index)
+                .map(|headline| {
+                    label(
+                        index + 1,
+                        &headline,
+                        usize::from(tile.width.saturating_sub(2)),
+                        &self.colors,
+                        self.nerd_font,
+                    )
+                })
+                .unwrap_or_default();
             let mut block = Block::bordered().border_type(UNFOCUSED_BORDER).title(named);
             if index == selected {
                 block = block
