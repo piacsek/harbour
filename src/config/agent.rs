@@ -26,14 +26,12 @@ impl Config {
     }
 
     fn applies_to(&self, agent: Agent) -> bool {
-        let program = &self.session_command.value[0];
-        match [Agent::ClaudeCode, Agent::Codex]
-            .into_iter()
-            .find(|each| each.runs(program))
-        {
-            Some(runs) => runs == agent,
-            None => agent == Agent::ClaudeCode,
-        }
+        let runs = self.session_command.value.iter().find_map(|word| {
+            [Agent::ClaudeCode, Agent::Codex]
+                .into_iter()
+                .find(|each| each.runs(word))
+        });
+        runs.unwrap_or(Agent::ClaudeCode) == agent
     }
 }
 

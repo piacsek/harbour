@@ -51,18 +51,52 @@ fn a_session_command_running_claude_is_claude_codes_and_codex_runs_codex() {
 }
 
 #[test]
-fn a_wrapper_running_neither_program_is_claude_codes() {
+fn a_wrapper_running_codex_is_codexs() {
     let home = tempfile::tempdir().unwrap();
     write_config(
         home.path(),
-        "session_command = [\"acme-wrap\", \"codex\"]\n",
+        "session_command = [\"npx\", \"codex\", \"--model\", \"acme\"]\n",
+    );
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(
+        config.command_for(Agent::Codex),
+        words(&["npx", "codex", "--model", "acme"])
+    );
+    assert_eq!(config.command_for(Agent::ClaudeCode), words(&["claude"]));
+}
+
+#[test]
+fn the_first_agent_program_a_wrapper_runs_decides() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "session_command = [\"env\", \"ACME=1\", \"claude\", \"--append-system-prompt\", \"codex\"]\n",
     );
 
     let config = read_at(home.path(), None).unwrap();
 
     assert_eq!(
         config.command_for(Agent::ClaudeCode),
-        words(&["acme-wrap", "codex"])
+        words(&["env", "ACME=1", "claude", "--append-system-prompt", "codex"])
+    );
+    assert_eq!(config.command_for(Agent::Codex), words(&["codex"]));
+}
+
+#[test]
+fn a_wrapper_running_neither_program_is_claude_codes() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "session_command = [\"acme-wrap\", \"--fast\"]\n",
+    );
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(
+        config.command_for(Agent::ClaudeCode),
+        words(&["acme-wrap", "--fast"])
     );
     assert_eq!(config.command_for(Agent::Codex), words(&["codex"]));
     assert!(!config.names_sessions());
@@ -80,13 +114,24 @@ fn a_session_command_variable_running_codex_is_codexs() {
 }
 
 #[test]
-fn agent_in_the_file_is_refused_as_an_unknown_key() {
+fn an_agent_line_left_from_an_older_harbour_is_ignored() {
     let home = tempfile::tempdir().unwrap();
-    let path = write_config(home.path(), "nerd_font = true\nagent = \"codex\"\n");
+    write_config(home.path(), "nerd_font = true\nagent = \"codex\"\n");
 
-    let refused = read_at(home.path(), None).err().unwrap().to_string();
+    let config = read_at(home.path(), None).unwrap();
 
-    assert_eq!(refused, format!("{}:2: agent: unknown key", path.display()));
+    assert_eq!(config.command_for(Agent::ClaudeCode), words(&["claude"]));
+    assert_eq!(config.command_for(Agent::Codex), words(&["codex"]));
+}
+
+#[test]
+fn an_agent_line_of_any_type_is_ignored() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "agent = 3\n");
+
+    let config = read_at(home.path(), None);
+
+    assert!(config.is_ok());
 }
 
 #[test]

@@ -10,7 +10,7 @@ use harbour::state::State;
 use tempfile::TempDir;
 
 use crate::keeping::remembered_after_a_while;
-use crate::{Screen, below, home, script};
+use crate::{Screen, below, home, in_order, script};
 
 const ID: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const TITLE: &str = "acme fix the login test";
@@ -31,10 +31,10 @@ fn a_remembered_codex_session_comes_back_as_a_stopped_card() {
 }
 
 #[test]
-fn claude_codes_and_codexs_remembered_sessions_both_come_back() {
+fn claude_codes_and_codexs_remembered_sessions_come_back_in_their_saved_order() {
     let codex = Codex::new();
     codex.rollout(OLD_DAY, ID, TITLE);
-    codex.remember(ID, TITLE, 0);
+    codex.remember(ID, TITLE, 1);
     let claude = Memory::new(&codex.dir.path().join("state/harbour/claude"));
     claude
         .keep(&Remembered {
@@ -42,13 +42,17 @@ fn claude_codes_and_codexs_remembered_sessions_both_come_back() {
             directory: home(),
             title: "acme claude conversation".to_string(),
             given_title: None,
-            position: 1,
+            position: 0,
         })
         .unwrap();
     let mut screen = Screen::of(codex.app(script("exec sleep 600")).with_memory(claude));
 
     let shown = screen.wait_for_all(&[TITLE, "acme claude conversation"]);
 
+    assert!(
+        in_order(&shown, &["acme claude conversation", TITLE]),
+        "{shown}"
+    );
     assert_eq!(below(&shown, TITLE), "stopped");
     assert_eq!(below(&shown, "acme claude conversation"), "stopped");
 }

@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use ratatui::style::Color;
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use toml::{Spanned, Value};
 
 use crate::editor::EditorDir;
@@ -104,6 +105,8 @@ struct Written {
     tidy_after: Option<Spanned<Value>>,
     colors: Option<Spanned<Value>>,
     keys: Option<Spanned<Value>>,
+    #[serde(rename = "agent")]
+    _agent: Option<IgnoredAny>,
 }
 
 #[derive(Deserialize, Default)]

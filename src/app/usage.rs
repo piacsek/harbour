@@ -65,6 +65,10 @@ impl Usage {
 }
 
 impl App {
+    pub(super) fn usage_of(&mut self, agent: Agent, command: &[String]) {
+        self.usage.command = derived(agent, command);
+    }
+
     pub fn with_usage(mut self, command: Vec<String>) -> App {
         self.usage.command = Ok(command);
         self

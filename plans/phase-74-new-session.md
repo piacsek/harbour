@@ -27,12 +27,16 @@ on `PATH`, `n` opens the picker as before. The `agent` setting and `HARBOUR_AGEN
 
 ## Decided
 
-- `session_command` is used only when the agent picked is the one whose program it runs
-  (`Agent::runs`); a command running neither agent's program (a wrapper) applies to Claude Code,
-  as today. Otherwise harbour starts the picked agent's own program (`claude` or `codex`).
+- `session_command` is used only for the agent whose program is the first agent program among
+  its words (`Agent::runs`, the way `agent::codex::resume` finds its `codex` word), so a wrapper
+  such as `npx codex` or `env ACME=1 claude` runs that agent (review round 1); a command naming
+  neither applies to Claude Code, as today. Otherwise harbour starts the picked agent's own
+  program (`claude` or `codex`). A wrapper counts as on `PATH` when its own program resolves.
   `harbour --help` and its pinned copy in `tests/cli.rs` say so.
-- `agent` and `HARBOUR_AGENT` are removed: `agent` in the file is refused as an unknown key,
-  `harbour config` lists neither. The inference of #315 goes with them.
+- `agent` and `HARBOUR_AGENT` are removed. Review round 1 overrode the issue's "refused as an
+  unknown key": `agent` in the file, of any type, is accepted and ignored, so a file from an older
+  release still opens (as #314 fixed for another key); `harbour config` lists neither and
+  `HARBOUR_AGENT` is not read. The inference of #315 goes with them.
 - An agent is on `PATH` when the program of the command harbour would run for it resolves: a
   bare name found on `PATH` (`tmux::located`), a path that is an executable file. So a
   `session_command` naming `/opt/acme/bin/claude` counts for Claude Code. Read once at start.
@@ -48,7 +52,9 @@ on `PATH`, `n` opens the picker as before. The `agent` setting and `HARBOUR_AGEN
   (`git` found on `PATH` by the process), on a thread of its own: `…` until it answers, then
   `<branch> · clean` or `<branch> · changed` (any line after the `##` one), `not a git
   repository` when git fails, `detached` as the branch on a detached `HEAD`, nothing when git
-  cannot start. Started once per popup opened; nothing waits on it.
+  cannot start. Started once per popup opened, except that a read still running for the same
+  directory is reused rather than another git started (review round 1: the smallest way to keep
+  opening and closing from piling up git processes); nothing waits on it.
 - Keys in the popup: `j`, Down, Tab to the agent row; `k`, Up, Shift-Tab to the directory row,
   stopping at the ends. `l` or Right on the directory row opens the picker; on the agent row
   moves the box right; `h` or Left moves it left (nothing on the directory row). Enter starts
@@ -64,8 +70,14 @@ on `PATH`, `n` opens the picker as before. The `agent` setting and `HARBOUR_AGEN
   fit are cut at the bottom. ` ✦ new session ` in its top border, `j k move · ⏎ start · Esc cancel`
   centred in its bottom border, dropped when it does not fit. Hints right-aligned, 2 columns from
   the right, dropped when they do not fit beside the path or the tabs.
-- `u` reports Claude Code's usage, run from Claude Code's command: with no agent setting there
-  is no "Codex has no usage report" left to say.
+- `u` reports Claude Code's usage, run from Claude Code's command; with Codex alone on `PATH` it
+  says `Codex has no usage report` (review round 1).
+- Enter in the window focuses the new session's pane, as a pick from the picker does (round 1).
+- Remembered cards of both agents are sorted together by saved position before the cap of 100,
+  so a mixed order survives a restart (round 1).
+- With no card, the pane border's agent falls back to Claude Code: round 1 asked for the first
+  agent on `PATH`, but `shown_agent` is only read side by side, which needs a running card, so
+  the fallback is never drawn and was left as it is.
 - Remembered sessions: both agents' come back, each from its own folder of the state folder (the
   memory of #303 kept per agent), so removing `agent` loses no Codex conversation.
 - The help's `n` row reads `start: directory and agent`; the README key table follows it.
@@ -119,3 +131,5 @@ on `PATH`, `n` opens the picker as before. The `agent` setting and `HARBOUR_AGEN
 - `process` The app module was written before its red run; it was moved aside, a no-op stub showed 37 red tests, then it was restored → none
 - `test-seam` Three end-to-end demo tests sent `n` expecting the picker or a start; they now press `l` or Enter in the window → code
 - `tooling` The screenshot script ran its non-demo shots on the user's `PATH`, where both agents may be installed, so `n` would open the window there → code
+- `review-loop` Round 1 found that a wrapper such as `npx codex` could no longer run Codex and that an old `agent` line would stop harbour from opening, the same upgrade trap #314 fixed → code
+- `review-loop` Round 1 found that recalled cards were capped and ordered per agent, losing a mixed order across a restart → code

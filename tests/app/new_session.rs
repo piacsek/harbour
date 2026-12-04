@@ -298,6 +298,55 @@ fn the_demo_offers_both_agents_and_a_clean_checkout_whatever_is_on_path() {
     assert!(in_order(&shown, &["claude", "codex"]), "{shown}");
 }
 
+#[test]
+fn enter_gives_the_new_session_the_focus() {
+    crate::needs_a_terminal();
+    let app = App::new(crate::reading_agent())
+        .with_agents(vec![
+            (Agent::ClaudeCode, crate::reading_agent()),
+            (Agent::Codex, codex()),
+        ])
+        .with_git(script("exec sleep 600"));
+    let mut screen = Screen::of(app);
+    screen.press('n');
+    screen.wait_for(new_session::TITLE);
+    screen.press('l');
+    screen.wait_for(&format!("{} 1", directory()));
+    screen.press('n');
+    screen.wait_for(new_session::TITLE);
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.wait_for(&format!("{} 2", directory()));
+
+    screen.type_text("hello\r");
+
+    let shown = screen.wait_for("acme agent got: hello");
+    assert!(shown.contains("acme agent got: hello"), "{shown}");
+}
+
+#[test]
+fn opening_the_window_again_while_git_still_reads_starts_no_second_git() {
+    let scratch = tempfile::tempdir().unwrap();
+    let count = scratch.path().join("count");
+    let git = script(&format!(
+        "echo read >> '{}'; exec sleep 600",
+        count.display()
+    ));
+    let mut screen = started(both().with_git(git));
+    screen.press('n');
+    screen.wait_for(new_session::TITLE);
+    screen.wait_until("git read once", |_| reads(&count) == 1);
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+    screen.wait_until("the window closed", |shown| {
+        !shown.contains(new_session::TITLE)
+    });
+
+    screen.press('n');
+    screen.wait_for(new_session::TITLE);
+
+    settled(&mut screen, |_| reads(&count) > 1);
+    assert_eq!(reads(&count), 1);
+}
+
 fn both() -> App {
     App::new(claude())
         .with_agents(vec![(Agent::ClaudeCode, claude()), (Agent::Codex, codex())])
@@ -341,4 +390,11 @@ fn below_path(shown: &str) -> String {
 fn mode(folder: &Path) -> u32 {
     use std::os::unix::fs::PermissionsExt;
     fs::metadata(folder).unwrap().permissions().mode() & 0o777
+}
+
+fn reads(count: &Path) -> usize {
+    fs::read_to_string(count)
+        .unwrap_or_default()
+        .lines()
+        .count()
 }

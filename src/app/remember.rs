@@ -47,37 +47,14 @@ impl App {
             return;
         }
         self.recalled = true;
-        for at in 0..self.memories.len() {
-            self.recall_of(at);
-        }
-    }
-
-    fn recall_of(&mut self, at: usize) {
-        let (agent, memory) = &self.memories[at];
-        let agent = *agent;
-        let listed = match agent {
-            Agent::ClaudeCode => self.transcripts.as_deref().map(Transcript::existing),
-            Agent::Codex => self.rollouts.as_deref().map(rollout::existing),
-        };
-        let existing = match listed {
-            None => None,
-            Some(ids) => match ids {
-                None => return,
-                found => found,
-            },
-        };
-        let mut recalled = Vec::new();
-        for remembered in memory.recall() {
-            if existing
-                .as_ref()
-                .is_some_and(|ids| !ids.contains(&remembered.session_id))
-            {
-                memory.forget_stale(&remembered.session_id);
-            } else if recalled.len() < RECALLED {
-                recalled.push(remembered);
-            }
-        }
-        for remembered in recalled {
+        let mut recalled: Vec<(Agent, Remembered)> = (0..self.memories.len())
+            .flat_map(|at| self.recall_of(at))
+            .collect();
+        recalled.sort_by(|(_, a), (_, b)| {
+            (a.position, &a.session_id).cmp(&(b.position, &b.session_id))
+        });
+        recalled.truncate(RECALLED);
+        for (agent, remembered) in recalled {
             self.sessions.push(Entry {
                 id: 0,
                 agent,
@@ -104,6 +81,34 @@ impl App {
                 reservation: None,
             });
         }
+    }
+
+    fn recall_of(&self, at: usize) -> Vec<(Agent, Remembered)> {
+        let (agent, memory) = &self.memories[at];
+        let agent = *agent;
+        let listed = match agent {
+            Agent::ClaudeCode => self.transcripts.as_deref().map(Transcript::existing),
+            Agent::Codex => self.rollouts.as_deref().map(rollout::existing),
+        };
+        let existing = match listed {
+            None => None,
+            Some(ids) => match ids {
+                None => return Vec::new(),
+                found => found,
+            },
+        };
+        let mut recalled = Vec::new();
+        for remembered in memory.recall() {
+            if existing
+                .as_ref()
+                .is_some_and(|ids| !ids.contains(&remembered.session_id))
+            {
+                memory.forget_stale(&remembered.session_id);
+            } else if recalled.len() < RECALLED {
+                recalled.push((agent, remembered));
+            }
+        }
+        recalled
     }
 
     pub(super) fn select(&mut self, index: usize) {

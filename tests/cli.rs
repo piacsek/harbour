@@ -364,9 +364,9 @@ shows as v<version> with an arrow on the sidebar) and claude_icon (the glyph
 before claude with nerd_font on: \"sparkle\", the default, or \"clawd\",
 U+100000, which only a font of your own draws; in Ghostty, map it with
 font-codepoint-map = U+100000=<font family>).
-session_command runs for the agent whose program it names, claude or codex;
-one naming neither, a wrapper, runs for Claude Code, and the other agent runs
-its own program. codex_icon is the glyph before codex: \"console\", the
+session_command runs for the first agent among its words, claude or codex, so
+a wrapper such as npx codex runs Codex; one naming neither runs for Claude
+Code, and the other agent runs its own program. codex_icon is the glyph before codex: \"console\", the
 default, or \"openai\", U+100001, mapped the same way. HARBOUR_EDITOR,
 HARBOUR_DIR_PICKER, HARBOUR_SESSION_COMMAND and HARBOUR_PREFIX outrank the
 file's editor, picker, session_command and prefix; the other settings are read

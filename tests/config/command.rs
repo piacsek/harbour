@@ -343,7 +343,7 @@ fn harbour_config_says_a_tidy_variable_that_is_not_utf8_was_ignored() {
 #[test]
 fn harbour_config_lists_no_agent_and_names_the_codex_icon_from_the_file() {
     let home = tempfile::tempdir().unwrap();
-    write_config(home.path(), "codex_icon = \"openai\"\n");
+    write_config(home.path(), "codex_icon = \"openai\"\nagent = \"codex\"\n");
 
     let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
         .arg("config")

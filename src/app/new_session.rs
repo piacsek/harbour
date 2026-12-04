@@ -30,6 +30,7 @@ pub(super) struct NewSession {
     last_agent: Option<Agent>,
     place: Option<PathBuf>,
     git: Vec<String>,
+    reading: Option<(PathBuf, Arc<OnceLock<Checkout>>)>,
 }
 
 struct Open {
@@ -49,12 +50,18 @@ impl NewSession {
             last_agent: None,
             place: None,
             git: vec!["git".to_string()],
+            reading: None,
         }
     }
 }
 
 impl App {
     pub fn with_agents(mut self, agents: Vec<(Agent, Vec<String>)>) -> App {
+        if !agents.iter().any(|(agent, _)| *agent == Agent::ClaudeCode)
+            && let Some((agent, command)) = agents.first()
+        {
+            self.usage_of(*agent, &command.clone());
+        }
         if !agents.is_empty() {
             self.new_session.agents = agents;
         }
@@ -107,7 +114,7 @@ impl App {
             .map(|entry| entry.directory.clone())
             .or_else(|| self.new_session.last_directory.clone());
         let checkout = match &directory {
-            Some(directory) => read_checkout(&self.new_session.git, directory),
+            Some(directory) => self.checkout_of(directory),
             None => Arc::new(OnceLock::new()),
         };
         self.failed = None;
@@ -117,6 +124,18 @@ impl App {
             on_agents: false,
             checkout,
         });
+    }
+
+    fn checkout_of(&mut self, directory: &Path) -> Arc<OnceLock<Checkout>> {
+        if let Some((read, checkout)) = &self.new_session.reading
+            && read == directory
+            && checkout.get().is_none()
+        {
+            return Arc::clone(checkout);
+        }
+        let checkout = read_checkout(&self.new_session.git, directory);
+        self.new_session.reading = Some((directory.to_path_buf(), Arc::clone(&checkout)));
+        checkout
     }
 
     pub(super) fn new_session_open(&self) -> bool {
@@ -156,7 +175,11 @@ impl App {
             return;
         };
         let agent = self.new_session.agents[open.chosen].0;
+        let before = self.started;
         self.start_new(agent, &directory);
+        if self.started > before {
+            self.pane_focused = true;
+        }
     }
 
     pub(super) fn pick_or_start(&mut self, agent: Agent) {

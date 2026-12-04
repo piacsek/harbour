@@ -142,6 +142,17 @@ fn a_new_conversation_in_a_codex_card_shows_its_newer_rollout() {
 }
 
 #[test]
+fn usage_with_only_codex_on_path_says_codex_has_no_report() {
+    let codex = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(codex_app(codex.path(), CODEX_AGENT));
+
+    screen.prefixed('u');
+
+    let shown = screen.draw();
+    assert!(shown.contains("Codex has no usage report"), "{shown}");
+}
+
+#[test]
 fn the_demo_shows_its_codex_card_working() {
     let scratch = tempfile::tempdir().unwrap();
     let registry = harbour::demo::Registry::create_in(scratch.path()).unwrap();
