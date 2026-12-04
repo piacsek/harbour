@@ -107,6 +107,21 @@ fn a_permission_prompt_below_a_ruled_line_of_tool_output_is_no_input_box() {
 }
 
 #[test]
+fn a_dialog_after_a_ruled_prompt_line_of_tool_output_is_no_input_box() {
+    let screen = rows(&[
+        "──────────────────────────────",
+        "> node --test",
+        "",
+        "──────────────────────────────",
+        " Bash command",
+        " Do you want to proceed?",
+        " ❯ 1. Yes",
+    ]);
+
+    assert_eq!(input_box(&screen, WIDTH), None);
+}
+
+#[test]
 fn a_short_rule_above_a_prompt_is_no_input_box() {
     let screen = rows(&[
         "The retry now waits on its clock.",

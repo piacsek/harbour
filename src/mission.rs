@@ -270,13 +270,15 @@ fn boxed(rows: &[String], top: usize, width: u16) -> bool {
     }
     let bottom = rows[top + 2..]
         .iter()
-        .position(|row| rule(row, '╰', '╯', width));
+        .position(|row| row.trim().is_empty() || rule(row, '╰', '╯', 0))
+        .map(|offset| top + 2 + offset);
     bottom.is_some_and(|bottom| {
-        rows[top + 3 + bottom..]
-            .iter()
-            .filter(|row| !row.trim().is_empty())
-            .count()
-            <= STATUS_ROWS
+        rule(&rows[bottom], '╰', '╯', width)
+            && rows[bottom + 1..]
+                .iter()
+                .filter(|row| !row.trim().is_empty())
+                .count()
+                <= STATUS_ROWS
     })
 }
 

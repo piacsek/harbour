@@ -35,6 +35,9 @@ ends on the rows just above that box (#286).
   the top border spans at least 3/4 of the screen's width, a bottom border as wide (`╰` then
   `─` then `╯`, or `─` alone) follows below the prompt, and at most 4 rows holding text sit
   under that bottom border (Claude Code's status lines).
+- Mine, after review round 2: the bottom border is the first rule or blank row after the prompt,
+  so a later dialog's rule never closes a `>` line of tool output; a typed blank line in a ruled
+  box makes the tile fall back to the last rows.
 - Mine: a box cut by the screen's top (its top border scrolled off) is not found, so the tile
   falls back to the last rows; cropping above it would leave the tile empty.
 - Mine: a box found on the screen's first rows leaves the tile empty: nothing was drawn above it.
@@ -67,8 +70,8 @@ are drawn as phase 63 draws them; no sidebar shows in Mission Control.
 ## Outcome
 
 - Built as decided, the whole issue in one pull request; nothing went to a follow-up.
-- Red runs: the `input_box` table (now `tests/input_box.rs`, since `tests/mission.rs` passed the
-  700-line limit) failed against a stub returning none;
+- Red runs: the `input_box` table (now `tests/mission/input_box.rs`, since `tests/mission.rs`
+  passed the 700-line limit) failed against a stub returning none;
   `tests/session/tail.rs` failed while `draw_tail` ignored where to stop;
   `tests/app/mission.rs` failed on the Claude Code tile before the app passed `input_box`. The
   Codex and zoomed tiles' tests and the e2e were green on their first run: the Codex and zoomed
@@ -79,13 +82,17 @@ are drawn as phase 63 draws them; no sidebar shows in Mission Control.
   the width, bottom border and status rows checks above); the app tests' box printed a stray
   backslash (they now run `tests/fixtures/boxed-agent.sh`, a box as wide as the terminal);
   bash and memory mode prompts were never cropped; the known-limits entry lacked the file's
-  format. Each fix to `src/` went red first: `tests/input_box.rs` against the old matching, a
+  format. Each fix to `src/` went red first: the `input_box` table against the old matching, a
   new `tests/session/tail.rs` test with the width passed as 0, the app tests and the e2e with
   the crop given to Codex.
+- Review round 2 found no must or should; its four nits were fixed in one commit: the bottom
+  border is the first rule or blank row after the prompt (red first in
+  `tests/mission/input_box.rs`), the known limit names a multi-line status line, the table moved
+  under `tests/mission/`, and the zoomed test waits for the status row too.
 - `docs/known-limits.md` names the layout this reads; the demo draws no input box, so
   `docs/mission-control.png` is unchanged.
 
 ## Hurdles
 
-- `tooling` the `input_box` table pushed `tests/mission.rs` past the 700-line limit of `tests/source_size.rs`, so it moved to `tests/input_box.rs` → code
+- `tooling` the `input_box` table pushed `tests/mission.rs` past the 700-line limit of `tests/source_size.rs`, so `tests/mission.rs` became `tests/mission/main.rs` and the table `tests/mission/input_box.rs` → code
 - `test-seam` the e2e `PATH` has no `sed` or `cut`, and macOS `sh` mangles a multibyte character appended to a variable, so the box fixture draws its rule with a `printf` loop → code

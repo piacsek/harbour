@@ -78,7 +78,12 @@ fn a_zoomed_claude_code_tile_shows_its_input_box() {
 
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
-    let shown = screen.wait_for_all(&[&zoomed_footer("acme-home 1"), ANSWER, BOX_PROMPT]);
+    let shown = screen.wait_for_all(&[
+        &zoomed_footer("acme-home 1"),
+        ANSWER,
+        BOX_PROMPT,
+        BOX_STATUS,
+    ]);
     assert!(shown.contains(BOX_PROMPT), "{shown}");
     assert!(shown.contains(BOX_STATUS), "{shown}");
 }

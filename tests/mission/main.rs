@@ -15,6 +15,8 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::BorderType;
 
+mod input_box;
+
 #[test]
 fn one_or_two_sessions_sit_side_by_side() {
     assert_eq!(grid(1), (1, 1));
