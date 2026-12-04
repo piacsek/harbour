@@ -10,6 +10,8 @@ use nix::unistd::Pid;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+use crate::agent::Agent;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
@@ -81,17 +83,15 @@ fn fields(dir: &Path, pid: u32, since: SystemTime) -> Option<Option<Map<String, 
 }
 
 pub fn sessions_dir(config_dir: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
-    claude_dir(config_dir, home).map(|dir| dir.join("sessions"))
+    let agent = Agent::ClaudeCode;
+    agent.home(config_dir, home).map(|dir| agent.registry(&dir))
 }
 
 pub fn projects_dir(config_dir: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
-    claude_dir(config_dir, home).map(|dir| dir.join("projects"))
-}
-
-fn claude_dir(config_dir: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
-    config_dir
-        .filter(|dir| !dir.as_os_str().is_empty())
-        .or_else(|| home.map(|home| home.join(".claude")))
+    let agent = Agent::ClaudeCode;
+    agent
+        .home(config_dir, home)
+        .map(|dir| agent.transcripts(&dir))
 }
 
 pub fn open_ids(dir: &Path) -> HashSet<String> {

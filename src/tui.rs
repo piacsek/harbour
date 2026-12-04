@@ -22,6 +22,7 @@ use ratatui::{Terminal, TerminalOptions};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::low_level::{emulate_default_handler, signal_name};
 
+use crate::agent::Agent;
 use crate::app::App;
 use crate::config::{Config, Source};
 use crate::cursor::Shape;
@@ -355,7 +356,7 @@ fn dir_picker(config: &Config) -> Picker {
 
 fn claude_sessions() -> Option<std::path::PathBuf> {
     registry::sessions_dir(
-        std::env::var_os("CLAUDE_CONFIG_DIR").map(Into::into),
+        std::env::var_os(Agent::ClaudeCode.home_variable()).map(Into::into),
         std::env::var_os("HOME").map(Into::into),
     )
     .and_then(|dir| std::path::absolute(dir).ok())
@@ -363,7 +364,7 @@ fn claude_sessions() -> Option<std::path::PathBuf> {
 
 fn claude_projects() -> Option<std::path::PathBuf> {
     registry::projects_dir(
-        std::env::var_os("CLAUDE_CONFIG_DIR").map(Into::into),
+        std::env::var_os(Agent::ClaudeCode.home_variable()).map(Into::into),
         std::env::var_os("HOME").map(Into::into),
     )
     .and_then(|dir| std::path::absolute(dir).ok())

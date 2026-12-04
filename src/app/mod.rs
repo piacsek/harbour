@@ -32,6 +32,7 @@ mod zoom;
 use draw::exit_note;
 use logging::Input;
 
+use crate::agent::Agent;
 use crate::card::Sidebar;
 use crate::demo;
 use crate::editor::{Changes, Editor, EditorDir, Program};
@@ -57,6 +58,7 @@ const HINT: &str = "No session yet: press n to start one.";
 const READ_EVERY: Duration = Duration::from_millis(500);
 
 pub struct App {
+    agent: Agent,
     command: Vec<String>,
     home: PathBuf,
     picker: Option<Picker>,
@@ -203,8 +205,10 @@ impl App {
             .ok()
             .or_else(|| std::env::var_os("PWD").map(PathBuf::from))
             .unwrap_or_default();
-        let usage = usage::Usage::new(&command);
+        let agent = Agent::ClaudeCode;
+        let usage = usage::Usage::new(agent, &command);
         App {
+            agent,
             command,
             home,
             picker: None,
@@ -375,7 +379,7 @@ impl App {
         let mut app = App::new(demo::fresh())
             .with_home(demo::checkout(&registry, "acme-api", "main"))
             .with_registry(registry.clone())
-            .with_transcripts(registry.join("projects"))
+            .with_transcripts(Agent::ClaudeCode.transcripts(&registry))
             .with_picker(demo::picker())
             .with_editor(demo::editor())
             .with_usage(demo::usage())

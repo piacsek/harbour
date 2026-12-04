@@ -7,6 +7,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Map, Value};
 
+use crate::agent::Agent;
+
 const TAIL: u64 = 1024 * 1024;
 const SEARCH_EVERY: Duration = Duration::from_secs(5);
 const META: u64 = 64 * 1024;
@@ -33,6 +35,7 @@ pub struct Tasks {
 }
 
 pub struct Transcript {
+    agent: Agent,
     projects: PathBuf,
     session_id: String,
     path: Option<PathBuf>,
@@ -72,6 +75,7 @@ enum Listing {
 impl Transcript {
     pub fn new(projects: &Path, session_id: &str) -> Transcript {
         Transcript {
+            agent: Agent::ClaudeCode,
             projects: projects.to_path_buf(),
             session_id: session_id.to_string(),
             path: None,
@@ -109,7 +113,7 @@ impl Transcript {
             .flat_map(|files| files.flatten())
             .filter_map(|file| {
                 let name = file.file_name();
-                let id = name.to_str()?.strip_suffix(".jsonl")?;
+                let id = Agent::ClaudeCode.transcript_id(name.to_str()?)?;
                 (plain(id) && file.path().is_file()).then(|| id.to_string())
             })
             .collect();
@@ -142,7 +146,9 @@ impl Transcript {
         let Some(path) = self.found() else {
             return;
         };
-        self.facts.subagents = self.running(&path.with_extension("").join("subagents"));
+        if let Some(folder) = self.agent.subagents(&path) {
+            self.facts.subagents = self.running(&folder);
+        }
         let Ok(mut file) = File::open(&path) else {
             self.lost();
             return;
@@ -197,7 +203,7 @@ impl Transcript {
         if !plain(&self.session_id) {
             return None;
         }
-        let name = format!("{}.jsonl", self.session_id);
+        let name = self.agent.transcript_file(&self.session_id);
         self.path = fs::read_dir(&self.projects)
             .ok()?
             .flatten()
@@ -207,11 +213,12 @@ impl Transcript {
     }
 
     fn read_tasks(&mut self) {
-        let listing = match self.projects.parent() {
-            Some(config) if plain(&self.session_id) => {
-                listing(&config.join("tasks").join(&self.session_id), self.writing)
-            }
-            _ => Listing::Missing,
+        let folder = plain(&self.session_id)
+            .then(|| self.agent.tasks(&self.projects, &self.session_id))
+            .flatten();
+        let listing = match folder {
+            Some(folder) => listing(&folder, self.writing),
+            None => Listing::Missing,
         };
         let (present, largest) = match listing {
             Listing::Missing => {

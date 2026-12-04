@@ -1,7 +1,8 @@
+use crate::agent::Agent;
 use crate::icons::{self, ClaudeIcon};
 use crate::text;
 
-const CLAUDE: &str = "claude";
+const CLAUDE: &str = Agent::ClaudeCode.program();
 const SEPARATORS: usize = " ".len() + " | ".len() + " ".len();
 
 pub fn strip(editor: &str, directory: Option<&str>, width: usize) -> [String; 2] {

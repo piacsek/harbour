@@ -1,4 +1,3 @@
-use std::ffi::OsStr;
 use std::fs::{self, DirBuilder, Permissions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
@@ -14,6 +13,7 @@ use ratatui::widgets::{Clear, Paragraph};
 
 use super::logging::Input;
 use super::{App, draw, refusal};
+use crate::agent::Agent;
 use crate::mouse::{self, Gesture, Target};
 use crate::session::{Role, Session};
 use crate::usage::Report;
@@ -50,9 +50,9 @@ impl Usage {
         finished
     }
 
-    pub(super) fn new(session_command: &[String]) -> Usage {
+    pub(super) fn new(agent: Agent, session_command: &[String]) -> Usage {
         Usage {
-            command: derived(session_command),
+            command: derived(agent, session_command),
             place: None,
             open: None,
             exited: None,
@@ -239,22 +239,17 @@ fn area(screen: Rect) -> Rect {
     )
 }
 
-fn derived(session_command: &[String]) -> Result<Vec<String>, String> {
+fn derived(agent: Agent, session_command: &[String]) -> Result<Vec<String>, String> {
     let program = session_command.first().map_or("", String::as_str);
-    if Path::new(program).file_name() == Some(OsStr::new("claude")) {
-        Ok(vec![
-            program.to_string(),
-            "-p".to_string(),
-            "--no-session-persistence".to_string(),
-            "--setting-sources".to_string(),
-            "user".to_string(),
-            "/usage".to_string(),
-        ])
-    } else {
-        Err(format!(
-            "Usage needs Claude Code; the session command runs {program}"
-        ))
-    }
+    agent
+        .usage(program)
+        .filter(|_| agent.runs(program))
+        .ok_or_else(|| {
+            format!(
+                "Usage needs {}; the session command runs {program}",
+                agent.name()
+            )
+        })
 }
 
 fn private(directory: &Path) -> io::Result<()> {
