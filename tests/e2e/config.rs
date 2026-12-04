@@ -447,7 +447,7 @@ fn the_sidebar_shows_the_hint_bar_by_default() {
     let server = Server::start("config-hints-on", 120, 20);
     server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
 
-    server.wait_for_screen(&sidebar_hints());
+    server.wait_for_screen(&empty_sidebar_hints());
 }
 
 #[test]
@@ -460,7 +460,7 @@ fn hints_false_in_the_file_hides_the_hint_bar() {
 
     let screen = server.wait_for_screen("press n to start one");
 
-    assert!(!screen.contains(&sidebar_hints()), "{screen}");
+    assert!(!screen.contains(&empty_sidebar_hints()), "{screen}");
 }
 
 #[test]
@@ -541,8 +541,8 @@ fn coloured_row(server: &Server, row: usize) -> String {
         .to_string()
 }
 
-fn sidebar_hints() -> String {
-    hints::sidebar(&Keymap::default(), Color::Cyan, 38)
+fn empty_sidebar_hints() -> String {
+    hints::empty(&Keymap::default(), Color::Cyan, 38)
         .spans
         .iter()
         .map(|span| span.content.as_ref())
