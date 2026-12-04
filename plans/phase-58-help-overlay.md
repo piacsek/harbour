@@ -114,6 +114,7 @@ shipping task 1 alone would have meant rewriting tests that task 2 deleted anywa
     `sidebar narrower`, `sidebar wider`, and `swap the halves` for either swap.
   - Below 80 columns the one-column help is clipped at the bottom on 24 rows, so the end of
     `OTHER` and the legend do not show there (the orchestrator's decision: clip, no scrolling).
+- Review stopped at the 3-round limit with no must or should left; the minor findings left are listed in the pull request body.
 - The phase number is 58, not 57: phase 57 (the directory picker) was already merged, so the
   branch was renamed `phase-58-help-overlay` before its first push.
 
