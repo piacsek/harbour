@@ -10,12 +10,13 @@ use ratatui::widgets::{Block, Paragraph, Wrap};
 use super::logging::Input;
 use super::previous::Card;
 use super::{App, remember};
+use crate::agent::Agent;
 use crate::card::Ended;
 use crate::keymap::Action;
 use crate::keys;
 use crate::mission::{
-    Move, border, footer, label, note, order, sidebar_mark, step, strip, tiles, title, zoom_areas,
-    zoom_footer,
+    Move, border, footer, input_box, label, note, order, sidebar_mark, step, strip, tiles, title,
+    zoom_areas, zoom_footer,
 };
 use crate::state::{Counts, State};
 use crate::text::fit;
@@ -348,7 +349,11 @@ impl App {
                     cursor = (None, 0);
                 }
             }
-            Some(session) => session.draw_tail(inside, frame.buffer_mut(), now),
+            Some(session) => session.draw_tail(inside, frame.buffer_mut(), now, |rows, width| {
+                (entry.agent == Agent::ClaudeCode)
+                    .then(|| input_box(rows, width))
+                    .flatten()
+            }),
             None => frame.render_widget(
                 Paragraph::new(remember::pane(entry.why)).wrap(Wrap { trim: false }),
                 inside,

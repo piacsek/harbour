@@ -245,7 +245,13 @@ impl Session {
         (cursor(&parser, area, now), parser.callbacks().shape)
     }
 
-    pub fn draw_tail(&self, area: Rect, buffer: &mut Buffer, now: Instant) {
+    pub fn draw_tail(
+        &self,
+        area: Rect,
+        buffer: &mut Buffer,
+        now: Instant,
+        end: impl FnOnce(&[String], u16) -> Option<usize>,
+    ) {
         let mut parser = self.parser.lock().unwrap();
         let (rows, cols) = parser.screen().size();
         let mut whole = Buffer::empty(Rect::default());
@@ -254,12 +260,13 @@ impl Session {
             let screen = shown(parser, now);
             let (rows, cols) = screen.size();
             whole = Buffer::empty(Rect::new(0, 0, cols, rows));
-            used = screen
-                .rows(0, cols)
-                .enumerate()
-                .filter(|(_, row)| !row.trim().is_empty())
-                .last()
-                .map_or(0, |(index, _)| index + 1);
+            let texts: Vec<String> = screen.rows(0, cols).collect();
+            let end = end(&texts, cols).unwrap_or(texts.len());
+            used = texts
+                .iter()
+                .take(end)
+                .rposition(|row| !row.trim().is_empty())
+                .map_or(0, |index| index + 1);
             PseudoTerminal::new(screen)
                 .cursor(Cursor::default().visibility(false))
                 .render(whole.area, &mut whole);

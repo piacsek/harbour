@@ -19,6 +19,8 @@ const SIDEBAR_ORDER: &str = "sidebar order";
 const NAME: &str = "mission control";
 const CUT: &str = "…";
 const CHIP_GAP: &str = "   ";
+const WIDE_OF: (usize, usize) = (3, 4);
+const STATUS_ROWS: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Move {
@@ -254,4 +256,42 @@ pub fn zoom_footer(title: &str, keymap: &Keymap, room: usize) -> Line<'static> {
         .find(|text| columns(text) <= room)
         .unwrap_or_else(|| fit(&hints[0], room));
     Line::styled(shown, Modifier::DIM)
+}
+
+pub fn input_box(rows: &[String], width: u16) -> Option<usize> {
+    (0..rows.len().saturating_sub(1))
+        .rev()
+        .find(|top| boxed(rows, *top, width))
+}
+
+fn boxed(rows: &[String], top: usize, width: u16) -> bool {
+    if !rule(&rows[top], '╭', '╮', width) || !prompt(&rows[top + 1]) {
+        return false;
+    }
+    let bottom = rows[top + 2..]
+        .iter()
+        .position(|row| row.trim().is_empty() || rule(row, '╰', '╯', 0))
+        .map(|offset| top + 2 + offset);
+    bottom.is_some_and(|bottom| {
+        rule(&rows[bottom], '╰', '╯', width)
+            && rows[bottom + 1..]
+                .iter()
+                .filter(|row| !row.trim().is_empty())
+                .count()
+                <= STATUS_ROWS
+    })
+}
+
+fn rule(row: &str, left: char, right: char, width: u16) -> bool {
+    let row = row.trim();
+    let line = row.strip_prefix(left).unwrap_or(row);
+    let line = line.strip_suffix(right).unwrap_or(line);
+    let wide = row.chars().count() * WIDE_OF.1 >= usize::from(width) * WIDE_OF.0;
+    wide && !line.is_empty() && line.chars().all(|c| c == '─')
+}
+
+fn prompt(row: &str) -> bool {
+    let row = row.trim();
+    let row = row.strip_prefix('│').unwrap_or(row).trim_start();
+    row.starts_with(['>', '❯', '!', '#'])
 }
