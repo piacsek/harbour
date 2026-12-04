@@ -1,0 +1,326 @@
+use std::fs;
+use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+use std::path::{Path, PathBuf};
+
+use harbour::agent::codex::hook;
+
+mod statuses;
+
+#[test]
+fn a_missing_file_gets_harbours_hook_for_a_permission_request() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+
+    hook::install(&config).unwrap();
+
+    let table = parsed(&config);
+    let entry = &table["hooks"]["PermissionRequest"][0]["hooks"][0];
+    assert_eq!(entry["type"].as_str(), Some("command"));
+    assert_eq!(entry["command"].as_str(), Some("harbour codex-hook"));
+}
+
+#[test]
+fn every_event_harbour_reads_gets_the_hook() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+
+    hook::install(&config).unwrap();
+
+    let table = parsed(&config);
+    assert_eq!(command_of(&table, "PermissionRequest"), Some(hook::COMMAND));
+    assert_eq!(command_of(&table, "PostToolUse"), Some(hook::COMMAND));
+    assert_eq!(command_of(&table, "Stop"), Some(hook::COMMAND));
+    assert_eq!(command_of(&table, "Interrupt"), Some(hook::COMMAND));
+}
+
+#[test]
+fn a_missing_codex_home_is_made() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("acme-codex/config.toml");
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(command_of(&parsed(&config), "Stop"), Some(hook::COMMAND));
+}
+
+#[test]
+fn the_users_comments_and_order_stay_as_they_were() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    let original = "# acme settings\nmodel = \"acme-1\" # the fast one\n\n[profiles.acme]\nsandbox = \"read-only\"\n";
+    fs::write(&config, original).unwrap();
+
+    hook::install(&config).unwrap();
+
+    let written = fs::read_to_string(&config).unwrap();
+    assert!(written.starts_with(original), "{written}");
+    assert!(written.contains(hook::COMMAND), "{written}");
+}
+
+#[test]
+fn the_users_own_hooks_stay_beside_harbours() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(
+        &config,
+        "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype = \"command\"\ncommand = \"acme-notify\"\n",
+    )
+    .unwrap();
+
+    hook::install(&config).unwrap();
+
+    let table = parsed(&config);
+    let groups = table["hooks"]["Stop"].as_array().unwrap();
+    assert_eq!(groups.len(), 2);
+    assert_eq!(
+        groups[0]["hooks"][0]["command"].as_str(),
+        Some("acme-notify")
+    );
+    assert_eq!(
+        groups[1]["hooks"][0]["command"].as_str(),
+        Some(hook::COMMAND)
+    );
+}
+
+#[test]
+fn hooks_written_inline_get_harbours_inline_too() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(
+        &config,
+        "hooks = { Stop = [{ hooks = [{ type = \"command\", command = \"acme-notify\" }] }] }\n",
+    )
+    .unwrap();
+
+    hook::install(&config).unwrap();
+
+    let table = parsed(&config);
+    assert_eq!(
+        table["hooks"]["Stop"][0]["hooks"][0]["command"].as_str(),
+        Some("acme-notify")
+    );
+    assert_eq!(command_of(&table, "Stop"), Some(hook::COMMAND));
+    assert_eq!(command_of(&table, "PermissionRequest"), Some(hook::COMMAND));
+}
+
+#[test]
+fn an_installed_hook_leaves_the_file_untouched() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    hook::install(&config).unwrap();
+    let before = fs::metadata(&config).unwrap();
+    let text = fs::read_to_string(&config).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(fs::metadata(&config).unwrap().ino(), before.ino());
+    assert_eq!(fs::read_to_string(&config).unwrap(), text);
+}
+
+#[test]
+fn a_removed_hook_is_installed_again() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    hook::install(&config).unwrap();
+    fs::write(&config, "model = \"acme-1\"\n").unwrap();
+
+    hook::install(&config).unwrap();
+
+    let table = parsed(&config);
+    assert_eq!(table["model"].as_str(), Some("acme-1"));
+    assert_eq!(command_of(&table, "PermissionRequest"), Some(hook::COMMAND));
+}
+
+#[test]
+fn the_files_permissions_are_kept() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(&config, "model = \"acme-1\"\n").unwrap();
+    fs::set_permissions(&config, fs::Permissions::from_mode(0o640)).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(mode(&config), 0o640);
+}
+
+#[test]
+fn a_new_file_is_readable_by_its_owner_only() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+
+    hook::install(&config).unwrap();
+
+    assert_eq!(mode(&config), 0o600);
+}
+
+#[test]
+fn a_symlinked_file_stays_a_symlink_and_its_target_gets_the_hook() {
+    let home = tempfile::tempdir().unwrap();
+    let dotfiles = home.path().join("dotfiles");
+    fs::create_dir(&dotfiles).unwrap();
+    let target = dotfiles.join("codex.toml");
+    fs::write(&target, "model = \"acme-1\"\n").unwrap();
+    let config = home.path().join("config.toml");
+    symlink(&target, &config).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert!(fs::symlink_metadata(&config).unwrap().is_symlink());
+    assert_eq!(command_of(&parsed(&target), "Stop"), Some(hook::COMMAND));
+}
+
+#[test]
+fn a_file_that_does_not_parse_is_refused_and_left_alone() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(&config, "model = \n").unwrap();
+
+    let failure = hook::install(&config).unwrap_err();
+
+    assert!(
+        failure.starts_with(&format!("{}: ", config.display())),
+        "{failure}"
+    );
+    assert!(!failure.contains('\n'), "{failure}");
+    assert_eq!(fs::read_to_string(&config).unwrap(), "model = \n");
+}
+
+#[test]
+fn a_file_that_cannot_be_read_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::create_dir(&config).unwrap();
+
+    let failure = hook::install(&config).unwrap_err();
+
+    assert!(
+        failure.starts_with(&format!("{}: ", config.display())),
+        "{failure}"
+    );
+}
+
+#[test]
+fn hooks_that_are_not_a_table_are_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(&config, "hooks = 1\n").unwrap();
+
+    let failure = hook::install(&config).unwrap_err();
+
+    assert_eq!(
+        failure,
+        format!("{}: hooks is not a table", config.display())
+    );
+}
+
+#[test]
+fn an_event_that_is_not_a_list_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(&config, "[hooks]\nStop = \"acme\"\n").unwrap();
+
+    let failure = hook::install(&config).unwrap_err();
+
+    assert_eq!(
+        failure,
+        format!("{}: hooks.Stop is not a list", config.display())
+    );
+}
+
+#[test]
+fn a_folder_it_cannot_write_is_refused_and_the_file_left_whole() {
+    let home = tempfile::tempdir().unwrap();
+    let folder = home.path().join("codex");
+    fs::create_dir(&folder).unwrap();
+    let config = folder.join("config.toml");
+    fs::write(&config, "model = \"acme-1\"\n").unwrap();
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+
+    let failure = hook::install(&config);
+
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(
+        failure,
+        Err(format!(
+            "{}: Permission denied (os error 13)",
+            config.display()
+        ))
+    );
+    assert_eq!(fs::read_to_string(&config).unwrap(), "model = \"acme-1\"\n");
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+}
+
+#[test]
+fn the_message_line_names_the_file_and_the_reason() {
+    assert_eq!(
+        hook::not_installed("/acme/config.toml: Permission denied (os error 13)"),
+        "Codex hook not installed: /acme/config.toml: Permission denied (os error 13)"
+    );
+}
+
+#[test]
+fn a_check_passes_a_file_with_the_hook_or_without_a_file() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+
+    assert_eq!(hook::check(&config), Ok(()));
+    hook::install(&config).unwrap();
+    assert_eq!(hook::check(&config), Ok(()));
+}
+
+#[test]
+fn a_check_refuses_what_install_refuses_and_writes_nothing() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(&config, "hooks = 1\n").unwrap();
+
+    assert_eq!(hook::check(&config), hook::install(&config));
+    assert_eq!(fs::read_to_string(&config).unwrap(), "hooks = 1\n");
+}
+
+#[test]
+fn a_check_refuses_a_folder_it_could_not_write_the_hook_into() {
+    let home = tempfile::tempdir().unwrap();
+    let folder = home.path().join("codex");
+    fs::create_dir(&folder).unwrap();
+    let config = folder.join("config.toml");
+    fs::write(&config, "model = \"acme-1\"\n").unwrap();
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+
+    let checked = hook::check(&config);
+
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(
+        checked,
+        Err(format!(
+            "{}: Permission denied (os error 13)",
+            config.display()
+        ))
+    );
+}
+
+#[test]
+fn the_config_file_lives_in_codex_home() {
+    assert_eq!(
+        hook::config_file(Path::new("/acme/.codex")),
+        PathBuf::from("/acme/.codex/config.toml")
+    );
+}
+
+fn parsed(config: &Path) -> toml::Table {
+    fs::read_to_string(config).unwrap().parse().unwrap()
+}
+
+fn command_of<'a>(table: &'a toml::Table, event: &str) -> Option<&'a str> {
+    table["hooks"][event]
+        .as_array()?
+        .iter()
+        .filter_map(|group| group["hooks"].as_array())
+        .flatten()
+        .filter_map(|entry| entry["command"].as_str())
+        .find(|command| *command == hook::COMMAND)
+}
+
+fn mode(path: &Path) -> u32 {
+    fs::metadata(path).unwrap().permissions().mode() & 0o777
+}

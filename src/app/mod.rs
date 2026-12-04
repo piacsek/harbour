@@ -13,6 +13,7 @@ mod draw;
 mod find;
 mod group;
 mod handoff;
+mod hook;
 mod jump;
 mod key;
 mod logging;
@@ -128,6 +129,7 @@ pub struct App {
     tidied_at: Option<Instant>,
     tidy_clock: Box<dyn Fn() -> SystemTime>,
     transcript_paths: HashMap<String, PathBuf>,
+    codex_hooks: Option<hook::CodexHooks>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -286,6 +288,7 @@ impl App {
             tidied_at: None,
             tidy_clock: Box::new(SystemTime::now),
             transcript_paths: HashMap::new(),
+            codex_hooks: None,
         }
     }
 

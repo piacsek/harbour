@@ -1,6 +1,9 @@
 use std::ffi::OsStr;
+use std::io::Write;
 use std::os::unix::ffi::OsStrExt;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+
+use harbour::agent::codex::hook;
 
 #[test]
 fn version_prints_the_crate_version_on_stdout() {
@@ -343,6 +346,32 @@ fn log_without_a_log_writes_nothing_on_stderr() {
     assert!(launch_at_home(scratch.path(), &["log"]).stderr.is_empty());
 }
 
+#[test]
+fn codex_hook_records_a_permission_request_in_the_state_folder() {
+    let scratch = tempfile::tempdir().unwrap();
+    let id = "7c9e2f41-3b8a-4d6e-9f05-000000000001";
+    let input = format!(r#"{{"session_id":"{id}","hook_event_name":"PermissionRequest"}}"#);
+
+    let output = hooked(scratch.path(), input.as_bytes());
+
+    let statuses = scratch.path().join("state/harbour/codex");
+    assert!(output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(output.stderr.is_empty());
+    assert!(hook::waiting(&statuses, id, std::time::SystemTime::UNIX_EPOCH).is_some());
+}
+
+#[test]
+fn codex_hook_with_input_it_cannot_read_exits_zero_and_prints_nothing() {
+    let scratch = tempfile::tempdir().unwrap();
+
+    let output = hooked(scratch.path(), b"not json");
+
+    assert!(output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(output.stderr.is_empty());
+}
+
 const USAGE: &str = "harbour: Harbour: where shipping begins
 
 usage: harbour [--demo | --help | --version | changelog | status | log | config | edit [--] <file>]
@@ -496,4 +525,19 @@ fn write_aged(path: &std::path::Path, seconds: u64) {
     let file = std::fs::File::create(path).unwrap();
     let then = std::time::SystemTime::now() - std::time::Duration::from_secs(seconds);
     file.set_modified(then).unwrap();
+}
+
+fn hooked(home: &std::path::Path, input: &[u8]) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_harbour"))
+        .arg("codex-hook")
+        .env("HOME", home)
+        .env_remove("XDG_CONFIG_HOME")
+        .env("XDG_STATE_HOME", home.join("state"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    child.wait_with_output().unwrap()
 }

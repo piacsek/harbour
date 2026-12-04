@@ -4,6 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::agent::Agent;
+use harbour::agent::codex::hook;
 use harbour::app::App;
 use harbour::memory::{Memory, Remembered};
 use harbour::state::State;
@@ -57,6 +58,25 @@ fn enter_resumes_a_stopped_codex_card_with_its_id_in_its_directory() {
     let resumed = format!("acme codex resume {ID} in acme-home");
     let shown = screen.wait_for(&resumed);
     assert!(shown.contains(&resumed), "{shown}");
+}
+
+#[test]
+fn resuming_a_stopped_codex_card_installs_harbours_hook() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let config = hook::config_file(&codex.dir.path().join("codex"));
+    let app = codex
+        .app(script("echo 'acme codex resumed'; exec sleep 600"))
+        .with_codex_hooks(config.clone(), codex.dir.path().join("state/harbour/codex"));
+    let mut screen = Screen::of(app);
+    screen.wait_for(TITLE);
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    screen.wait_for("acme codex resumed");
+    let written = fs::read_to_string(&config).unwrap();
+    assert!(written.contains(hook::COMMAND), "{written}");
 }
 
 #[test]

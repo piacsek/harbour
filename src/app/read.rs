@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
-use super::{App, Entry, READ_EVERY, user_home};
+use super::{App, Entry, READ_EVERY, hook, user_home};
 use crate::agent::Agent;
 use crate::registry;
 use crate::repo;
@@ -68,6 +68,7 @@ pub(super) struct Folders {
     rollouts: Option<PathBuf>,
     followed: Vec<PathBuf>,
     codex_directories: Vec<PathBuf>,
+    codex_statuses: Option<PathBuf>,
 }
 
 impl App {
@@ -84,6 +85,7 @@ impl App {
                 .filter(|entry| entry.exited_at.is_none())
                 .map(|entry| entry.directory.clone())
                 .collect(),
+            codex_statuses: self.codex_statuses(),
         }
     }
 
@@ -163,6 +165,13 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
     }
     follow(entry, reading);
     entry.record = entry.transcript.as_ref().and_then(Transcript::record);
+    if let (Some(record), Some(transcript), Some(statuses)) = (
+        entry.record.as_mut(),
+        entry.transcript.as_ref(),
+        folders.codex_statuses.as_ref(),
+    ) {
+        hook::waited(record, transcript, statuses, entry.started_at);
+    }
     folders.followed.extend(rollout_of(entry));
     entry.place = repo::place(&entry.seen, user_home().as_deref());
 }

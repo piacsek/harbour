@@ -1,0 +1,84 @@
+# Phase 70: A Codex session shows when it is waiting on you
+
+A Codex card turns to the waiting dot (`◉`) with what it waits for, as Claude Code's cards do,
+through Codex's hooks (#274). Codex cards (phase 62) read only the rollout, which carries no
+approval event, so a Codex session asking for approval showed as working.
+
+## Verified facts
+
+Read only from `codex --help`, the `--help` of its subcommands, `codex --version` (codex-cli
+0.156.1) and the schemas the installed binary carries (`codex app-server generate-json-schema`
+run with `CODEX_HOME` in a scratch folder, and the hook input schemas embedded in the binary).
+No Codex session was run and nothing under the real `~/.codex` was read or written.
+
+- **Codex fires these hook events** (`HookEventName`): `PreToolUse`, `PermissionRequest`,
+  `PostToolUse`, `PreCompact`, `PostCompact`, `SessionStart`, `SessionEnd`, `UserPromptSubmit`,
+  `SubagentStart`, `SubagentStop`, `Stop`, `Interrupt`.
+  - Approval requested: `PermissionRequest`, whose input holds `session_id`, `tool_name`,
+    `tool_input`, `cwd`, `turn_id` and `hook_event_name`.
+  - Turn complete: `Stop` (and `Interrupt` for a turn the user stops).
+  - Input needed: no event. A question Codex asks the user (`request_user_input`) fires no hook.
+- **Hooks live in `config.toml`** as `[[hooks.<Event>]]` matcher groups holding
+  `[[hooks.<Event>.hooks]]` handlers of `type = "command"` and a `command`
+  (`ConfiguredHookMatcherGroup`, `ConfiguredHookHandler`); a `PermissionRequest` hook that prints
+  nothing leaves the prompt to the user.
+- **A new hook runs only once trusted**: Codex records a `trusted_hash` per hook under
+  `hooks.state` and asks at start ("Hooks need review": review, trust all, or continue without
+  them); `--dangerously-bypass-hook-trust` skips that. Harbour never writes a trust hash.
+- **The hook's `session_id` is the session's id**, which the rollout's `session_meta` `id`
+  carries (phase 68), so a status file keyed by it names the card's conversation.
+
+## Decided
+
+- **`harbour codex-hook`** reads the hook's JSON on stdin (up to 16 MiB), writes
+  `{"event":"<hook_event_name>"}` to `<state>/harbour/codex/<session_id>.json` (0700 folder, 0600
+  file, staged and renamed), prints nothing and always exits 0, so it never answers or blocks a
+  prompt. A `session_id` other than letters, digits and `-` (at most 64) writes nothing.
+- **Harbour installs its hook for `PermissionRequest`, `PostToolUse`, `Stop` and `Interrupt`**:
+  the first marks the card waiting, the others end the wait (approved and run, turn over,
+  interrupted). The command is `harbour codex-hook`, found on the `PATH` Codex runs it from.
+- **Installed at every Codex start** (a new card or a resume, never under Claude Code or in the
+  demo), before the session starts so its Codex reads it: the file read and parsed with
+  `toml_edit`, harbour's entry added to each event that lacks it (so a removed entry comes back),
+  nothing written when every event has it. The file is written to a staged file beside it with
+  the original's permissions (a new file 0600), synced, then renamed over it; a symlinked file is
+  written at its target, so the link stays. `hooks` written inline gets inline entries.
+- **A failure** (read, parse, a `hooks` that is not a table, an event that is not a list, the
+  write) shows `Codex hook not installed: <path>: <reason>` on the message line, the session
+  still starting. `harbour config` under the Codex agent checks the same without writing (read,
+  parse and, when an entry is missing, whether its folder can be written) and prints that line
+  last; under Claude Code it says nothing of Codex.
+- **The card**: while the session's status file says `PermissionRequest` and was written since
+  the card started, its record is `waiting`, `permission prompt` (Claude Code's wording), its time
+  the file's; otherwise the rollout's working and idle dots, as before.
+- **`--help` leaves `codex-hook` out**: it is harbour's own, run by Codex, never typed.
+
+## Outcome
+
+### Sweep
+
+Skipped at the owner's word on 2026-12-04.
+
+### What shipped
+
+- `agent::codex::hook` (`tests/codex_hook/`): installing, checking, the message, the status
+  files; `harbour codex-hook` (`tests/cli.rs`); the `harbour config` line (`tests/config/agent.rs`);
+  the card waiting, the wait ending, the install at a start and a resume, a failure on the
+  message line (`tests/app/codex_waits.rs`, `tests/app/codex_resume.rs`); the whole path through
+  the real binary, its `codex` shim running `harbour codex-hook` once the hook is in its config
+  (`tests/e2e/cards.rs`).
+- Red runs: `tests/codex_hook/` first failed to compile (no `agent::codex::hook`), then idempotence,
+  permissions and the end of a wait were made red by breaking them; the `codex-hook` tests failed
+  on their exit status, the `harbour config` test on its last line, the app tests on their waits
+  (a stub `with_codex_hooks`), the resume test with its install taken out, the end-to-end test with
+  `src/tui.rs` not wiring the hook. Tests green on their first run were made red by breaking the
+  code they cover, then restored: the agent check of `harbour config` and of the app's install,
+  and `harbour config` installing instead of checking.
+- `kind: feat` fragment. `toml_edit` added; `nix` gains its `fs` feature for `access`.
+
+## Hurdles
+
+- `test-seam` `tests/real_config.rs` counts any mention of the binary's path as a launch, so the
+  end-to-end test's link of `harbour` onto the scratch `PATH` moved into `harbour_line` → code
+- `design` `src/app/mod.rs` sat 6 lines under the 700-line cap, so the hook's builder and logic
+  went to `src/app/hook.rs`, leaving it one field → none

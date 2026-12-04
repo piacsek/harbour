@@ -627,6 +627,10 @@ fn harbour_line(home: &Path, before: &str, env: &[(&str, &str)], args: &[&str]) 
         env.iter()
             .map(|(key, value)| quoted(&format!("{key}={value}"))),
     );
+    let linked = home.join("bin/harbour");
+    if !linked.exists() {
+        std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_harbour"), linked).unwrap();
+    }
     words.push(quoted(env!("CARGO_BIN_EXE_harbour")));
     words.extend(args.iter().map(|arg| quoted(arg)));
     words.join(" ")

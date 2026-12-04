@@ -199,8 +199,14 @@ good; a finding on one still counts as must when it shows new impact.
   of running sessions harbour could read, so Enter resumes a stopped Codex card even while that
   conversation runs in another terminal, and two Codex processes then append to one rollout
   (`plans/phase-68-codex-resume.md`).
-- **A Codex card never shows waiting**: Codex's rollout has no approval event harbour reads, so
-  a Codex session asking for approval shows as working; #274 covers it.
+- **A Codex card shows waiting only through harbour's hook, once Codex trusts it**: harbour adds
+  `harbour codex-hook` to Codex's `config.toml` for `PermissionRequest`, `PostToolUse`, `Stop` and
+  `Interrupt`, but Codex runs a new hook only after the user trusts it at its "Hooks need review"
+  prompt; until then, and without `harbour` on the `PATH` Codex runs it from, the card shows the
+  rollout's working and idle dots. Codex has no hook for a question it asks the user
+  (`request_user_input`), so only an approval prompt shows as waiting, and a wait the user
+  answers by denying lasts until the next tool runs, the turn stops or it is interrupted. The
+  status files under `harbour/codex/` are never swept (`plans/phase-70-codex-waiting.md`).
 - **A session that exits while Mission Control zooms it keeps the zoomed size**: an exited
   session's screen is never resized again (phase 27, so its last screen is not cut), so it is
   clipped to the pane when drawn there (`plans/phase-67-mission-zoom.md`).

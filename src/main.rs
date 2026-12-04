@@ -1,9 +1,13 @@
-use std::io::IsTerminal;
+use std::io::{IsTerminal, Read};
 use std::process::ExitCode;
 
+use harbour::agent::Agent;
+use harbour::agent::codex::hook;
 use harbour::changelog::CHANGELOG;
 use harbour::config::Config;
 use harbour::{handoff, log, state, summary};
+
+const HOOK_INPUT: u64 = 16 * 1024 * 1024;
 
 const USAGE: &str = "harbour: Harbour: where shipping begins
 
@@ -123,6 +127,10 @@ fn main() -> ExitCode {
             print_status();
             ExitCode::SUCCESS
         }
+        [Some("codex-hook")] => {
+            codex_hook();
+            ExitCode::SUCCESS
+        }
         [Some("log")] => print_log(),
         [Some("config")] => print_config(),
         [Some("edit"), Some("--"), file] if file != Some("") => edit(&args[2]),
@@ -149,11 +157,31 @@ fn print_status() {
     }
 }
 
+fn codex_hook() {
+    let mut input = Vec::new();
+    if std::io::stdin()
+        .take(HOOK_INPUT)
+        .read_to_end(&mut input)
+        .is_err()
+    {
+        return;
+    }
+    if let Some(dir) = summary::directory_from_env() {
+        hook::record(&hook::statuses(&dir), &input);
+    }
+}
+
 fn print_config() -> ExitCode {
     match Config::from_env() {
         Ok(config) => {
             for line in config.report().lines() {
                 println!("{}", escaped(line));
+            }
+            if config.agent().value == Agent::Codex
+                && let Some(file) = hook::config_from_env()
+                && let Err(failure) = hook::check(&file)
+            {
+                println!("{}", escaped(&hook::not_installed(&failure)));
             }
             ExitCode::SUCCESS
         }

@@ -171,6 +171,7 @@ impl App {
             None => None,
         };
         let command = agent.resume(&self.command, &id);
+        let hook_failure = self.install_codex_hook(agent);
         let started_at = SystemTime::now();
         let entry = &mut self.sessions[self.selected];
         let transcript = match agent {
@@ -206,7 +207,7 @@ impl App {
                 entry.followed = false;
                 entry.reservation = reservation;
                 entry.on_editor = false;
-                self.failed = None;
+                self.failed = hook_failure;
                 self.pane_focused = true;
             }
             Err(error) => {
