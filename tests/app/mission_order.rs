@@ -134,6 +134,44 @@ fn the_prefix_then_a_digit_opens_the_tile_shown_with_that_number() {
     assert!(shown.contains("acme agent 3 got: hi"), "{shown}");
 }
 
+#[test]
+fn the_prefix_then_9_opens_the_last_tile_shown() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    wait(scratch.path(), 3);
+    mission(&mut screen);
+    screen.wait_for(&label(1, State::Blocked, "acme-home 3"));
+
+    screen.prefixed('9');
+    screen.type_text("hi\r");
+
+    let shown = screen.wait_for("acme agent 2 got: hi");
+    assert!(shown.contains("acme agent 2 got: hi"), "{shown}");
+}
+
+#[test]
+fn mission_control_opens_on_a_selected_waiting_card_past_the_sidebars_ninth_place() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 11);
+    wait(scratch.path(), 10);
+    wait(scratch.path(), 11);
+    mission(&mut screen);
+    screen.wait_for_all(&[
+        &label(1, State::Blocked, "acme-home 10"),
+        &label(2, State::Blocked, "acme-home 11"),
+    ]);
+    mission(&mut screen);
+
+    mission(&mut screen);
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.type_text("hi\r");
+
+    let shown = screen.wait_for("acme agent 11 got: hi");
+    assert!(shown.contains("acme agent 11 got: hi"), "{shown}");
+}
+
 fn sessions(scratch: &Path, count: usize) -> Screen {
     let registry = scratch.join("registry");
     fs::create_dir(&registry).unwrap();

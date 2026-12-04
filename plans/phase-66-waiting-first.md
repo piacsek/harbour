@@ -83,6 +83,9 @@ are.
   (`tests/app/mission_order.rs` red first). Its nit was fixed: two tests now wait for the whole
   line they assert. Enter, `hjkl`, the footer and leaving were checked and count in the shown
   order or need no tile number.
+- Review round 3, the last allowed, found no must or should; its nits became tests (the prefix
+  then `9`, opening on a waiting card past the ninth place, an e2e of the demo's order and `s`),
+  each seen red with its code broken, and two minor findings left in the PR body.
 
 ## Hurdles
 
