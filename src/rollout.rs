@@ -157,7 +157,10 @@ pub fn born(created: Option<SystemTime>, first_line: &Value) -> Option<SystemTim
 pub(crate) fn moved_on(fields: &Map<String, Value>) -> Option<SystemTime> {
     let kind = fields.get("payload")?.get("type")?.as_str()?;
     let moved = match fields.get("type")?.as_str()? {
-        "response_item" => kind == "function_call_output",
+        "response_item" => matches!(
+            kind,
+            "function_call_output" | "custom_tool_call_output" | "mcp_tool_call_output"
+        ),
         "event_msg" => matches!(kind, "task_complete" | "turn_aborted"),
         _ => false,
     };

@@ -99,11 +99,25 @@ No Codex session was run and nothing under the real `~/.codex` was read or writt
   and a status that cannot be written leaves no staged file.
 - **A hook environment without `XDG_STATE_HOME`** stays a known limit, unchecked without Codex.
 
+## Decided in review round 4
+
+- **Freeform and MCP tool outputs end a wait too**: `custom_tool_call_output` (apply_patch and
+  other freeform tools) and `mcp_tool_call_output` count beside `function_call_output`.
+- **The status file carries the time the hook ran** (`at`, nanoseconds since the epoch), and
+  `waiting` compares with that, so a filesystem that keeps whole seconds cannot end a wait early;
+  a file without it falls back to its modification time. `waiting` opens only a regular file, so a
+  FIFO at its path cannot hold the draw thread.
+- **A jump side by side keeps both messages**: when the editor fails to start and the hook fails
+  to install, the message line shows the editor's failure, then the hook's.
+- **`docs/details.png` stays as it is**, now a known limit with its reason: making the demo's
+  Codex card wait adds no new element on screen but would change the demo's counts and the tests
+  and screenshots that pin them.
+
 ## Outcome
 
-- **Parked after review round 3**, the 3-round limit: round 3's two must findings are fixed in
-  the last commit, which no review round has seen, so the pull request stays a draft for the
-  owner; the dot's timing and the hook's environment need one real Codex run to confirm.
+- **Parked after review round 3**, the 3-round limit, with round 3's two must findings fixed;
+  the owner then granted rounds 4 to 8, so review continued on the draft. The dot's timing and the
+  hook's environment need one real Codex run to confirm.
 
 ### Sweep
 
@@ -139,9 +153,16 @@ Skipped at the owner's word on 2026-12-04.
   look-alike program were made red by breaking `moved_on` and the program match, then restored.
 - `kind: feat` fragment. `toml_edit` added; `nix` gains its `fs` feature for `access`.
 
+- Review round 4: the freeform and MCP tool output tests in `tests/transcript/rollout.rs`, the
+  coarse-clock and FIFO tests in `tests/codex_hook/statuses.rs` (the second timing out), and the
+  both-failures jump in `tests/app/codex_resume.rs` failed before the fix; the old-file fallback,
+  green on its first run, was made red by dropping the fallback, then restored.
+
 ## Hurdles
 
 - `test-seam` `tests/real_config.rs` counts any mention of the binary's path as a launch, so the
   end-to-end test's link of `harbour` onto the scratch `PATH` moved into `harbour_line` → code
 - `design` `src/app/mod.rs` sat 6 lines under the 700-line cap, so the hook's builder and logic
   went to `src/app/hook.rs`, leaving it one field → none
+- `design` merging main's `update` field put `src/app/mod.rs` 2 lines over the 700-line cap, so
+  `App::with_rollouts` moved into `src/app/hook.rs` → none

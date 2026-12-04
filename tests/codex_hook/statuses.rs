@@ -1,9 +1,15 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::time::Duration;
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, SystemTime};
 
 use harbour::agent::codex::hook;
+use nix::sys::stat::Mode;
+use nix::unistd::mkfifo;
+
+use crate::timing::deadline;
 
 const ID: &str = "7c9e2f41-3b8a-4d6e-9f05-000000000001";
 
@@ -67,6 +73,49 @@ fn codex_moving_on_after_the_request_ends_the_wait() {
     assert_eq!(hook::waiting(state.path(), ID, Some(later)), None);
     assert_eq!(hook::waiting(state.path(), ID, Some(earlier)), Some(asked));
     assert_eq!(hook::waiting(state.path(), ID, Some(asked)), Some(asked));
+}
+
+#[test]
+fn a_status_file_with_a_coarse_clock_still_times_the_wait_by_its_request() {
+    let state = tempfile::tempdir().unwrap();
+    let before = SystemTime::now();
+    hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
+    let asked = hook::waiting(state.path(), ID, None).unwrap();
+
+    fs::File::options()
+        .write(true)
+        .open(state.path().join(format!("{ID}.json")))
+        .unwrap()
+        .set_modified(before - Duration::from_secs(1))
+        .unwrap();
+
+    assert_eq!(hook::waiting(state.path(), ID, None), Some(asked));
+    assert_eq!(
+        hook::waiting(state.path(), ID, Some(before - Duration::from_millis(500))),
+        Some(asked)
+    );
+}
+
+#[test]
+fn a_status_file_without_its_time_is_timed_by_its_modification() {
+    let state = tempfile::tempdir().unwrap();
+    let file = state.path().join(format!("{ID}.json"));
+    fs::write(&file, r#"{"event":"PermissionRequest"}"#).unwrap();
+    let modified = fs::metadata(&file).unwrap().modified().unwrap();
+
+    assert_eq!(hook::waiting(state.path(), ID, None), Some(modified));
+}
+
+#[test]
+fn a_fifo_in_place_of_a_status_file_is_not_opened() {
+    let state = tempfile::tempdir().unwrap();
+    mkfifo(&state.path().join(format!("{ID}.json")), Mode::S_IRWXU).unwrap();
+    let statuses = state.path().to_path_buf();
+    let (sent, answer) = mpsc::channel();
+
+    thread::spawn(move || sent.send(hook::waiting(&statuses, ID, None)));
+
+    assert_eq!(answer.recv_timeout(5 * deadline()), Ok(None));
 }
 
 #[test]

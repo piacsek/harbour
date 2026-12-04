@@ -210,6 +210,10 @@ good; a finding on one still counts as must when it shows new impact.
   (when harbour read it for a line without one), so an approved command keeps the dot until it
   finishes. The status files under `harbour/codex/` are never swept
   (`plans/phase-70-codex-waiting.md`).
+- **`docs/details.png` shows no waiting Codex card**: the demo's Claude Code card already shows
+  the waiting dot and `permission prompt`, all a waiting Codex card adds. Making the demo's
+  Codex card wait would wire the hook into the demo, change its counts and the tests and
+  screenshots that pin them, for no new element on screen.
 - **The hook finds harbour's state folder only through the environment Codex gives it**: it
   writes under `XDG_STATE_HOME`, else `HOME`. If Codex runs hooks with a filtered environment
   that drops `XDG_STATE_HOME` while harbour runs with one, the hook writes where harbour does not

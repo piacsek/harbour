@@ -170,6 +170,47 @@ fn a_jump_side_by_side_to_a_stopped_codex_card_whose_hook_fails_resumes_it_besid
 }
 
 #[test]
+fn a_jump_side_by_side_whose_hook_and_editor_both_fail_says_both() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let config = codex.broken_config();
+    let shell = codex.dir.path().join("acme-shell");
+    std::os::unix::fs::symlink("/bin/sh", &shell).unwrap();
+    let editor = vec![
+        shell.display().to_string(),
+        "-c".to_string(),
+        "echo 'acme editor ready'; exec sleep 600".to_string(),
+    ];
+    let app = codex
+        .app(agent(codex.dir.path()))
+        .with_codex_hooks(config.clone(), codex.dir.path().join("state/harbour/codex"))
+        .with_editor(Program::new("acme-edit", editor));
+    let mut screen = Screen::of(app);
+    screen.wait_for(TITLE);
+    screen.press('n');
+    screen.wait_for("acme agent 1");
+    side(&mut screen);
+    screen.wait_for("acme editor ready");
+    fs::remove_file(&shell).unwrap();
+
+    screen.prefixed('1');
+
+    let message = not_installed(&config);
+    let hook_words = words_of(&message);
+    let shown = screen.wait_until("both failures", |shown| {
+        shown.contains("acme agent 2")
+            && in_order(shown, &["Could", "not", "start", "acme-edit:"])
+            && in_order(shown, &hook_words)
+    });
+    assert!(
+        in_order(&shown, &["Could", "not", "start", "acme-edit:"]),
+        "{shown}"
+    );
+    assert!(in_order(&shown, &hook_words), "{shown}");
+}
+
+#[test]
 fn a_resumed_codex_card_follows_its_own_rollout_in_an_old_day_folder() {
     let codex = Codex::new();
     let rollout = codex.rollout(OLD_DAY, ID, TITLE);
@@ -359,6 +400,13 @@ impl Codex {
         fs::write(&config, "hooks = 1\n").unwrap();
         config
     }
+}
+
+fn words_of(message: &str) -> Vec<&str> {
+    message
+        .split(' ')
+        .filter(|word| !word.contains('/'))
+        .collect()
 }
 
 fn not_installed(config: &Path) -> String {

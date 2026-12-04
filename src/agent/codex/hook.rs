@@ -2,7 +2,7 @@ use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::agent::Agent;
 use nix::unistd::{AccessFlags, access};
@@ -285,7 +285,16 @@ fn status_staged(staged: &Path, event: &str) -> io::Result<()> {
         .truncate(true)
         .mode(NEW_FILE)
         .open(staged)?;
-    file.write_all(serde_json::json!({ "event": event }).to_string().as_bytes())
+    let at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| {
+            u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
+        });
+    file.write_all(
+        serde_json::json!({ "event": event, "at": at })
+            .to_string()
+            .as_bytes(),
+    )
 }
 
 pub fn forget(statuses: &Path, id: &str) {
@@ -298,16 +307,26 @@ pub fn waiting(statuses: &Path, id: &str, activity: Option<SystemTime>) -> Optio
     if !plain(id) {
         return None;
     }
-    let file = File::open(statuses.join(format!("{id}.json"))).ok()?;
+    let path = statuses.join(format!("{id}.json"));
+    if !fs::symlink_metadata(&path).ok()?.is_file() {
+        return None;
+    }
+    let file = File::open(&path).ok()?;
     let meta = file.metadata().ok()?;
-    let modified = meta.modified().ok()?;
-    if !meta.is_file() || activity.is_some_and(|activity| activity > modified) {
+    if !meta.is_file() {
         return None;
     }
     let mut text = String::new();
     file.take(LONGEST_STATUS).read_to_string(&mut text).ok()?;
     let fields: Value = serde_json::from_str(&text).ok()?;
-    (fields.get("event")?.as_str()? == WAITS).then_some(modified)
+    if fields.get("event")?.as_str()? != WAITS {
+        return None;
+    }
+    let asked = match fields.get("at").and_then(Value::as_u64) {
+        Some(at) => UNIX_EPOCH + Duration::from_nanos(at),
+        None => meta.modified().ok()?,
+    };
+    (!activity.is_some_and(|activity| activity > asked)).then_some(asked)
 }
 
 fn plain(id: &str) -> bool {

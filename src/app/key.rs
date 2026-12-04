@@ -203,9 +203,10 @@ impl App {
     }
 
     pub(super) fn warn(&mut self, warning: Option<String>) {
-        if self.failed.is_none() {
-            self.failed = warning;
-        }
+        self.failed = match (self.failed.take(), warning) {
+            (Some(failed), Some(warning)) => Some(format!("{failed} {warning}")),
+            (failed, warning) => failed.or(warning),
+        };
     }
 
     pub(super) fn next_editor(&mut self) {

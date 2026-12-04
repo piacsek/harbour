@@ -133,6 +133,32 @@ fn a_tool_output_moves_codex_on_at_its_timestamp() {
 }
 
 #[test]
+fn a_freeform_tool_output_moves_codex_on() {
+    let codex = Codex::new();
+    let file = codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+
+    append(&file, &item("custom_tool_call_output"));
+    transcript.read_now();
+
+    assert!(transcript.moved_on().is_some());
+}
+
+#[test]
+fn an_mcp_tool_output_moves_codex_on() {
+    let codex = Codex::new();
+    let file = codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+
+    append(&file, &item("mcp_tool_call_output"));
+    transcript.read_now();
+
+    assert!(transcript.moved_on().is_some());
+}
+
+#[test]
 fn a_finished_or_aborted_turn_moves_codex_on_when_read() {
     let codex = Codex::new();
     let file = codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
@@ -629,6 +655,11 @@ pub(crate) fn user(text: &str) -> String {
 
 pub(crate) fn event(kind: &str) -> String {
     serde_json::json!({"type": "event_msg", "payload": {"type": kind}}).to_string()
+}
+
+fn item(kind: &str) -> String {
+    serde_json::json!({"type": "response_item", "payload": {"type": kind, "call_id": "acme-1"}})
+        .to_string()
 }
 
 pub(crate) fn append(file: &Path, line: &str) {

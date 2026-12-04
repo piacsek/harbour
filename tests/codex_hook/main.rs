@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use harbour::agent::codex::hook;
 
 mod statuses;
+#[path = "../support/timing.rs"]
+mod timing;
 
 #[test]
 fn a_missing_file_gets_harbours_hook_for_a_permission_request() {
