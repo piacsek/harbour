@@ -143,9 +143,52 @@ fn a_session_command_running_claude_under_codex_is_refused_naming_both() {
 }
 
 #[test]
-fn a_session_command_running_codex_under_the_default_agent_is_refused() {
+fn without_an_agent_a_session_command_running_codex_makes_the_agent_codex() {
     let home = tempfile::tempdir().unwrap();
-    write_config(home.path(), "session_command = [\"codex\"]\n");
+    write_config(home.path(), "session_command = [\"/opt/acme/bin/codex\"]\n");
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(config.agent().value, Agent::Codex);
+    assert_eq!(config.agent().source, Source::Default);
+    assert_eq!(
+        config.session_command().value,
+        words(&["/opt/acme/bin/codex"])
+    );
+    assert!(!config.names_sessions());
+}
+
+#[test]
+fn without_an_agent_a_session_command_variable_running_codex_makes_the_agent_codex() {
+    let home = tempfile::tempdir().unwrap();
+
+    let config = read_with(home.path(), &[("HARBOUR_SESSION_COMMAND", "codex")]);
+
+    assert_eq!(config.agent().value, Agent::Codex);
+    assert_eq!(config.agent().source, Source::Default);
+}
+
+#[test]
+fn without_an_agent_a_session_command_running_another_program_keeps_claude_code() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "session_command = [\"acme-wrap\", \"codex\"]\n",
+    );
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert_eq!(config.agent().value, Agent::ClaudeCode);
+    assert_eq!(config.agent().source, Source::Default);
+}
+
+#[test]
+fn a_session_command_running_codex_under_a_written_claude_agent_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(
+        home.path(),
+        "agent = \"claude\"\nsession_command = [\"codex\"]\n",
+    );
 
     let refused = read_at(home.path(), None).err().unwrap().to_string();
 

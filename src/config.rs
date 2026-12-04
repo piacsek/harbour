@@ -192,11 +192,13 @@ impl Config {
             },
             None => written_tidy.map_or_else(|| default(Some(TIDY_AFTER)), from_file),
         };
+        let given = set_text(SESSION_COMMAND).or_else(|| session_command.map(from_file));
         let agent = agent::chosen(
             set_text(agent::AGENT_VARIABLE),
             reader.agent(written.agent)?,
+            given.as_ref(),
         )?;
-        let command = agent::command(set_text(SESSION_COMMAND), session_command, &agent)?;
+        let command = agent::command(given, &agent)?;
         let colors = reader.colors(written.colors)?;
         let bindings = reader.bindings(written.keys)?;
         Ok(Config {
