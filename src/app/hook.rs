@@ -67,7 +67,7 @@ impl App {
     }
 
     pub(super) fn install_codex_hook(&mut self, agent: Agent) -> Option<String> {
-        let command = &self.command;
+        let command = self.command_of(Agent::Codex);
         let hooks = self
             .codex_hooks
             .as_mut()
@@ -84,7 +84,7 @@ impl App {
                 None
             }
             Version::Unasked | Version::Unknown => {
-                hooks.ask(command);
+                hooks.ask(&command);
                 hooks.waiting_install = true;
                 None
             }
@@ -101,16 +101,13 @@ impl App {
     }
 
     pub(super) fn hear_codex_version(&mut self) {
-        let command = &self.command;
-        let Some(hooks) = self
-            .codex_hooks
-            .as_mut()
-            .filter(|_| self.agent == Agent::Codex)
-        else {
+        let command = self.command_of(Agent::Codex);
+        let codex = self.runs_agent(Agent::Codex);
+        let Some(hooks) = self.codex_hooks.as_mut().filter(|_| codex) else {
             return;
         };
         if matches!(hooks.version, Version::Unasked) {
-            hooks.ask(command);
+            hooks.ask(&command);
         }
         if !hooks.hear() || !std::mem::take(&mut hooks.waiting_install) {
             return;

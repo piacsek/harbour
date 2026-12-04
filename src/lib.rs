@@ -22,6 +22,7 @@ pub mod log;
 pub mod memory;
 pub mod mission;
 pub mod mouse;
+pub mod new_session;
 pub mod nvim;
 pub mod picker;
 pub mod registry;

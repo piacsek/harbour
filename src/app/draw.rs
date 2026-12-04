@@ -97,6 +97,7 @@ impl App {
         let covered = self.asking.is_some()
             || self.failed.is_some()
             || self.renaming()
+            || self.new_session_open()
             || self.picking.is_some()
             || self.usage_open();
         let hint_bar = hint_row.filter(|_| !covered);
@@ -310,6 +311,9 @@ impl App {
         if let Some(at) = self.draw_rename(frame) {
             cursor = (Some(at), 0);
         }
+        if self.draw_new_session(frame) {
+            cursor = (None, 0);
+        }
         if let Some(query) = &self.helping {
             self.draw_help(frame, query);
             cursor = (None, 0);
@@ -485,7 +489,7 @@ impl App {
     pub(super) fn shown_agent(&self) -> Agent {
         self.sessions
             .get(self.selected)
-            .map_or(self.agent, |entry| entry.agent)
+            .map_or(Agent::ClaudeCode, |entry| entry.agent)
     }
 
     pub(super) fn glyph(&self, agent: Agent) -> &'static str {

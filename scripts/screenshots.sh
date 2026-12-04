@@ -80,7 +80,7 @@ shoot() {
   t respawn-pane -k -t "$shot_window" "exec cat"
   t send-keys -R -t "$shot_window"
   t clear-history -t "$shot_window"
-  t respawn-pane -k -t "$shot_window" "cd $(printf %q "$home/acme-api") && env -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u HARBOUR_DIR_PICKER -u HARBOUR_SESSION_COMMAND -u HARBOUR_EDITOR -u CLAUDE_CONFIG_DIR HOME=$(printf %q "$home") TMPDIR=$(printf %q "$home/tmp") $(printf %q "$bin") $args; exec cat"
+  t respawn-pane -k -t "$shot_window" "cd $(printf %q "$home/acme-api") && env -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u HARBOUR_DIR_PICKER -u HARBOUR_SESSION_COMMAND -u HARBOUR_EDITOR -u CLAUDE_CONFIG_DIR HOME=$(printf %q "$home") TMPDIR=$(printf %q "$home/tmp") PATH=$(printf %q "${shot_path:-$PATH}") $(printf %q "$bin") $args; exec cat"
   sleep 1.5
   [ "$args" = --demo ] && wait_for "permission prompt"
   local key
@@ -117,7 +117,9 @@ shoot quit 160 32 --demo "C-/ q" "come back stopped"
 echo "wrote $out/quit.png"
 shoot ended 160 32 --demo "j x y" "○ 3 · 1"
 echo "wrote $out/ended.png"
-shoot picker 160 32 --demo "n" "5/5"
+shoot new-session 160 32 --demo "n" "· clean"
+echo "wrote $out/new-session.png"
+shoot picker 160 32 --demo "n l" "5/5"
 echo "wrote $out/picker.png"
 shoot editor 160 32 --demo "Enter C-l" "src/retry.rs"
 echo "wrote $out/editor.png"
@@ -138,6 +140,7 @@ echo "wrote $out/side-by-side.png"
 echo "wrote $out/side-swapped.png"
 echo "wrote $out/sessions.png"
 echo "wrote $out/prefix.png"
+shot_path=/usr/bin:/bin
 mkdir -p "$home/.config/harbour"
 cat >"$home/.config/harbour/config.toml" <<'TOML'
 accent = "#d7875f"
@@ -189,6 +192,7 @@ session_command = ["$home/bin/claude"]
 TOML
 shoot usage-loading 160 26 "" "C-/ u" "reading usage…" "░░░░░░░░░░▒▓█▓▒░░░░░░░░░"
 rm -rf "$home/.config" "$home/bin"
+unset shot_path
 echo "wrote $out/usage-loading.png"
 released="$home/released"
 mkdir -p "$released"

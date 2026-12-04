@@ -182,6 +182,13 @@ pub fn checkout(registry: &Path, name: &str, branch: &str) -> PathBuf {
     directory
 }
 
+const GIT: &str = r#"read -r head < .git/HEAD
+printf '## %s\n' "${head#ref: refs/heads/}""#;
+
+pub fn git() -> Vec<String> {
+    script(GIT)
+}
+
 pub fn usage() -> Vec<String> {
     script(USAGE)
 }

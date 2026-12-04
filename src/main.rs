@@ -5,7 +5,7 @@ use harbour::agent::Agent;
 use harbour::agent::codex::hook;
 use harbour::changelog::CHANGELOG;
 use harbour::config::Config;
-use harbour::{handoff, log, state, summary};
+use harbour::{handoff, log, state, summary, tui};
 
 const HOOK_INPUT: u64 = 16 * 1024 * 1024;
 
@@ -30,19 +30,22 @@ shows as v<version> with an arrow on the sidebar) and claude_icon (the glyph
 before claude with nerd_font on: \"sparkle\", the default, or \"clawd\",
 U+100000, which only a font of your own draws; in Ghostty, map it with
 font-codepoint-map = U+100000=<font family>).
-agent (\"claude\" or \"codex\"; codex by default when session_command runs
-codex, else claude) picks the agent n starts, and
-codex_icon the glyph before codex: \"console\", the default, or \"openai\",
-U+100001, mapped the same way. HARBOUR_EDITOR, HARBOUR_DIR_PICKER,
-HARBOUR_SESSION_COMMAND, HARBOUR_AGENT and HARBOUR_PREFIX outrank the file's
-editor, picker, session_command, agent and prefix; the other settings are read
-from the file only. prefix names another prefix (C-] or
-C-Space, for one), and a [keys] table moves an action to another key, or to
-none, as zoom = \"f\" or usage = \"none\". A [colors] table sets the colour
-of a card's repository, branch and pull_request (each a colour name or
+session_command runs for the first agent among its words, claude or codex, so
+a wrapper such as npx codex runs Codex; one naming neither runs for Claude
+Code, and the other agent runs its own program. codex_icon is the glyph
+before codex: \"console\", the default, or \"openai\", U+100001, mapped the
+same way. HARBOUR_EDITOR, HARBOUR_DIR_PICKER, HARBOUR_SESSION_COMMAND and
+HARBOUR_PREFIX outrank the file's editor, picker, session_command and prefix;
+the other settings are read from the file only. prefix names another prefix
+(C-] or C-Space, for one), and a [keys] table moves an action to another key,
+or to none, as zoom = \"f\" or usage = \"none\". A [colors] table sets the
+colour of a card's repository, branch and pull_request (each a colour name or
 #rrggbb; blue, magenta and cyan by default). config prints each setting and
 where it comes from.
-n runs fzf over the directory harbour was opened in, zoxide's list, the
+With claude and codex both on PATH, n opens a new session window: the
+directory (the selected card's) and the agent (the last one started), j k
+between them, l picks another directory, h l the agent, Enter starts.
+The picker runs fzf over the directory harbour was opened in, zoxide's list, the
 directories Claude Code ran in, newest first, and the subdirectories, or over
 what picker_list prints in place of all but the first (a list: the program,
 then its arguments; read from the file only). In fzf, ctrl-o opens the typed
@@ -139,10 +142,10 @@ fn main() -> ExitCode {
         [Some("edit"), Some("--"), file] if file != Some("") => edit(&args[2]),
         [Some("edit"), file] if !matches!(file, Some("--" | "")) => edit(&args[1]),
         [] if on_a_terminal() => match Config::from_env() {
-            Ok(config) => shown(harbour::tui::run(config)),
+            Ok(config) => shown(tui::run(config)),
             Err(refusal) => refused(&refusal),
         },
-        [Some("--demo")] if on_a_terminal() => shown(harbour::tui::demo()),
+        [Some("--demo")] if on_a_terminal() => shown(tui::demo()),
         _ => {
             eprintln!("{USAGE}");
             ExitCode::FAILURE
@@ -179,7 +182,10 @@ fn print_config() -> ExitCode {
             for line in config.report().lines() {
                 println!("{}", escaped(line));
             }
-            if config.agent().value == Agent::Codex {
+            if tui::on_path(&config)
+                .iter()
+                .any(|(agent, _)| *agent == Agent::Codex)
+            {
                 print_codex_hook(&config);
             }
             ExitCode::SUCCESS
@@ -193,7 +199,7 @@ fn print_codex_hook(config: &Config) {
         println!("{}", escaped(hook::RELATIVE_HOME));
         return;
     };
-    match hook::version_known(&config.session_command().value) {
+    match hook::version_known(&config.command_for(Agent::Codex)) {
         None => println!("{}", escaped(hook::VERSION_UNKNOWN)),
         Some(false) => println!("{}", escaped(hook::NOT_SUPPORTED)),
         Some(true) => {

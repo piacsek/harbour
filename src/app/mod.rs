@@ -19,6 +19,7 @@ mod key;
 mod logging;
 mod mission;
 mod navigate;
+mod new_session;
 mod prefix;
 mod previous;
 mod read;
@@ -61,8 +62,8 @@ const HINT: &str = "No session yet: press n to start one.";
 const READ_EVERY: Duration = Duration::from_millis(500);
 
 pub struct App {
-    agent: Agent,
     command: Vec<String>,
+    new_session: new_session::NewSession,
     home: PathBuf,
     picker: Option<Picker>,
     editor: Option<Program>,
@@ -113,7 +114,8 @@ pub struct App {
     naming: bool,
     read_at: Option<Instant>,
     summary: Option<Summary>,
-    memory: Option<Memory>,
+    memories: Vec<(Agent, Memory)>,
+    memory_left_out: bool,
     recalled: bool,
     follow: Option<Follow>,
     handoff: Option<Listener>,
@@ -219,10 +221,9 @@ impl App {
             .ok()
             .or_else(|| std::env::var_os("PWD").map(PathBuf::from))
             .unwrap_or_default();
-        let agent = Agent::ClaudeCode;
-        let usage = usage::Usage::new(agent, &command);
+        let usage = usage::Usage::new(Agent::ClaudeCode, &command);
         App {
-            agent,
+            new_session: new_session::NewSession::new(&command),
             command,
             home,
             picker: None,
@@ -274,7 +275,8 @@ impl App {
             naming: false,
             read_at: None,
             summary: None,
-            memory: None,
+            memories: Vec::new(),
+            memory_left_out: false,
             recalled: false,
             follow: None,
             handoff: None,
@@ -353,12 +355,6 @@ impl App {
         self
     }
 
-    pub fn with_agent(mut self, agent: Agent) -> App {
-        self.agent = agent;
-        self.usage = usage::Usage::new(agent, &self.command);
-        self
-    }
-
     pub fn with_editor_dir(mut self, editor_dir: EditorDir) -> App {
         self.editor_dir = editor_dir;
         self
@@ -419,7 +415,12 @@ impl App {
             .with_editor(demo::editor())
             .with_usage(demo::usage())
             .with_usage_place(Some(registry.join("usage")))
-            .with_memory(demo::stopped(&registry));
+            .with_memory(demo::stopped(&registry))
+            .with_agents(vec![
+                (Agent::ClaudeCode, demo::fresh()),
+                (Agent::Codex, demo::fresh()),
+            ])
+            .with_git(demo::git());
         app.start_with(&demo::working(&registry));
         app.start_with(&demo::blocked(&registry));
         app.start_with(&demo::idle(&registry));
@@ -473,7 +474,7 @@ impl App {
         if self.mission_paste(text) {
             return;
         }
-        if self.rename_paste(text) {
+        if self.rename_paste(text) || self.new_session_open() && self.picking.is_none() {
             return;
         }
         if self.usage_paste(text) {
@@ -503,7 +504,10 @@ impl App {
         if matches!(event.kind, MouseEventKind::Down(_)) {
             self.cancel_prefix();
         }
-        if self.renaming() || self.mission.is_some() {
+        if self.renaming()
+            || self.mission.is_some()
+            || self.new_session_open() && self.picking.is_none()
+        {
             self.gesture = Gesture::Idle;
             return;
         }
@@ -656,16 +660,13 @@ impl App {
         self.gesture = Gesture::Idle;
         let finding = self.finding.take();
         match picked {
-            Picked::Cancelled => {}
-            Picked::Refused(refusal) => self.failed = Some(refusal),
-            Picked::Line(line) => self.found(finding, &line),
-            Picked::Chosen(directory) => {
-                let before = self.started;
-                self.start_in(&self.command.clone(), &directory);
-                if self.started > before {
-                    self.pane_focused = true;
-                }
+            Picked::Cancelled => self.picked(None),
+            Picked::Refused(refusal) => {
+                self.picker_refused();
+                self.failed = Some(refusal);
             }
+            Picked::Line(line) => self.found(finding, &line),
+            Picked::Chosen(directory) => self.picked(Some(&directory)),
         }
     }
 }

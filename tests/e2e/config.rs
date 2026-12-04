@@ -426,12 +426,10 @@ fn the_sidebar_width_from_the_file_sets_the_sidebar_columns() {
 #[ignore]
 fn the_openai_icon_from_the_file_leads_the_codex_name_in_the_pane_border() {
     let home = tempfile::tempdir().unwrap();
-    write_config(
-        home.path(),
-        "nerd_font = true\nagent = \"codex\"\ncodex_icon = \"openai\"\n",
-    );
+    write_config(home.path(), "nerd_font = true\ncodex_icon = \"openai\"\n");
+    std::os::unix::fs::symlink(AGENT, Path::new(&tools(home.path())).join("codex")).unwrap();
     let server = Server::start("config-openai-icon", 160, 20);
-    server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
+    server.run(home.path(), &[], &[]);
     server.wait_for_screen("press n to start one");
 
     server.send_keys(&["n"]);
@@ -449,6 +447,22 @@ fn the_openai_icon_from_the_file_leads_the_codex_name_in_the_pane_border() {
         room,
     );
     assert!(in_order(top, &[&codex, &editor]), "{top}");
+}
+
+#[test]
+#[ignore]
+fn an_agent_line_left_in_the_file_is_said_to_be_ignored_once_the_interface_opens() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "agent = \"codex\"\n");
+    let server = Server::start("config-old-agent", 200, 20);
+
+    server.run(home.path(), &[], &[]);
+
+    let screen = server.wait_for_screen("agent: ignored (the file's agent line)");
+    assert!(
+        screen.contains("agent: ignored (the file's agent line)"),
+        "{screen}"
+    );
 }
 
 #[test]

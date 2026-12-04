@@ -2,12 +2,10 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::logging::Input;
 use super::remember::Resumed;
-use super::{App, Entry, Question, draw, refusal};
+use super::{App, Entry, Question};
 use crate::editor::{Changes, Editor};
 use crate::keymap::{Action, typed};
 use crate::keys::{self, Keyboard};
-use crate::mouse::Gesture;
-use crate::picker::Pick;
 use crate::session::Session;
 
 const HELP_QUERY_MOST: usize = 64;
@@ -34,6 +32,9 @@ impl App {
                 session.send(&bytes);
                 self.log_input(Input::Picker, bytes.len());
             }
+            return;
+        }
+        if self.new_session_key(key) {
             return;
         }
         if self.prefix_closes_view(key) {
@@ -108,9 +109,7 @@ impl App {
             _ if is_ctrl(acted, 'm') => self.focus_or_resume(),
             _ if is_ctrl(key, 'c') => self.quit(),
             KeyCode::Enter => self.focus_or_resume(),
-            KeyCode::Char(c) if self.keymap.action_on(c) == Some(Action::New) => {
-                self.pick_or_start()
-            }
+            KeyCode::Char(c) if self.keymap.action_on(c) == Some(Action::New) => self.new_session(),
             KeyCode::Char(c) if self.keymap.action_on(c) == Some(Action::End) => {
                 self.end_or_remove()
             }
@@ -253,29 +252,6 @@ impl App {
         } else {
             self.settle_all();
             self.quitting = true;
-        }
-    }
-
-    pub(super) fn pick_or_start(&mut self) {
-        let Some(picker) = &self.picker else {
-            self.start();
-            return;
-        };
-        let popup = draw::popup(self.screen);
-        match Pick::open(
-            picker,
-            &self.home,
-            &self.temporary,
-            popup.height,
-            popup.width,
-            self.transport,
-        ) {
-            Ok(Some(pick)) => {
-                self.gesture = Gesture::Idle;
-                self.picking = Some(pick);
-            }
-            Ok(None) => self.start(),
-            Err(error) => self.failed = Some(refusal(picker.program(), &error)),
         }
     }
 }

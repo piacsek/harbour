@@ -142,7 +142,7 @@ fn a_new_conversation_in_a_codex_card_shows_its_newer_rollout() {
 }
 
 #[test]
-fn usage_under_codex_says_codex_has_no_report() {
+fn usage_with_only_codex_on_path_says_codex_has_no_report() {
     let codex = tempfile::tempdir().unwrap();
     let mut screen = Screen::of(codex_app(codex.path(), CODEX_AGENT));
 
@@ -166,8 +166,8 @@ fn the_demo_shows_its_codex_card_working() {
 
 fn codex_app(codex: &Path, program: &str) -> App {
     let command = format!("export CODEX_HOME='{}'; {program}", codex.display());
-    App::new(script(&command))
-        .with_agent(Agent::Codex)
+    App::new(script("exec sleep 600"))
+        .with_agents(vec![(Agent::Codex, script(&command))])
         .with_rollouts(codex.join("sessions"))
         .with_editor(Program::new("acme-edit", script("exec sleep 600")))
 }

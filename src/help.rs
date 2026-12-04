@@ -21,7 +21,7 @@ pub const KEYS: &[Group] = &[
     (
         "SESSIONS",
         &[
-            (Keys::Bound(Action::New), "n", "start a session"),
+            (Keys::Bound(Action::New), "n", "start: directory and agent"),
             (Keys::Bound(Action::End), "x", "end, or forget if ended"),
             (Keys::Bound(Action::Close), "X", "end and forget"),
             (Keys::Fixed, "C-/ 1‥9", "jump to card (9 = last)"),

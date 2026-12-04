@@ -174,7 +174,7 @@ impl App {
             Action::Find if !self.sessions.is_empty() => self.open_finder(),
             Action::Find => {}
             Action::Rename => self.open_rename(),
-            Action::New => self.pick_or_start(),
+            Action::New => self.new_session(),
             Action::End => self.end_or_remove(),
             Action::Close => self.close_or_remove(),
             Action::Editor => self.next_editor(),

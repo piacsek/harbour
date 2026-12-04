@@ -68,6 +68,7 @@ impl App {
             || self.picking.is_some()
             || self.usage_open()
             || self.renaming()
+            || self.new_session_open()
             || self.prefix_waiting()
     }
 

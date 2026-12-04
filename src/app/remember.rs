@@ -39,42 +39,36 @@ pub(super) fn pane(why: &str) -> &'static str {
 }
 
 impl App {
-    pub fn with_memory(mut self, memory: Memory) -> App {
-        self.memory = Some(memory);
+    pub fn with_memory(self, memory: Memory) -> App {
+        self.with_memory_of(Agent::ClaudeCode, memory)
+    }
+
+    pub fn with_a_memory_left_out(mut self) -> App {
+        self.memory_left_out = true;
+        self
+    }
+
+    pub fn with_memory_of(mut self, agent: Agent, memory: Memory) -> App {
+        self.memories.push((agent, memory));
         self
     }
 
     fn recall(&mut self) {
-        let Some(memory) = &self.memory else {
+        if self.memories.is_empty() {
             return;
-        };
-        self.recalled = true;
-        let listed = match self.agent {
-            Agent::ClaudeCode => self.transcripts.as_deref().map(Transcript::existing),
-            Agent::Codex => self.rollouts.as_deref().map(rollout::existing),
-        };
-        let existing = match listed {
-            None => None,
-            Some(ids) => match ids {
-                None => return,
-                found => found,
-            },
-        };
-        let mut recalled = Vec::new();
-        for remembered in memory.recall() {
-            if existing
-                .as_ref()
-                .is_some_and(|ids| !ids.contains(&remembered.session_id))
-            {
-                memory.forget_stale(&remembered.session_id);
-            } else if recalled.len() < RECALLED {
-                recalled.push(remembered);
-            }
         }
-        for remembered in recalled {
+        self.recalled = true;
+        let mut recalled: Vec<(Agent, Remembered)> = (0..self.memories.len())
+            .flat_map(|at| self.recall_of(at))
+            .collect();
+        recalled.sort_by(|(_, a), (_, b)| {
+            (a.position, &a.session_id).cmp(&(b.position, &b.session_id))
+        });
+        recalled.truncate(RECALLED);
+        for (agent, remembered) in recalled {
             self.sessions.push(Entry {
                 id: 0,
-                agent: self.agent,
+                agent,
                 name: remembered.title,
                 given: remembered.given_title,
                 session: None,
@@ -100,17 +94,47 @@ impl App {
         }
     }
 
+    fn recall_of(&self, at: usize) -> Vec<(Agent, Remembered)> {
+        let (agent, memory) = &self.memories[at];
+        let agent = *agent;
+        let listed = match agent {
+            Agent::ClaudeCode => self.transcripts.as_deref().map(Transcript::existing),
+            Agent::Codex => self.rollouts.as_deref().map(rollout::existing),
+        };
+        let existing = match listed {
+            None => None,
+            Some(ids) => match ids {
+                None => return Vec::new(),
+                found => found,
+            },
+        };
+        let mut recalled = Vec::new();
+        for remembered in memory.recall() {
+            if existing
+                .as_ref()
+                .is_some_and(|ids| !ids.contains(&remembered.session_id))
+            {
+                memory.forget_stale(&remembered.session_id);
+            } else if recalled.len() < RECALLED {
+                recalled.push((agent, remembered));
+            }
+        }
+        recalled
+    }
+
     pub(super) fn select(&mut self, index: usize) {
         self.selected = index;
         self.clear_refusal();
     }
 
     pub(super) fn keep_positions(&mut self) {
-        let Some(memory) = &self.memory else {
+        if self.memory_left_out {
             return;
-        };
+        }
         for (index, entry) in self.sessions.iter_mut().enumerate() {
-            let Some(id) = &entry.remembered else {
+            let (Some(id), Some(memory)) =
+                (&entry.remembered, memory_in(&self.memories, entry.agent))
+            else {
                 continue;
             };
             if memory.place(id, index).is_ok()
@@ -149,7 +173,7 @@ impl App {
         if !self.transcript_exists(agent, &id) {
             let entry = &mut self.sessions[self.selected];
             if entry.running() {
-                if let Some(memory) = &self.memory {
+                if let Some(memory) = memory_in(&self.memories, agent) {
                     leave(memory, entry);
                 }
                 self.failed = Some(gone(agent));
@@ -164,7 +188,7 @@ impl App {
             self.failed = Some(HELD.to_string());
             return Resumed::Refused;
         }
-        let reservation = match self.memory.as_ref().map(|memory| memory.reserve(&id)) {
+        let reservation = match memory_in(&self.memories, agent).map(|memory| memory.reserve(&id)) {
             Some(Ok(None)) => {
                 self.failed = Some(HELD.to_string());
                 return Resumed::Refused;
@@ -176,7 +200,7 @@ impl App {
             }
             None => None,
         };
-        let command = agent.resume(&self.command, &id);
+        let command = agent.resume(&self.command_of(agent), &id);
         let hook_failure = self.install_codex_hook(agent);
         self.forget_codex_wait(agent, &id);
         let started_at = SystemTime::now();
@@ -264,7 +288,7 @@ impl App {
     }
 
     fn keep(&mut self, mut index: usize) -> usize {
-        let Some(memory) = &self.memory else {
+        let Some(memory) = memory_in(&self.memories, self.sessions[index].agent) else {
             return index;
         };
         let Some(mut wanted) = wanted(&self.sessions[index], index) else {
@@ -336,7 +360,7 @@ impl App {
     }
 
     pub(super) fn forget_unless(&self, entry: &Entry, held: &HashSet<String>) {
-        let Some(memory) = &self.memory else {
+        let Some(memory) = memory_in(&self.memories, entry.agent) else {
             return;
         };
         for id in entry.remembered.iter().chain(&entry.left) {
@@ -370,7 +394,7 @@ impl App {
     }
 
     pub(super) fn quit_note(&self, width: u16) -> Vec<Line<'static>> {
-        if self.memory.is_none() {
+        if self.memories.is_empty() {
             return Vec::new();
         }
         text::wrap(COME_BACK, usize::from(width))
@@ -398,11 +422,18 @@ impl App {
             .as_deref()
             .map(registry::open_ids)
             .unwrap_or_default();
-        if let Some(memory) = &self.memory {
+        for (_, memory) in &self.memories {
             held.extend(memory.reserved());
         }
         held
     }
+}
+
+pub(super) fn memory_in(memories: &[(Agent, Memory)], agent: Agent) -> Option<&Memory> {
+    memories
+        .iter()
+        .find(|(each, _)| *each == agent)
+        .map(|(_, memory)| memory)
 }
 
 fn gone(agent: Agent) -> String {

@@ -44,6 +44,7 @@ mod moving;
 mod navigating;
 mod nearest;
 mod neovim;
+mod new_session;
 mod picker;
 mod piped;
 mod prefix;

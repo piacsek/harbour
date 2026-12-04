@@ -8,16 +8,12 @@ use crate::session::{Role, Session};
 use crate::transcript::{self, Transcript};
 
 impl App {
-    pub(super) fn start(&mut self) {
-        self.start_with(&self.command.clone());
-    }
-
     pub(super) fn start_with(&mut self, command: &[String]) {
         self.start_in(command, &self.home.clone());
     }
 
     pub(super) fn start_in(&mut self, command: &[String], directory: &Path) {
-        self.start_as(self.agent, command, directory);
+        self.start_as(Agent::ClaudeCode, command, directory);
     }
 
     pub(super) fn start_as(&mut self, agent: Agent, command: &[String], directory: &Path) {
@@ -73,6 +69,7 @@ impl App {
                     reservation: None,
                 });
                 self.selected = self.sessions.len() - 1;
+                self.started_in(directory);
                 self.regroup();
             }
             Err(error) => {

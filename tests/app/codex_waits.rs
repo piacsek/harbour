@@ -125,8 +125,12 @@ fn a_hook_removed_while_harbour_runs_is_installed_at_the_next_codex_start() {
 #[test]
 fn a_claude_code_session_leaves_codexs_config_alone() {
     let codex = tempfile::tempdir().unwrap();
-    let app = scripted_app(codex.path(), "echo 'acme claude ready'; exec sleep 600")
-        .with_agent(Agent::ClaudeCode);
+    let command = vec![
+        CODEX_SH.to_string(),
+        "-c".to_string(),
+        "echo 'acme claude ready'; exec sleep 600".to_string(),
+    ];
+    let app = with_hooks(codex.path(), App::new(command));
     let mut screen = Screen::of(app);
 
     screen.press('n');
@@ -282,9 +286,12 @@ fn hooked_app(codex: &Path) -> App {
 }
 
 fn hooked(codex: &Path, command: Vec<String>) -> App {
-    App::new(command)
-        .with_agent(Agent::Codex)
-        .with_rollouts(codex.join("sessions"))
+    let app = App::new(command.clone()).with_agents(vec![(Agent::Codex, command)]);
+    with_hooks(codex, app)
+}
+
+fn with_hooks(codex: &Path, app: App) -> App {
+    app.with_rollouts(codex.join("sessions"))
         .with_codex_hooks(config(codex), statuses(codex))
 }
 

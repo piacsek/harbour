@@ -68,7 +68,7 @@ fn the_groups_are_sessions_move_layout_find_and_other() {
 
 #[test]
 fn the_session_keys_take_a_row_each() {
-    assert_eq!(keys(0, 0), ("n", "start a session"));
+    assert_eq!(keys(0, 0), ("n", "start: directory and agent"));
     assert_eq!(keys(0, 1), ("x", "end, or forget if ended"));
     assert_eq!(keys(0, 2), ("X", "end and forget"));
     assert_eq!(keys(0, 3), ("C-/ 1‥9", "jump to card (9 = last)"));
@@ -248,8 +248,8 @@ fn two_columns_put_a_key_of_each_side_on_one_line() {
     assert_eq!(
         lines[1],
         format!(
-            "  n      start a session{}z      zoom to full screen / back",
-            " ".repeat(18)
+            "  n      start: directory and agent{}z      zoom to full screen / back",
+            " ".repeat(7)
         )
     );
 }
@@ -309,7 +309,7 @@ fn one_column_stacks_every_group_in_order() {
 
     assert_eq!(lines.len(), 34);
     assert_eq!(lines[0], "  SESSIONS");
-    assert_eq!(lines[1], "  n      start a session");
+    assert_eq!(lines[1], "  n      start: directory and agent");
     assert_eq!(lines[7], "");
     assert_eq!(lines[8], "  MOVE");
     assert_eq!(lines[16], "  LAYOUT");
@@ -343,7 +343,7 @@ fn what_a_key_does_is_dim() {
     let lines = lines(&Keymap::default(), ACCENT, ONE_COLUMN);
 
     assert_eq!(
-        styled(&lines[1], "start a session"),
+        styled(&lines[1], "start: directory and agent"),
         Style::default().add_modifier(Modifier::DIM)
     );
 }
@@ -382,7 +382,7 @@ fn the_space_prefix_keeps_the_column_of_what_its_row_does() {
 
     assert_eq!(
         column_of(&lines, "previous session"),
-        column_of(&lines, "start a session")
+        column_of(&lines, "start: directory and agent")
     );
 }
 

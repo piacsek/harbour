@@ -264,3 +264,7 @@ good; a finding on one still counts as must when it shows new impact.
   changes its layout, tiles fall back to the screen's last rows; so does a box with more than 4
   rows of text under it, such as a multi-line `statusLine` plus a mode row
   (`plans/phase-69-tile-crop.md`).
+- **`session_command` goes to the first agent program among its words, with no option parser**:
+  an option's separate value whose file name is `claude` or `codex` (`env -C /home/me/codex
+  claude`) decides before the program it precedes; `NAME=value` words and words starting with
+  `-` are skipped (`plans/phase-74-new-session.md`).

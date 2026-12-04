@@ -9,9 +9,9 @@ use std::time::Duration;
 
 use ratatui::style::Color;
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use toml::{Spanned, Value};
 
-use crate::agent::{Agent, claude};
 use crate::editor::EditorDir;
 use crate::facts::Colors;
 use crate::icons::{ClaudeIcon, CodexIcon};
@@ -79,12 +79,12 @@ pub struct Config {
     check_updates: Setting<bool>,
     claude_icon: Setting<ClaudeIcon>,
     codex_icon: Setting<CodexIcon>,
-    agent: Setting<Agent>,
     prefix: Setting<char>,
     tidy_after: Setting<Option<Duration>>,
     colors: [(&'static str, Setting<Color>); 3],
     bindings: Vec<Binding>,
     ignored: Vec<&'static str>,
+    left_agent: Vec<&'static str>,
 }
 
 #[derive(Deserialize, Default)]
@@ -102,11 +102,11 @@ struct Written {
     check_updates: Option<Spanned<Value>>,
     claude_icon: Option<Spanned<Value>>,
     codex_icon: Option<Spanned<Value>>,
-    agent: Option<Spanned<Value>>,
     prefix: Option<Spanned<Value>>,
     tidy_after: Option<Spanned<Value>>,
     colors: Option<Spanned<Value>>,
     keys: Option<Spanned<Value>>,
+    agent: Option<IgnoredAny>,
 }
 
 #[derive(Deserialize, Default)]
@@ -160,16 +160,11 @@ impl Config {
                 })
             })
         };
-        let ignored = [
-            DIR_PICKER,
-            SESSION_COMMAND,
-            agent::AGENT_VARIABLE,
-            PREFIX_VARIABLE,
-            TIDY_VARIABLE,
-        ]
-        .into_iter()
-        .filter(|name| set(name).is_some_and(|setting| setting.value.to_str().is_none()))
-        .collect();
+        let left_agent = agent::left(written.agent.is_some(), set(agent::VARIABLE).is_some());
+        let ignored = [DIR_PICKER, SESSION_COMMAND, PREFIX_VARIABLE, TIDY_VARIABLE]
+            .into_iter()
+            .filter(|name| set(name).is_some_and(|setting| setting.value.to_str().is_none()))
+            .collect();
         let editor = reader.program("editor", written.editor)?;
         let picker = reader.program("picker", written.picker)?;
         let picker_list = reader.program("picker_list", written.picker_list)?;
@@ -192,13 +187,9 @@ impl Config {
             },
             None => written_tidy.map_or_else(|| default(Some(TIDY_AFTER)), from_file),
         };
-        let given = set_text(SESSION_COMMAND).or_else(|| session_command.map(from_file));
-        let agent = agent::chosen(
-            set_text(agent::AGENT_VARIABLE),
-            reader.agent(written.agent)?,
-            given.as_ref(),
-        )?;
-        let command = agent::command(given, &agent)?;
+        let command = set_text(SESSION_COMMAND)
+            .or_else(|| session_command.map(from_file))
+            .unwrap_or_else(|| default(vec!["claude".to_string()]));
         let colors = reader.colors(written.colors)?;
         let bindings = reader.bindings(written.keys)?;
         Ok(Config {
@@ -245,13 +236,13 @@ impl Config {
             codex_icon: reader
                 .codex_icon(written.codex_icon)?
                 .map_or_else(|| default(CodexIcon::Console), from_file),
-            agent,
             prefix,
             tidy_after,
             colors,
             bindings,
             path,
             ignored,
+            left_agent,
         })
     }
 
@@ -281,21 +272,6 @@ impl Config {
 
     pub fn session_command(&self) -> &Setting<Vec<String>> {
         &self.session_command
-    }
-
-    pub fn agent(&self) -> &Setting<Agent> {
-        &self.agent
-    }
-
-    pub fn names_sessions(&self) -> bool {
-        let command = &self.session_command;
-        let agent = self.agent.value;
-        agent.names_sessions()
-            && !matches!(command.source, Source::Variable(_))
-            && agent.runs(&command.value[0])
-            && !command.value[1..]
-                .iter()
-                .any(|word| claude::chooses_a_conversation(word))
     }
 
     pub fn sidebar_width(&self) -> &Setting<Option<u16>> {

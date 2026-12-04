@@ -38,7 +38,7 @@ use crate::picker::{self, Picker};
 use crate::registry;
 use crate::session;
 use crate::summary::{self, Summary};
-use crate::tmux::Tmux;
+use crate::tmux::{self, Tmux};
 use crate::update::{self, Update};
 
 const EXTENDED_KEYS_ON: &[u8] = b"\x1b[>4;2m";
@@ -52,9 +52,12 @@ pub const EDITOR: &str = "HARBOUR_EDITOR";
 pub const LOG: &str = "HARBOUR_LOG";
 
 pub fn run(config: Config) -> io::Result<()> {
-    let agent = config.agent().value;
-    let mut app = App::new(config.session_command().value.clone())
-        .with_agent(agent)
+    let agents = on_path(&config);
+    let codex = agents.iter().any(|(agent, _)| *agent == Agent::Codex);
+    let mut app = App::new(config.command_for(Agent::ClaudeCode))
+        .with_agents(agents)
+        .with_notice(config.agent_note())
+        .with_agent_place(summary::directory_from_env().map(|dir| dir.with_file_name("agent")))
         .with_picker(dir_picker(&config))
         .with_editor(Program::command(config.editor().value.clone()))
         .with_editor_dir(config.editor_dir().value)
@@ -100,8 +103,15 @@ pub fn run(config: Config) -> io::Result<()> {
     if let Some(summary) = published() {
         app = app.with_summary(summary);
     }
-    if let Some(memory) = remembered(agent) {
-        app = app.with_memory(memory);
+    for agent in [Agent::ClaudeCode, Agent::Codex] {
+        let Some(memory) = remembered(agent) else {
+            continue;
+        };
+        if agent == Agent::ClaudeCode || codex {
+            app = app.with_memory_of(agent, memory);
+        } else if !memory.recall().is_empty() {
+            app = app.with_a_memory_left_out();
+        }
     }
     if let Some(dir) = handoff::directory_from_env() {
         app = app.with_handoff(Listener::new(&dir));
@@ -398,6 +408,23 @@ fn codex_sessions() -> Option<std::path::PathBuf> {
             std::env::var_os("HOME").map(Into::into),
         )
         .and_then(|dir| std::path::absolute(agent.transcripts(&dir)).ok())
+}
+
+pub fn on_path(config: &Config) -> Vec<(Agent, Vec<String>)> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let opened = std::env::current_dir().unwrap_or_default();
+    [Agent::ClaudeCode, Agent::Codex]
+        .into_iter()
+        .map(|agent| (agent, config.command_for(agent)))
+        .filter(|(_, command)| {
+            let program = &command[0];
+            if program.contains('/') {
+                picker::executable(std::path::Path::new(program))
+            } else {
+                tmux::located(program, &path, &opened).is_some()
+            }
+        })
+        .collect()
 }
 
 fn logging() -> Option<Log> {
