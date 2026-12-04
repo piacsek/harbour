@@ -58,7 +58,7 @@ adds `Agent::Codex` and the reader of its rollouts.
   names the selected card's agent with its glyph.
 - **A Codex card reads its rollout through `Transcript`**: `Transcript::rollout` searches for
   the oldest `rollout-*.jsonl` in the newest two day folders, created (else modified) no earlier
-  than the card started, whose first line is a `session_meta` with a `cwd` naming the
+  than 50 ms before the card started, whose first line is a `session_meta` with a `cwd` naming the
   card's directory (both canonicalized) and a `source` of `"cli"` or none, and not already followed
   by another card. Once found it is read like a transcript: the first user message is the title,
   the latest the prompt (line 2, as for Claude Code), `cwd` the directory (the session's, then
@@ -137,7 +137,7 @@ adds `Agent::Codex` and the reader of its rollouts.
 
 - Review round 1: no `codex` flag, variable or `session_meta` field (checked in `codex --help`
   and the `session_meta` keys) lets harbour name a session, so cards are read in start order and
-  each takes the oldest fresh rollout, with no clock slack; what stays ambiguous is in
+  each takes the oldest fresh rollout, with 50 ms of slack for Linux's coarse file clock instead of 2 s; what stays ambiguous is in
   [known limits](../docs/known-limits.md). A non-string `source` (a sub-agent or review run) is
   skipped. A `session_command` running the other agent's program is refused naming both
   settings. A lost or shortened rollout drops its facts and turn. A file that fails the match is
@@ -149,3 +149,8 @@ adds `Agent::Codex` and the reader of its rollouts.
   nothing and the demo's Codex card stayed unknown → code
 - `test-seam` two fake Codex sessions numbered themselves from one file and raced to the same
   number; `mkdir` made the numbering atomic → none
+- `ci` with no slack, Linux CI never found a rollout written right after its card started:
+  the file clock is coarse and stamps it a few ms before the card's start; a 50 ms slack fixed
+  it, and the in-process test spaces its two rollouts past a tick → code
+- `test-seam` three demo end-to-end tests still counted the demo before its Codex card and
+  passed on macOS only by reading the screen before the card was found → code

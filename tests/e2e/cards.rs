@@ -303,11 +303,11 @@ fn the_demo_shows_the_version_on_the_sidebars_bottom_border_under_the_hint_bar()
 #[ignore]
 fn the_demo_shows_a_stopped_session_it_remembers() {
     let home = tempfile::tempdir().unwrap();
-    let server = Server::start("demo-stopped", 160, 36);
+    let server = Server::start("demo-stopped", 160, 42);
 
     server.run(home.path(), &[], &["--demo"]);
 
-    let counted = format!(" {} ● 1 ◉ 1 ○ 2 · 1 ", sidebar_name());
+    let counted = format!(" {} ● 2 ◉ 1 ○ 2 · 1 ", sidebar_name());
     let rows = [
         "○ acme-docs cleanup",
         "stopped",

@@ -195,7 +195,7 @@ fn a_rollout_written_before_a_later_card_started_stays_with_the_earlier_card() {
         FIRST,
         &[&codex.meta("cli", None), &user("earlier card")],
     );
-    sleep(Duration::from_millis(20));
+    sleep(Duration::from_millis(300));
     let mut later =
         Transcript::rollout(&codex.sessions(), &codex.directory()).since(SystemTime::now());
     let second = codex.rollout(
@@ -221,6 +221,20 @@ fn a_rollout_created_a_moment_before_the_card_started_is_never_read() {
     transcript.read_now();
 
     assert!(!transcript.is_found());
+}
+
+#[test]
+fn a_rollout_stamped_by_a_coarse_file_clock_just_before_the_card_started_is_read() {
+    let codex = Codex::new();
+    let file = codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+    let stamped = fs::metadata(&file).unwrap();
+    let stamped = stamped.created().or_else(|_| stamped.modified()).unwrap();
+    let mut transcript = Transcript::rollout(&codex.sessions(), &codex.directory())
+        .since(stamped + Duration::from_millis(10));
+
+    transcript.read_now();
+
+    assert!(transcript.is_found());
 }
 
 #[test]

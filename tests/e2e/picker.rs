@@ -14,8 +14,8 @@ fn n_in_the_demo_without_fzf_starts_a_session_at_once() {
 
     server.send_keys(&["n"]);
 
-    let screen = server.wait_for_screen("acme-api 6");
-    assert!(screen.contains("acme-api 6"), "{screen}");
+    let screen = server.wait_for_screen("acme-api 7");
+    assert!(screen.contains("acme-api 7"), "{screen}");
     assert!(!screen.contains("Could not start"), "{screen}");
 }
 

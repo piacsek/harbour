@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde_json::{Map, Value};
 
@@ -10,6 +10,7 @@ use crate::registry::Status;
 use crate::transcript::{Facts, shown};
 
 const DAYS: usize = 2;
+const FILE_CLOCK: Duration = Duration::from_millis(50);
 const FIRST_LINE: u64 = 256 * 1024;
 
 pub(crate) type Rejected = HashMap<PathBuf, (u64, Option<SystemTime>)>;
@@ -37,7 +38,7 @@ pub(crate) fn find(
             let path = entry.path();
             let stamp = (meta.len(), meta.modified().ok());
             let unread = rejected.get(&path) != Some(&stamp);
-            (created >= since && unread && !skipped.contains(&path))
+            (created + FILE_CLOCK >= since && unread && !skipped.contains(&path))
                 .then_some((created, path, stamp))
         })
         .collect();

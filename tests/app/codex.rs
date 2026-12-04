@@ -1,5 +1,7 @@
 use std::fs;
 use std::path::Path;
+use std::thread::sleep;
+use std::time::Duration;
 
 use harbour::agent::Agent;
 use harbour::app::App;
@@ -9,6 +11,7 @@ use ratatui::style::Color;
 
 use crate::{Screen, directory, home, script};
 
+const FILE_CLOCK_TICK: Duration = Duration::from_millis(100);
 const FIRST: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const SECOND: &str = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9";
 const CODEX_AGENT: &str = concat!(
@@ -86,6 +89,7 @@ fn rollouts_written_together_go_to_the_cards_in_the_order_they_started() {
     screen.press('n');
     screen.wait_for("acme codex ready");
     rollout(codex.path(), FIRST, "acme earlier card");
+    sleep(FILE_CLOCK_TICK);
     rollout(codex.path(), SECOND, "acme later card");
 
     let shown = screen.wait_for_all(&["acme earlier card", "acme later card"]);
@@ -106,6 +110,7 @@ fn a_card_moved_above_an_earlier_one_still_gets_the_later_rollout() {
     screen.wait_for("acme codex ready");
     screen.press('K');
     rollout(codex.path(), FIRST, "acme earlier card");
+    sleep(FILE_CLOCK_TICK);
     rollout(codex.path(), SECOND, "acme later card");
 
     let shown = screen.wait_for_all(&["acme earlier card", "acme later card"]);

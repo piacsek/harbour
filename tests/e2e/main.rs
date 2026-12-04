@@ -337,7 +337,7 @@ fn the_demo_shows_a_made_up_session_in_each_state() {
 
     let working = activity(&[(Kind::Subagents, "2"), (Kind::Tasks, "3/7")]);
     let finished = activity(&[(Kind::TasksDone, "4/4")]);
-    let counted = format!(" {} ● 1 ◉ 1 ○ 2 · 1 ", sidebar_name());
+    let counted = format!(" {} ● 2 ◉ 1 ○ 2 · 1 ", sidebar_name());
     let rows = [
         counted.as_str(),
         "● Fix the flaky retry test",
