@@ -197,3 +197,6 @@ good; a finding on one still counts as must when it shows new impact.
   rollouts they first took (`plans/phase-62-codex-cards.md`).
 - **A Codex card never shows waiting**: Codex's rollout has no approval event harbour reads, so
   a Codex session asking for approval shows as working; #274 covers it.
+- **A session that exits while Mission Control zooms it keeps the zoomed size**: an exited
+  session's screen is never resized again (phase 27, so its last screen is not cut), so it is
+  clipped to the pane when drawn there (`plans/phase-67-mission-zoom.md`).

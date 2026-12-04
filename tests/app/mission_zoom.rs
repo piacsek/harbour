@@ -304,6 +304,43 @@ fn a_paste_to_the_zoomed_session_is_logged_under_it() {
     assert_eq!(count(&lines, " input to=session session=2 "), 0);
 }
 
+#[test]
+fn a_prefix_action_from_the_zoom_acts_on_the_zoomed_card() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    screen.prefixed('1');
+    mission(&mut screen);
+    screen.press('3');
+    screen.press('z');
+
+    screen.prefixed('x');
+
+    let shown = screen.draw();
+    assert!(shown.contains("▌ · acme-home 3"), "{shown}");
+    assert!(!shown.contains("▌ · acme-home 1"), "{shown}");
+}
+
+#[test]
+fn a_session_leaving_the_zoom_after_the_terminal_narrowed_takes_the_new_panes_size() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = Screen::new(sized_agent(scratch.path()));
+    screen.press('n');
+    screen.wait_for("acme agent 1");
+    screen.resize(100, 20);
+    let corner = pane_corner(&screen.draw());
+    let pane = format!("size:{} {}", 20 - 2, 100 - corner - 2);
+    screen.resize(120, 20);
+    mission(&mut screen);
+    screen.press('z');
+    screen.resize(100, 20);
+
+    screen.prefixed('z');
+
+    let shown = screen.wait_for(&pane);
+    assert!(shown.contains(&pane), "{shown}");
+}
+
 fn inside() -> Rect {
     let (tile, _) = zoom_areas(Rect::new(0, 1, 120, 18));
     Block::bordered().inner(tile)

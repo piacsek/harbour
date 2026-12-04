@@ -75,12 +75,6 @@ impl App {
         if let Some(summary) = &mut self.summary {
             summary.publish(counts);
         }
-        self.size_mission(frame.area());
-        if let Some(cursor) = self.draw_mission(frame, now, counts, &notes) {
-            self.shown_pane = pane;
-            (self.cursor, self.shape) = cursor;
-            return;
-        }
         let title = state::sidebar_title(
             counts,
             usize::from(sidebar.width.saturating_sub(2)),
@@ -161,6 +155,12 @@ impl App {
         } else {
             self.pane
         };
+        self.size_mission(frame.area());
+        if let Some(cursor) = self.draw_mission(frame, now, counts, &notes) {
+            self.shown_pane = pane;
+            (self.cursor, self.shape) = cursor;
+            return;
+        }
         let editing = if self.beside.is_empty() {
             self.pane
         } else {

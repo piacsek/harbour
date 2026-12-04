@@ -571,11 +571,23 @@ fn a_narrow_zoomed_footer_drops_hints_from_the_right() {
 
 #[test]
 fn the_zoomed_footer_leaves_out_a_hint_whose_key_is_unbound() {
-    let keymap = Keymap::default().bind(Action::Pane, None);
+    let keymap = Keymap::default()
+        .bind(Action::Sidebar, None)
+        .bind(Action::Pane, None);
 
     assert_eq!(
         text(&zoom_footer("billing", &keymap, 80)),
         "typing goes to billing · C-/ z grid"
+    );
+}
+
+#[test]
+fn the_zoomed_footer_shows_the_bound_half_of_the_flip_alone() {
+    let keymap = Keymap::default().bind(Action::Pane, None);
+
+    assert_eq!(
+        text(&zoom_footer("billing", &keymap, 80)),
+        "typing goes to billing · C-/ h flip · C-/ z grid"
     );
 }
 

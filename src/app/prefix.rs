@@ -60,6 +60,9 @@ impl App {
             after,
             After::Act(Action::Mission) | After::Cancel | After::Unknown
         ) {
+            if let Some(index) = self.zoomed_index() {
+                self.select(index);
+            }
             self.leave_mission();
         }
         match after {

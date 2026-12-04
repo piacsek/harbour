@@ -240,9 +240,10 @@ pub fn strip(chips: &[Headline], zoomed: usize, room: usize) -> Line<'static> {
 pub fn zoom_footer(title: &str, keymap: &Keymap, room: usize) -> Line<'static> {
     let prefix = keymap.prefix_name();
     let mut hints = vec![format!("typing goes to {title}")];
-    if let (Some(back), Some(next)) = (keymap.key_of(Action::Sidebar), keymap.key_of(Action::Pane))
-    {
-        hints.push(format!("{prefix} {back} {next} flip"));
+    match (keymap.key_of(Action::Sidebar), keymap.key_of(Action::Pane)) {
+        (Some(back), Some(next)) => hints.push(format!("{prefix} {back} {next} flip")),
+        (Some(key), None) | (None, Some(key)) => hints.push(format!("{prefix} {key} flip")),
+        (None, None) => {}
     }
     if let Some(grid) = keymap.key_of(Action::Zoom) {
         hints.push(format!("{prefix} {grid} grid"));

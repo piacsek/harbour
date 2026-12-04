@@ -65,7 +65,7 @@ impl App {
         self.mission_zoomed = false;
     }
 
-    fn zoomed_index(&self) -> Option<usize> {
+    pub(super) fn zoomed_index(&self) -> Option<usize> {
         let card = self.mission.as_ref().filter(|_| self.mission_zoomed)?;
         self.index_of(card)
     }
@@ -123,18 +123,27 @@ impl App {
         if !self.mission_zoomed {
             return false;
         }
-        let shown = self.shown();
-        let Some(tile) = self.tile(&shown) else {
+        let Some((chips, chip)) = self.zoomed_strip() else {
             return false;
         };
         match action {
             Action::Zoom => self.mission_zoomed = false,
-            Action::Sidebar => self.select_tile(&shown, tile.saturating_sub(1)),
-            Action::Pane => self.select_tile(&shown, (tile + 1).min(shown.len() - 1)),
+            Action::Sidebar => self.select_tile(&chips, chip.saturating_sub(1)),
+            Action::Pane => self.select_tile(&chips, (chip + 1).min(chips.len() - 1)),
             Action::SendPrefix => self.zoomed_key(self.keymap.prefix_key()),
             _ => return false,
         }
         true
+    }
+
+    fn zoomed_strip(&self) -> Option<(Vec<usize>, usize)> {
+        let index = self.zoomed_index()?;
+        let mut chips = self.shown();
+        if !chips.contains(&index) {
+            chips.push(index);
+        }
+        let chip = chips.iter().position(|shown| *shown == index)?;
+        Some((chips, chip))
     }
 
     pub(super) fn mission_paste(&mut self, text: &str) -> bool {
@@ -158,14 +167,10 @@ impl App {
         let Some(tile) = self.tile(&shown) else {
             return;
         };
-        let kept = self
-            .mission
-            .as_ref()
-            .and_then(|card| self.index_of(card))
-            .is_some_and(|index| shown.contains(&index));
-        if !kept {
-            self.mission_zoomed = false;
+        if self.zoomed_index().is_some() {
+            return;
         }
+        self.mission_zoomed = false;
         self.select_tile(&shown, tile);
     }
 
@@ -267,21 +272,21 @@ impl App {
             ..area
         };
         let grid = mission_grid(area);
-        if self.mission_zoomed {
-            let index = shown[selected];
+        if let Some((chips, chip)) = self.zoomed_strip() {
+            let index = chips[chip];
             let (tile, row) = zoom_areas(grid);
-            let chips: Vec<_> = shown
+            let headlines: Vec<_> = chips
                 .iter()
                 .filter_map(|index| self.headline_of(*index))
                 .collect();
-            frame.render_widget(strip(&chips, selected, room), row);
+            frame.render_widget(strip(&headlines, chip, room), row);
             let named = self
                 .headline_of(index)
                 .map(|headline| headline.title)
                 .unwrap_or_default();
             let hints = |room| zoom_footer(&named, &self.keymap, room);
             frame.render_widget(self.mission_bottom(room, hints), bottom);
-            return Some(self.draw_tile(frame, tile, (selected, index), true, ended, now));
+            return Some(self.draw_tile(frame, tile, (chip, index), true, ended, now));
         }
         frame.render_widget(self.mission_bottom(room, footer), bottom);
         for ((position, index), tile) in shown

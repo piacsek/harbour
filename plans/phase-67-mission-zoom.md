@@ -43,8 +43,15 @@ and every key goes to the zoomed session (#281).
   its dimming while idle or exited.
 - Mine: a stopped card zooms to its message; Enter then leaves and resumes it, as Enter on the
   sidebar does, and every other key is swallowed, since nothing runs to receive it.
-- Mine: a session leaving the zoom (a flip, `C-/ z`, the card gone) is resized back to the
-  pane's size underneath; leaving Mission Control resizes every session as before.
+- Mine: a session leaving the zoom (a flip, `C-/ z`) is resized back to the pane's size
+  underneath, read from the layout of that frame; leaving Mission Control resizes every session
+  as before. A session that exits while zoomed keeps the zoomed size, as phase 27 decided an
+  exited session keeps its size (`docs/known-limits.md`).
+- Mine: the zoom stays on its card while the card exists, even past the ninth tile; its chip
+  then follows the nine, numbered 10, the strip cut around it as usual. A removed card drops
+  back to the grid on the first tile.
+- Mine: a prefix action that leaves Mission Control from the zoom selects the zoomed card first,
+  so `x`, `r`, `e`, `\`, the prefix twice and the rest act on (or from) the zoomed session.
 - Mine: in the grid, `C-/ z`, `C-/ h` and `C-/ l` keep leaving Mission Control and running, as
   in phase 63; only zoomed do they flip and go back.
 - Mine: Esc typed fast before the prefix while zoomed sends the zoomed session Esc and stays,
@@ -60,8 +67,8 @@ and every key goes to the zoomed session (#281).
 | waiting | as running, heavy accent border, ` waiting on you ` | as running |
 | exited | its last screen dimmed, ` exited `, no cursor | sent, nothing reads them |
 | stopped card | the pane's message, ` stopped ` | Enter leaves and resumes it; the rest swallowed |
-| removed while zoomed | the first tile zoomed | to that one |
-| moved past the ninth tile | the first tile zoomed | to that one |
+| removed while zoomed | the grid, the first tile selected | the grid's keys |
+| moved past the ninth tile | still zoomed, its chip after the nine, numbered 10 | still to it |
 | terminal resized | the tile and session follow | |
 | the prefix pressed | its name before the footer | |
 | a failure | the message in place of the footer | |
@@ -104,6 +111,15 @@ narrowest sidebar does not apply (no sidebar shows).
   answered the wrong session, and now drops back to the grid. Its three nits were fixed: input to
   the zoomed session is logged under it, the shared test helpers moved to `tests/app/main.rs`,
   and the size test waits for the pane's exact size. Each fix to `src/` went red first.
+- Review round 2 found two should findings, fixed: a prefix action that left Mission Control
+  from the zoom acted on the sidebar's selected card (`C-/ x` asked to end another session), and
+  now selects the zoomed card first; round 1's drop to the grid for a card pushed past the ninth
+  tile sent the next keys to the grid mid-typing, so the zoom now stays on its card while it
+  exists, its chip after the nine, and only a removed card drops to the grid. Its nits: the
+  restore reads the pane's size from the current frame's layout, not one from before a terminal
+  resize; the footer shows `C-/ h flip` or `C-/ l flip` when only one is bound; the States
+  table matches; an exited zoomed session keeping the zoomed size was declined as phase 27's
+  decided limit and written into `docs/known-limits.md`.
 - The review skill's key list zooms, types, flips and goes back to the grid; it ran at every
   size with no panic.
 
