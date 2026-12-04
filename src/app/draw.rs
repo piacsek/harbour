@@ -376,7 +376,12 @@ impl App {
         let lines = if query.is_empty() {
             whole
         } else {
-            help::found(&self.keymap, self.accent, width, query)
+            help::found(
+                &self.keymap,
+                self.accent,
+                width.min(usize::from(area.width)),
+                query,
+            )
         };
         let height = lines.len() + 2;
         let shown = area.centered(

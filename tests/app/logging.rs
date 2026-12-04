@@ -467,6 +467,19 @@ fn what_is_typed_in_the_help_is_not_logged() {
     assert_eq!(count(&lines, "key name="), 0, "{lines:#?}");
 }
 
+#[test]
+fn the_help_key_that_closes_the_help_is_logged() {
+    let (app, lines) = logged(App::new(reading_agent()));
+    let mut screen = Screen::of(app);
+    screen.prefixed('?');
+    read(&lines);
+
+    screen.press('?');
+
+    let lines = read(&lines);
+    assert_eq!(count(&lines, "key name="), 1, "{lines:#?}");
+}
+
 pub(crate) fn focused(app: App) -> Screen {
     let mut screen = Screen::of(app);
     screen.press('n');

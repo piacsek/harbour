@@ -127,11 +127,16 @@ impl App {
     }
 
     fn help_key(&mut self, key: KeyEvent) -> bool {
-        let help = self.keymap.key_of(Action::Help);
+        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        let closing = match key.code {
+            KeyCode::Char(c) if typing => {
+                self.keymap.action_on(typed(key, c)) == Some(Action::Help)
+            }
+            _ => false,
+        };
         let Some(query) = &mut self.helping else {
             return false;
         };
-        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match key.code {
             KeyCode::Esc if !query.is_empty() => query.clear(),
             KeyCode::Backspace => {
@@ -140,12 +145,13 @@ impl App {
             KeyCode::Char('h') if key.modifiers == KeyModifiers::CONTROL => {
                 query.pop();
             }
+            KeyCode::Char(_) if closing && query.is_empty() => {
+                self.helping = None;
+                return true;
+            }
             KeyCode::Char(c) if typing => {
-                let c = typed(key, c);
-                if query.is_empty() && help == Some(c) {
-                    self.helping = None;
-                } else if query.chars().count() < HELP_QUERY_MOST {
-                    query.push(c);
+                if query.chars().count() < HELP_QUERY_MOST {
+                    query.push(typed(key, c));
                 }
             }
             _ => return false,

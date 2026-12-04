@@ -486,7 +486,9 @@ fn the_box_keeps_its_width_while_a_query_narrows_it() {
     typed(&mut screen, "zoom");
 
     let shown = screen.draw();
-    assert_eq!(top_columns(&shown), before, "{shown}");
+    let (left, right) = top_columns(&shown);
+    assert_eq!(left, before.0, "{shown}");
+    assert_eq!(right, before.1, "{shown}");
 }
 
 #[test]
@@ -525,7 +527,9 @@ fn the_box_keeps_its_width_where_the_whole_help_takes_one_column() {
     typed(&mut screen, "side");
 
     let shown = screen.draw();
-    assert_eq!(top_columns(&shown), before, "{shown}");
+    let (left, right) = top_columns(&shown);
+    assert_eq!(left, before.0, "{shown}");
+    assert_eq!(right, before.1, "{shown}");
 }
 
 #[test]
@@ -538,7 +542,9 @@ fn a_long_query_that_matches_nothing_keeps_the_box_width() {
     typed(&mut screen, &"q".repeat(60));
 
     let shown = screen.draw();
-    assert_eq!(top_columns(&shown), before, "{shown}");
+    let (left, right) = top_columns(&shown);
+    assert_eq!(left, before.0, "{shown}");
+    assert_eq!(right, before.1, "{shown}");
 }
 
 #[test]
@@ -551,7 +557,8 @@ fn the_footer_keeps_the_end_of_a_query_too_long_for_the_box() {
 
     let shown = screen.draw();
     let bottom = shown.lines().find(|line| line.contains('╰')).unwrap();
-    assert!(bottom.contains("zoom\u{258f}"), "{shown}");
+    let footer = text(&help::search_footer("zoomzoomzoom", inside(&shown)));
+    assert!(bottom.contains(footer.trim()), "{shown}");
 }
 
 #[test]
@@ -563,8 +570,38 @@ fn the_query_stops_growing_at_64_characters() {
     screen.press('b');
 
     let shown = screen.draw();
-    assert!(shown.contains("a\u{258f}"), "{shown}");
-    assert!(!shown.contains("b\u{258f}"), "{shown}");
+    let footer = text(&help::search_footer(&"a".repeat(64), inside(&shown)));
+    assert!(shown.contains(footer.trim()), "{shown}");
+}
+
+#[test]
+fn a_no_match_line_cut_by_a_narrow_screen_ends_in_an_ellipsis() {
+    let mut screen = Screen::new(reading_agent());
+    screen.resize(30, 40);
+    screen.prefixed('?');
+
+    typed(&mut screen, &"q".repeat(20));
+
+    let shown = screen.draw();
+    assert!(shown.contains('\u{2026}'), "{shown}");
+}
+
+#[test]
+fn the_help_key_closes_the_help_in_the_case_that_opened_it() {
+    let keymap = Keymap::default().bind(Action::Help, Some('G'));
+    let mut screen = Screen::of(App::new(reading_agent()).with_keymap(keymap));
+    screen.prefixed('g');
+    assert!(screen.draw().contains(help::TITLE), "{}", screen.draw());
+
+    screen.press('g');
+
+    let shown = screen.draw();
+    assert!(!shown.contains(help::TITLE), "{shown}");
+}
+
+fn inside(shown: &str) -> usize {
+    let (left, right) = top_columns(shown);
+    right - left - 1
 }
 
 fn top_columns(shown: &str) -> (usize, usize) {

@@ -33,6 +33,11 @@ holds a word of the query, under their group headings.
   mock-up; a query too long for the box keeps its end and the caret (review round 1), and only
   a box too narrow for the footer's fixed words leaves it out.
 - The query holds at most 64 characters, as Mission Control's filter does (review round 1).
+- The help key closes an empty search as the keymap matches it (`action_on`, its case fallback
+  included), so the key that opened the help closes it; that key is logged as any key, and only
+  the keys that edit the query are kept out of the log (review round 2).
+- On a screen narrower than the whole help, the rows found and the no-match line are fitted to
+  the screen, so a cut line ends in `…` inside the clipped box (review round 2).
 - The help key (`?` by default) closes the help only with an empty query; otherwise it is
   typed. Esc clears a query, and closes the help when there is none. Backspace and C-h (what
   C-Backspace and some terminals' Backspace arrive as) remove the last character, and do
@@ -94,3 +99,4 @@ holds a word of the query, under their group headings.
 
 - `review-loop` Round 1 found the box widening while typing on screens too narrow for two columns: `found` was given the screen's width as its room, not the whole help's → code
 - `review-loop` Round 1 found C-h closing the help and typed keys written to the log, both handled for Mission Control's filter in phase 71 but not carried over → code
+- `review-loop` Round 2 found the `keys-search` shot waiting for text the first typed key already shows, so it could be captured before the query was whole → code
