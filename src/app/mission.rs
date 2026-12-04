@@ -15,11 +15,20 @@ use crate::card::Ended;
 use crate::keymap::Action;
 use crate::keys;
 use crate::mission::{
-    Marks, Move, border, dots, footer, input_box, label, marks, note, order, page, step, strip,
-    tiles, title, turn, zoom_areas, zoom_footer,
+    Marks, Move, border, dots, footer, input_box, label, marks, matches, note, nothing, order,
+    page, step, strip, tiles, title, turn, typing, zoom_areas, zoom_footer,
 };
 use crate::state::{Counts, State};
 use crate::text::fit;
+
+const QUERY_MOST: usize = 64;
+
+#[derive(Default)]
+pub(super) struct Filter {
+    waiting: bool,
+    query: String,
+    typing: bool,
+}
 
 impl App {
     pub(super) fn toggle_mission(&mut self) {
@@ -27,12 +36,16 @@ impl App {
         if self.mission.take().is_some() {
             return;
         }
+        self.mission_filter.query.clear();
+        self.mission_filter.typing = false;
         let shown = self.shown();
-        let tile = shown
+        let index = shown
             .iter()
-            .position(|index| *index == self.selected)
-            .unwrap_or(0);
-        if let Some(entry) = shown.get(tile).and_then(|index| self.sessions.get(*index)) {
+            .find(|index| **index == self.selected)
+            .or(shown.first())
+            .copied()
+            .unwrap_or(self.selected);
+        if let Some(entry) = self.sessions.get(index) {
             self.mission = Some(Card::of(entry));
             self.failed = None;
         }
@@ -58,7 +71,38 @@ impl App {
                     .then(|| record.and_then(|record| record.status_since))
             })
             .collect();
+        let filter = &self.mission_filter;
         order(&waits, self.mission_sidebar_order)
+            .into_iter()
+            .filter(|index| !filter.waiting || waits[*index].is_some())
+            .filter(|index| {
+                filter.query.is_empty()
+                    || self
+                        .headline_of(*index)
+                        .is_some_and(|headline| matches(&filter.query, &headline))
+            })
+            .collect()
+    }
+
+    fn filter_key(&mut self, key: KeyEvent) {
+        let filter = &mut self.mission_filter;
+        let typed = !key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        match key.code {
+            KeyCode::Esc => {
+                filter.query.clear();
+                filter.typing = false;
+            }
+            KeyCode::Enter => filter.typing = false,
+            KeyCode::Backspace => {
+                filter.query.pop();
+            }
+            KeyCode::Char(c) if typed && filter.query.chars().count() < QUERY_MOST => {
+                filter.query.push(c);
+            }
+            _ => {}
+        }
     }
 
     pub(super) fn leave_mission(&mut self) {
@@ -213,6 +257,10 @@ impl App {
             self.zoomed_key(key);
             return true;
         }
+        if self.mission_filter.typing {
+            self.filter_key(key);
+            return true;
+        }
         let count = shown.len();
         let range = page(tile, count);
         let on_page = &shown[range.clone()];
@@ -226,7 +274,14 @@ impl App {
             _ => None,
         };
         match key.code {
+            KeyCode::Esc if !self.mission_filter.query.is_empty() => {
+                self.mission_filter.query.clear();
+            }
             KeyCode::Esc => self.mission = None,
+            KeyCode::Char('/') if plain => self.mission_filter.typing = true,
+            KeyCode::Char('w') if plain => {
+                self.mission_filter.waiting = !self.mission_filter.waiting;
+            }
             KeyCode::Char('s') if plain => self.mission_sidebar_order = !self.mission_sidebar_order,
             KeyCode::Enter => self.mission_zoomed = count > 0,
             KeyCode::Char('z') if plain => self.mission_zoomed = count > 0,
@@ -278,9 +333,11 @@ impl App {
             ..area
         };
         let titled = title(self.nerd_font, self.accent, counts, room);
+        let filter = &self.mission_filter;
         let shown_marks = Marks {
+            waiting: filter.waiting,
+            query: if filter.typing { "" } else { &filter.query },
             sidebar: self.mission_sidebar_order,
-            ..Marks::default()
         };
         let mark = marks(&titled, &shown_marks, self.accent, room);
         frame.render_widget(titled, top);
@@ -316,7 +373,21 @@ impl App {
             width: bottom.width.saturating_sub(reserved),
             ..bottom
         };
-        frame.render_widget(self.mission_bottom(usize::from(left.width), footer), left);
+        let bottom_room = usize::from(left.width);
+        let bottom_line = if filter.typing {
+            self.mission_bottom(bottom_room, |room| typing(&filter.query, room))
+        } else {
+            self.mission_bottom(bottom_room, footer)
+        };
+        frame.render_widget(bottom_line, left);
+        if shown.is_empty() {
+            let middle = Rect {
+                y: grid.y + grid.height / 2,
+                height: 1.min(grid.height),
+                ..grid
+            };
+            frame.render_widget(nothing(&filter.query).centered(), middle);
+        }
         frame.render_widget(paged.right_aligned(), bottom);
         let range = page(selected, shown.len());
         let selected = selected - range.start;

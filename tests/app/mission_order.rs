@@ -13,7 +13,7 @@ use crate::{Screen, in_order, label, mission, needs_a_terminal, script, text, zo
 #[test]
 fn a_waiting_session_takes_the_first_tile() {
     let scratch = tempfile::tempdir().unwrap();
-    let mut screen = sessions(scratch.path(), 3);
+    let mut screen = waiting_sessions(scratch.path(), 3);
     wait(scratch.path(), 3);
 
     mission(&mut screen);
@@ -39,7 +39,7 @@ fn a_waiting_session_takes_the_first_tile() {
 fn a_digit_selects_the_tile_shown_with_its_number() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
-    let mut screen = sessions(scratch.path(), 3);
+    let mut screen = waiting_sessions(scratch.path(), 3);
     wait(scratch.path(), 3);
     mission(&mut screen);
     screen.wait_for(&label(1, State::Blocked, "acme-home 3"));
@@ -56,7 +56,7 @@ fn a_digit_selects_the_tile_shown_with_its_number() {
 fn the_selection_stays_on_its_session_when_another_starts_waiting() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
-    let mut screen = sessions(scratch.path(), 3);
+    let mut screen = waiting_sessions(scratch.path(), 3);
     mission(&mut screen);
     screen.press('1');
 
@@ -72,7 +72,7 @@ fn the_selection_stays_on_its_session_when_another_starts_waiting() {
 #[test]
 fn s_switches_to_the_sidebars_order_and_says_so_on_the_title_row() {
     let scratch = tempfile::tempdir().unwrap();
-    let mut screen = sessions(scratch.path(), 3);
+    let mut screen = waiting_sessions(scratch.path(), 3);
     wait(scratch.path(), 3);
     mission(&mut screen);
     screen.wait_for(&label(1, State::Blocked, "acme-home 3"));
@@ -95,7 +95,7 @@ fn s_switches_to_the_sidebars_order_and_says_so_on_the_title_row() {
 #[test]
 fn s_again_puts_the_waiting_sessions_first() {
     let scratch = tempfile::tempdir().unwrap();
-    let mut screen = sessions(scratch.path(), 3);
+    let mut screen = waiting_sessions(scratch.path(), 3);
     wait(scratch.path(), 3);
     mission(&mut screen);
     screen.wait_for(&label(1, State::Blocked, "acme-home 3"));
@@ -116,7 +116,7 @@ fn s_again_puts_the_waiting_sessions_first() {
 fn the_prefix_then_a_digit_opens_the_tile_shown_with_that_number() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
-    let mut screen = sessions(scratch.path(), 3);
+    let mut screen = waiting_sessions(scratch.path(), 3);
     wait(scratch.path(), 3);
     mission(&mut screen);
     screen.wait_for(&label(1, State::Blocked, "acme-home 3"));
@@ -132,7 +132,7 @@ fn the_prefix_then_a_digit_opens_the_tile_shown_with_that_number() {
 fn the_prefix_then_9_opens_the_last_tile_shown() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
-    let mut screen = sessions(scratch.path(), 3);
+    let mut screen = waiting_sessions(scratch.path(), 3);
     wait(scratch.path(), 3);
     mission(&mut screen);
     screen.wait_for(&label(1, State::Blocked, "acme-home 3"));
@@ -148,7 +148,7 @@ fn the_prefix_then_9_opens_the_last_tile_shown() {
 fn mission_control_opens_on_a_selected_waiting_card_past_the_sidebars_ninth_place() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
-    let mut screen = sessions(scratch.path(), 11);
+    let mut screen = waiting_sessions(scratch.path(), 11);
     wait(scratch.path(), 10);
     wait(scratch.path(), 11);
     mission(&mut screen);
@@ -170,7 +170,7 @@ fn mission_control_opens_on_a_selected_waiting_card_past_the_sidebars_ninth_plac
 fn a_zoomed_session_pushed_to_the_next_page_stays_zoomed_with_that_pages_chips() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
-    let mut screen = sessions(scratch.path(), 10);
+    let mut screen = waiting_sessions(scratch.path(), 10);
     mission(&mut screen);
     screen.press('[');
     screen.press('9');
@@ -193,7 +193,7 @@ fn a_zoomed_session_pushed_to_the_next_page_stays_zoomed_with_that_pages_chips()
     assert!(shown.contains(&zoomed_footer("acme-home 9")), "{shown}");
 }
 
-fn sessions(scratch: &Path, count: usize) -> Screen {
+pub(crate) fn waiting_sessions(scratch: &Path, count: usize) -> Screen {
     let registry = scratch.join("registry");
     fs::create_dir(&registry).unwrap();
     let mut screen =
@@ -205,7 +205,7 @@ fn sessions(scratch: &Path, count: usize) -> Screen {
     screen
 }
 
-fn wait(scratch: &Path, number: usize) {
+pub(crate) fn wait(scratch: &Path, number: usize) {
     fs::write(scratch.join(format!("wait-{number}")), "").unwrap();
 }
 

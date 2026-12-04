@@ -34,6 +34,7 @@ mod logging_edits;
 mod logging_lives;
 mod marks;
 mod mission;
+mod mission_filters;
 mod mission_order;
 mod mission_pages;
 mod mission_zoom;

@@ -113,4 +113,22 @@ the dots are kept and the footer takes what they leave. A CJK query is measured 
 
 ## Outcome
 
+- Built as decided: `w`, `/` and the pages in one pull request. The three-line view of small
+  tiles went to a follow-up, as the issue allowed: it needs the last tool call from the
+  transcript, which `src/transcript.rs` does not keep and phase 70's builder is changing.
+- Red runs: the tables of `tests/mission/` (`page`, `turn`, `dots`, `matches`, `marks`, `typing`,
+  `nothing`, the footer and `order` keeping every card) failed against stubs; the eight that
+  were green on the stubs went red with their code broken. `tests/app/mission_pages.rs` and
+  `tests/app/mission_filters.rs` failed before the wiring; of the tests green on their first run,
+  the regroup past the ninth tile went red with `order` cut to nine again, the filter cleared on
+  opening and `w` twice with the clear removed and `w` made to switch on only, and the opening
+  with `w` on and none waiting with its fallback removed. The end-to-end tests of `w`, `/` and the
+  pages went red with the three keys turned off.
+- Tests that relied on the first nine changed: a card regrouped past the ninth tile now keeps the
+  selection on its page, and a zoomed card pushed to the next page shows that page's chips; tests
+  that pick tile 9 turn to the first page first, since a new session selects itself.
+- `docs/mission-control.png` rerendered for the footer's new hints.
+
 ## Hurdles
+
+- `test-seam` the demo's new sessions join the `acme-api` group in the sidebar, so the end-to-end test of the pages opens on the first page, not the new card's → none
