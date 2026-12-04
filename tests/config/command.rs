@@ -352,6 +352,8 @@ fn harbour_config_names_the_agent_variable_and_the_codex_icon_from_the_file() {
         .arg("config")
         .env("HOME", home.path())
         .env_remove("XDG_CONFIG_HOME")
+        .env_remove("HARBOUR_EDITOR")
+        .env_remove("HARBOUR_DIR_PICKER")
         .env_remove("HARBOUR_SESSION_COMMAND")
         .env("HARBOUR_AGENT", "codex")
         .output()
