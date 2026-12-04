@@ -176,3 +176,43 @@ fn codex_resumes_with_only_the_options_of_a_command_that_picks_a_conversation() 
         ]
     );
 }
+
+#[test]
+fn codex_behind_a_wrapper_resumes_after_the_wrapper() {
+    let words = |text: &str| text.split(' ').map(String::from).collect::<Vec<_>>();
+
+    assert_eq!(
+        Agent::Codex.resume(&words("env ACME=1 /opt/acme/codex -m o3 fix-it"), "abc"),
+        [
+            "env",
+            "ACME=1",
+            "/opt/acme/codex",
+            "-m",
+            "o3",
+            "resume",
+            "abc"
+        ]
+    );
+    assert_eq!(
+        Agent::Codex.resume(&words("npx @openai/codex --search"), "abc"),
+        ["npx", "@openai/codex", "--search", "resume", "abc"]
+    );
+    assert_eq!(
+        Agent::Codex.resume(&words("acme-agent --fast"), "abc"),
+        ["acme-agent", "--fast", "resume", "abc"]
+    );
+}
+
+#[test]
+fn codex_resumes_without_the_images_of_the_first_ask() {
+    let words = |text: &str| text.split(' ').map(String::from).collect::<Vec<_>>();
+
+    assert_eq!(
+        Agent::Codex.resume(&words("codex -i a.png b.png --search"), "abc"),
+        ["codex", "--search", "resume", "abc"]
+    );
+    assert_eq!(
+        Agent::Codex.resume(&words("codex --image=a.png --oss"), "abc"),
+        ["codex", "--oss", "resume", "abc"]
+    );
+}

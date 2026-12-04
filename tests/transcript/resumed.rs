@@ -73,13 +73,8 @@ fn a_resumed_rollout_is_looked_for_again_only_after_a_while() {
 #[test]
 fn a_long_resumed_rollout_keeps_its_first_message_and_branch() {
     let codex = Codex::new();
-    let filler = serde_json::json!({
-        "type": "event_msg",
-        "payload": {"type": "token_count", "pad": "x".repeat(1024)},
-    })
-    .to_string();
     let mut lines = vec![codex.meta("cli", Some("fix-login")), user("acme first ask")];
-    lines.extend(std::iter::repeat_n(filler, 1100));
+    lines.extend(std::iter::repeat_n(filler(), 1100));
     lines.push(user("acme latest ask"));
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     codex.rollout("2026/11/01", FIRST, &refs);
@@ -91,6 +86,41 @@ fn a_long_resumed_rollout_keeps_its_first_message_and_branch() {
     assert_eq!(facts.title.as_deref(), Some("acme first ask"));
     assert_eq!(facts.branch.as_deref(), Some("fix-login"));
     assert_eq!(facts.prompt.as_deref(), Some("acme latest ask"));
+}
+
+#[test]
+fn a_long_rollout_without_a_late_message_shows_no_prompt() {
+    let codex = Codex::new();
+    let mut lines = vec![codex.meta("cli", Some("fix-login")), user("acme first ask")];
+    lines.extend(std::iter::repeat_n(filler(), 1100));
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    codex.rollout("2026/11/01", FIRST, &refs);
+    let mut transcript = resumed(&codex, FIRST);
+
+    transcript.read_now();
+
+    assert_eq!(transcript.facts().title.as_deref(), Some("acme first ask"));
+    assert_eq!(transcript.facts().prompt, None);
+}
+
+#[test]
+fn a_fresh_card_that_finds_its_lost_rollout_again_keeps_its_turn() {
+    let codex = Codex::new();
+    let lines = [codex.meta("cli", None), event("task_started")];
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let file = codex.rollout("2026/12/04", FIRST, &refs);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    fs::remove_file(&file).unwrap();
+    transcript.read_now();
+    codex.rollout("2026/12/04", FIRST, &refs);
+
+    transcript.read_now();
+
+    assert_eq!(
+        transcript.record().map(|record| record.status),
+        Some(Status::Busy)
+    );
 }
 
 #[test]
@@ -191,4 +221,12 @@ fn resumed(codex: &Codex, id: &str) -> Transcript {
     Transcript::rollout(&codex.sessions(), &codex.directory())
         .since(SystemTime::now() + Duration::from_secs(60))
         .resuming(id)
+}
+
+fn filler() -> String {
+    serde_json::json!({
+        "type": "event_msg",
+        "payload": {"type": "token_count", "pad": "x".repeat(1024)},
+    })
+    .to_string()
 }

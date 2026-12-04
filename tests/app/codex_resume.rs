@@ -143,6 +143,27 @@ fn a_codex_card_that_moves_to_a_newer_rollout_keeps_the_first_remembered() {
 }
 
 #[test]
+fn closing_a_codex_card_forgets_the_conversation_it_left_too() {
+    let codex = Codex::new();
+    let mut screen = Screen::of(codex.app(script("echo 'acme codex ready'; exec sleep 600")));
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    codex.rollout("2026/12/04", ID, TITLE);
+    screen.wait_for(TITLE);
+    remembered_after_a_while(&mut screen, &codex.memory());
+    std::thread::sleep(Duration::from_millis(300));
+    codex.rollout("2026/12/04", OTHER_ID, "acme newer task");
+    remembered_when(&mut screen, &codex.memory(), |kept| kept.len() == 2);
+
+    screen.press('X');
+    screen.wait_for("End and remove? y/n");
+    screen.press('y');
+
+    screen.wait_for("press n to start one");
+    assert_eq!(codex.memory().recall(), Vec::new());
+}
+
+#[test]
 fn x_forgets_a_stopped_codex_card() {
     let codex = Codex::new();
     codex.rollout(OLD_DAY, ID, TITLE);

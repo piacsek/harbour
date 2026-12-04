@@ -133,14 +133,18 @@ pub(crate) fn head(path: &Path, limit: u64, facts: &mut Facts) {
     let Ok(file) = File::open(path) else {
         return;
     };
+    let mut head = Facts::default();
     for line in BufReader::new(file.take(limit))
         .split(b'\n')
         .map_while(Result::ok)
     {
         if let Ok(Value::Object(fields)) = serde_json::from_slice(&line) {
-            learn(facts, &fields);
+            learn(&mut head, &fields);
         }
     }
+    facts.title = facts.title.take().or(head.title);
+    facts.branch = facts.branch.take().or(head.branch);
+    facts.directory = facts.directory.take().or(head.directory);
 }
 
 pub fn born(created: Option<SystemTime>, first_line: &Value) -> Option<SystemTime> {

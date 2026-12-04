@@ -57,6 +57,7 @@ pub struct Transcript {
     alone: bool,
     turn: Option<(Status, SystemTime)>,
     settled: u64,
+    resumed: bool,
 }
 
 #[derive(Default)]
@@ -104,6 +105,7 @@ impl Transcript {
             alone: true,
             turn: None,
             settled: 0,
+            resumed: false,
         }
     }
 
@@ -117,6 +119,7 @@ impl Transcript {
 
     pub fn resuming(mut self, session_id: &str) -> Transcript {
         self.session_id = session_id.to_string();
+        self.resumed = true;
         self.locate_resumed();
         self
     }
@@ -132,7 +135,9 @@ impl Transcript {
         let Some(path) = rollout::located(&self.projects, &self.session_id) else {
             return false;
         };
-        self.settled = fs::metadata(&path).map_or(0, |meta| meta.len());
+        if self.resumed {
+            self.settled = fs::metadata(&path).map_or(0, |meta| meta.len());
+        }
         self.path = Some(path);
         true
     }
@@ -292,6 +297,7 @@ impl Transcript {
         self.path = Some(found.path);
         self.born = Some(found.born);
         self.session_id = found.id.unwrap_or_default();
+        self.resumed = false;
     }
 
     fn forget_rollout(&mut self) {

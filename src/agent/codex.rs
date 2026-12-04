@@ -1,12 +1,14 @@
-const TAKES_A_VALUE: [&str; 20] = [
+use std::path::Path;
+
+const IMAGES: [&str; 2] = ["-i", "--image"];
+
+const TAKES_A_VALUE: [&str; 18] = [
     "-c",
     "--config",
     "--enable",
     "--disable",
     "--remote",
     "--remote-auth-token-env",
-    "-i",
-    "--image",
     "-m",
     "--model",
     "--local-provider",
@@ -22,19 +24,41 @@ const TAKES_A_VALUE: [&str; 20] = [
 ];
 
 pub fn resume(command: &[String], session_id: &str) -> Vec<String> {
-    let mut resumed: Vec<String> = command.iter().take(1).cloned().collect();
-    let mut words = command.iter().skip(1);
+    let program = command
+        .iter()
+        .position(|word| Path::new(word).file_name() == Some("codex".as_ref()));
+    let mut resumed = match program {
+        None => command.to_vec(),
+        Some(at) => {
+            let mut kept = command[..=at].to_vec();
+            kept.extend(options(&command[at + 1..]));
+            kept
+        }
+    };
+    resumed.extend(["resume".to_string(), session_id.to_string()]);
+    resumed
+}
+
+fn options(words: &[String]) -> Vec<String> {
+    let mut kept = Vec::new();
+    let mut words = words.iter().peekable();
     while let Some(word) = words.next() {
         if !word.starts_with('-') {
             break;
         }
-        resumed.push(word.clone());
+        let flag = word.split_once('=').map_or(word.as_str(), |(flag, _)| flag);
+        if IMAGES.contains(&flag) {
+            if flag == word {
+                while words.next_if(|value| !value.starts_with('-')).is_some() {}
+            }
+            continue;
+        }
+        kept.push(word.clone());
         if TAKES_A_VALUE.contains(&word.as_str())
             && let Some(value) = words.next()
         {
-            resumed.push(value.clone());
+            kept.push(value.clone());
         }
     }
-    resumed.extend(["resume".to_string(), session_id.to_string()]);
-    resumed
+    kept
 }

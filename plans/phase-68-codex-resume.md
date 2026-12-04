@@ -28,10 +28,12 @@ never by the time search, which never finds a resumed conversation (#302).
   sessions folder, as Claude Code's live under its projects folder, so neither agent recalls the
   other's cards. Recalled cards take the app's agent, as before.
 - **A rollout is found by id** by its file name, `rollout-*-<id>.jsonl`, in any day folder.
-- **Enter on a stopped Codex card** runs the session command's program and its options, then
-  `resume <id>`, in the card's directory: a subcommand or a prompt in the session command, and
-  what follows it, is left out, as `codex resume --last` or `codex "<prompt>"` would pick another
-  conversation. A card whose rollout is gone is dropped with "This conversation is gone: Codex no
+- **Enter on a stopped Codex card** runs the session command up to its `codex` word (a wrapper
+  such as `env` or `npx` kept), then its options, then `resume <id>`, in the card's directory: a
+  subcommand or a prompt in the session command, and what follows it, is left out, as
+  `codex resume --last` or `codex "<prompt>"` would pick another conversation, and so are
+  `-i`/`--image` and their images, which belonged to the first ask. A command with no `codex`
+  word is kept whole. A card whose rollout is gone is dropped with "This conversation is gone: Codex no
   longer has it."; recall leaves out a card whose rollout is gone, as for a transcript.
 - **A resumed card follows its own rollout**, found by id when it resumes and then at most every
   5 s until found, wherever its day folder is. It reads the rollout from the start; when longer
@@ -40,7 +42,8 @@ never by the time search, which never finds a resumed conversation (#302).
   rollout created after the resume (`/new`).
 - **A Codex card that moves to another rollout keeps the first one remembered**: a lone card
   takes any newer rollout in its directory, which may be another terminal's Codex, so the
-  conversation it left stays saved and comes back stopped at the next start.
+  conversation it left stays saved and comes back stopped at the next start, unless the card is
+  forgotten (`x`, `X`, the tidy), which forgets the conversations it left too.
 - **A Codex card reads no task list**: the task folder is Claude Code's.
 - `x` and `X` forget a stopped Codex card through the same path as Claude Code's.
 
@@ -77,6 +80,10 @@ never by the time search, which never finds a resumed conversation (#302).
   idle until a new turn line; an id is looked for at most every 5 s; a switch to a rollout with
   no id leaves the card no id; Codex's resume keeps only the session command's options; harbour
   not seeing a Codex conversation open elsewhere is a known limit.
+- Review round 2: a wrapper before `codex` is kept and `-i`/`--image` dropped from a resume; only
+  a resumed card ignores the turn lines it found, so a fresh card that finds its lost rollout
+  again keeps its turn; a long rollout's start gives only its title, branch and folder; forgetting
+  a card forgets the conversations it left.
 - This fully fixes #302's resume case for a card harbour resumed itself; a `/resume` typed inside
   a running Codex, or a `session_command` of `codex resume --last`, is still searched by time.
 

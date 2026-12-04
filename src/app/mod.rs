@@ -154,6 +154,7 @@ struct Entry {
     followed: bool,
     directory: PathBuf,
     remembered: Option<String>,
+    left: Vec<String>,
     kept: Option<Remembered>,
     why: &'static str,
     reservation: Option<Reservation>,

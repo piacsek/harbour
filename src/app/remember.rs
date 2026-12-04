@@ -86,6 +86,7 @@ impl App {
                 followed: false,
                 directory: remembered.directory,
                 remembered: Some(remembered.session_id),
+                left: Vec::new(),
                 kept: None,
                 why: STOPPED,
                 reservation: None,
@@ -304,14 +305,14 @@ impl App {
         let reservation = (self.sessions[index].remembered.as_deref()
             != Some(wanted.session_id.as_str()))
         .then(|| memory.reserve(&wanted.session_id).ok().flatten());
+        let replaces = self.sessions[index].agent == Agent::ClaudeCode;
         let kept = match &old {
-            Some(old) if self.sessions[index].agent == Agent::ClaudeCode => {
-                memory.replace(old, &wanted)
-            }
+            Some(old) if replaces => memory.replace(old, &wanted),
             _ => memory.keep(&wanted),
         };
         if kept.is_ok() {
             let entry = &mut self.sessions[index];
+            entry.left.extend(old.filter(|_| !replaces));
             if let Some(reservation) = reservation {
                 entry.reservation = reservation;
             }
@@ -326,15 +327,17 @@ impl App {
     }
 
     pub(super) fn forget_unless(&self, entry: &Entry, held: &HashSet<String>) {
-        let Some((memory, id)) = self.memory.as_ref().zip(entry.remembered.as_ref()) else {
+        let Some(memory) = &self.memory else {
             return;
         };
-        let shared = self
-            .sessions
-            .iter()
-            .any(|other| other.remembered.as_ref() == Some(id));
-        if !shared && !held.contains(id) {
-            memory.forget(id);
+        for id in entry.remembered.iter().chain(&entry.left) {
+            let shared = self
+                .sessions
+                .iter()
+                .any(|other| other.remembered.as_ref() == Some(id));
+            if !shared && !held.contains(id) {
+                memory.forget(id);
+            }
         }
     }
 
