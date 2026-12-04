@@ -1,5 +1,5 @@
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
 use super::App;
 use crate::agent::Agent;
@@ -28,6 +28,12 @@ impl App {
             .map(|failure| hook::not_installed(&failure))
     }
 
+    pub(super) fn forget_codex_wait(&self, agent: Agent, id: &str) {
+        if let Some(hooks) = self.codex_hooks.as_ref().filter(|_| agent == Agent::Codex) {
+            hook::forget(&hooks.statuses, id);
+        }
+    }
+
     pub(super) fn codex_statuses(&self) -> Option<PathBuf> {
         self.codex_hooks
             .as_ref()
@@ -35,13 +41,11 @@ impl App {
     }
 }
 
-pub(super) fn waited(
-    record: &mut Record,
-    transcript: &Transcript,
-    statuses: &Path,
-    since: SystemTime,
-) {
-    if let Some(at) = hook::waiting(statuses, transcript.session_id(), since) {
+pub(super) fn waited(record: &mut Record, transcript: &Transcript, statuses: &Path) {
+    let activity = transcript
+        .path()
+        .and_then(|rollout| fs::metadata(rollout).ok()?.modified().ok());
+    if let Some(at) = hook::waiting(statuses, transcript.session_id(), activity) {
         record.status = Status::Waiting;
         record.waiting_for = Some(hook::WAITING_FOR.to_string());
         record.status_since = Some(at);

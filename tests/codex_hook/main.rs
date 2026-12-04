@@ -16,7 +16,10 @@ fn a_missing_file_gets_harbours_hook_for_a_permission_request() {
     let table = parsed(&config);
     let entry = &table["hooks"]["PermissionRequest"][0]["hooks"][0];
     assert_eq!(entry["type"].as_str(), Some("command"));
-    assert_eq!(entry["command"].as_str(), Some("harbour codex-hook"));
+    assert_eq!(
+        entry["command"].as_str(),
+        Some("harbour codex-hook >/dev/null 2>&1 || cat >/dev/null")
+    );
 }
 
 #[test]
@@ -251,6 +254,106 @@ fn a_folder_it_cannot_write_is_refused_and_the_file_left_whole() {
 }
 
 #[test]
+fn the_hook_runs_through_a_shell_and_says_nothing_without_harbour() {
+    let empty = tempfile::tempdir().unwrap();
+
+    let output = hook_command_on(empty.path());
+
+    assert!(output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(output.stderr.is_empty());
+}
+
+#[test]
+fn the_hook_says_nothing_with_a_harbour_that_does_not_know_it() {
+    let old = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/old-harbour");
+
+    let output = hook_command_on(&old);
+
+    assert!(output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(output.stderr.is_empty());
+}
+
+#[test]
+fn a_file_changed_while_harbour_writes_is_read_again_and_kept() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(&config, "model = \"acme-1\"\n").unwrap();
+    let mut changes = 0;
+
+    hook::install_with(&config, |target| {
+        if changes == 0 {
+            fs::write(target, "model = \"acme-2\"\n").unwrap();
+        }
+        changes += 1;
+    })
+    .unwrap();
+
+    let table = parsed(&config);
+    assert_eq!(table["model"].as_str(), Some("acme-2"));
+    assert_eq!(command_of(&table, "Stop"), Some(hook::COMMAND));
+}
+
+#[test]
+fn a_file_that_keeps_changing_while_harbour_writes_is_left_to_its_writer() {
+    let home = tempfile::tempdir().unwrap();
+    let config = home.path().join("config.toml");
+    fs::write(&config, "model = \"acme-1\"\n").unwrap();
+    let mut changes = 0;
+
+    let failure = hook::install_with(&config, |target| {
+        changes += 1;
+        fs::write(target, format!("model = \"acme-{}\"\n", changes + 1)).unwrap();
+    })
+    .unwrap_err();
+
+    assert_eq!(
+        failure,
+        format!("{}: changed while harbour wrote it", config.display())
+    );
+    assert_eq!(fs::read_to_string(&config).unwrap(), "model = \"acme-3\"\n");
+    assert_eq!(fs::read_dir(home.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn a_dangling_symlink_stays_a_symlink_and_its_target_is_made() {
+    let home = tempfile::tempdir().unwrap();
+    let dotfiles = home.path().join("dotfiles");
+    fs::create_dir(&dotfiles).unwrap();
+    let target = dotfiles.join("codex.toml");
+    let config = home.path().join("config.toml");
+    symlink("dotfiles/codex.toml", &config).unwrap();
+
+    hook::install(&config).unwrap();
+
+    assert!(fs::symlink_metadata(&config).unwrap().is_symlink());
+    assert_eq!(command_of(&parsed(&target), "Stop"), Some(hook::COMMAND));
+}
+
+#[test]
+fn a_check_refuses_a_missing_folder_it_could_not_make() {
+    let home = tempfile::tempdir().unwrap();
+    let locked = home.path().join("locked");
+    fs::create_dir(&locked).unwrap();
+    let config = locked.join("codex/config.toml");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+
+    let checked = hook::check(&config);
+    let installed = hook::install(&config);
+
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(
+        checked,
+        Err(format!(
+            "{}: Permission denied (os error 13)",
+            config.display()
+        ))
+    );
+    assert_eq!(checked, installed);
+}
+
+#[test]
 fn the_message_line_names_the_file_and_the_reason() {
     assert_eq!(
         hook::not_installed("/acme/config.toml: Permission denied (os error 13)"),
@@ -323,4 +426,19 @@ fn command_of<'a>(table: &'a toml::Table, event: &str) -> Option<&'a str> {
 
 fn mode(path: &Path) -> u32 {
     fs::metadata(path).unwrap().permissions().mode() & 0o777
+}
+
+fn hook_command_on(path: &Path) -> std::process::Output {
+    let mut child = std::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg(hook::COMMAND)
+        .env("PATH", format!("{}:/usr/bin:/bin", path.display()))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let input = br#"{"session_id":"7c9e2f41","hook_event_name":"Stop"}"#;
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), input).unwrap();
+    child.wait_with_output().unwrap()
 }

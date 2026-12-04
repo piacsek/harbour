@@ -172,6 +172,7 @@ impl App {
         };
         let command = agent.resume(&self.command, &id);
         let hook_failure = self.install_codex_hook(agent);
+        self.forget_codex_wait(agent, &id);
         let started_at = SystemTime::now();
         let entry = &mut self.sessions[self.selected];
         let transcript = match agent {

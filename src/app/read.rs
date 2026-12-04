@@ -170,7 +170,7 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
         entry.transcript.as_ref(),
         folders.codex_statuses.as_ref(),
     ) {
-        hook::waited(record, transcript, statuses, entry.started_at);
+        hook::waited(record, transcript, statuses);
     }
     folders.followed.extend(rollout_of(entry));
     entry.place = repo::place(&entry.seen, user_home().as_deref());

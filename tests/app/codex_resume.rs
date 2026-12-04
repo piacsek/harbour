@@ -80,6 +80,27 @@ fn resuming_a_stopped_codex_card_installs_harbours_hook() {
 }
 
 #[test]
+fn resuming_a_codex_card_forgets_a_wait_left_from_before() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let statuses = codex.dir.path().join("state/harbour/codex");
+    let input = serde_json::json!({"session_id": ID, "hook_event_name": "PermissionRequest"});
+    hook::record(&statuses, input.to_string().as_bytes());
+    let config = hook::config_file(&codex.dir.path().join("codex"));
+    let app = codex
+        .app(script("echo 'acme codex resumed'; exec sleep 600"))
+        .with_codex_hooks(config, statuses.clone());
+    let mut screen = Screen::of(app);
+    screen.wait_for(TITLE);
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    screen.wait_for("acme codex resumed");
+    assert_eq!(hook::waiting(&statuses, ID, None), None);
+}
+
+#[test]
 fn a_resumed_codex_card_follows_its_own_rollout_in_an_old_day_folder() {
     let codex = Codex::new();
     let rollout = codex.rollout(OLD_DAY, ID, TITLE);

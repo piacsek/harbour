@@ -36,7 +36,7 @@ No Codex session was run and nothing under the real `~/.codex` was read or writt
   prompt. A `session_id` other than letters, digits and `-` (at most 64) writes nothing.
 - **Harbour installs its hook for `PermissionRequest`, `PostToolUse`, `Stop` and `Interrupt`**:
   the first marks the card waiting, the others end the wait (approved and run, turn over,
-  interrupted). The command is `harbour codex-hook`, found on the `PATH` Codex runs it from.
+  interrupted). The command runs `harbour codex-hook`, found on the `PATH` Codex runs it from.
 - **Installed at every Codex start** (a new card or a resume, never under Claude Code or in the
   demo), before the session starts so its Codex reads it: the file read and parsed with
   `toml_edit`, harbour's entry added to each event that lacks it (so a removed entry comes back),
@@ -48,10 +48,28 @@ No Codex session was run and nothing under the real `~/.codex` was read or writt
   still starting. `harbour config` under the Codex agent checks the same without writing (read,
   parse and, when an entry is missing, whether its folder can be written) and prints that line
   last; under Claude Code it says nothing of Codex.
-- **The card**: while the session's status file says `PermissionRequest` and was written since
-  the card started, its record is `waiting`, `permission prompt` (Claude Code's wording), its time
+- **The card**: while the session's status file says `PermissionRequest` (and, since review
+  round 1, the rollout was not written after it), its record is `waiting`, `permission prompt` (Claude Code's wording), its time
   the file's; otherwise the rollout's working and idle dots, as before.
 - **`--help` leaves `codex-hook` out**: it is harbour's own, run by Codex, never typed.
+
+## Decided in review round 1
+
+- **The installed command is a shell line**, `harbour codex-hook >/dev/null 2>&1 || cat >/dev/null`:
+  Codex's handlers carry a `command` string beside a `commandWindows` one, the shape of shell
+  lines per platform (as Claude Code's hooks, which Codex imports), so it runs through a shell.
+  Without `harbour`, or with one that knows no `codex-hook`, it drains its input, prints nothing
+  and exits 0. Not proven by running Codex.
+- **A wait also ends at the first rollout write after it** (the rollout's modification time
+  newer than the status file's), besides the next hook.
+- **Parallel approvals stay a known limit**: `PermissionRequest`'s input has no per-call id
+  (`PostToolUse` has `tool_use_id`, the request does not), so nothing pairs a finished tool
+  with its prompt.
+- **A resume forgets the conversation's old status file**, so the card-start time check and its
+  2 s slack went.
+- **`install` reads the file again just before the rename** and redoes the edit once when it
+  changed; a second change is refused. A dangling symlink is written at its target, and `check`
+  looks at the nearest folder that exists. `codex-hook` reads its stdin to the end.
 
 ## Outcome
 
@@ -74,6 +92,10 @@ Skipped at the owner's word on 2026-12-04.
   `src/tui.rs` not wiring the hook. Tests green on their first run were made red by breaking the
   code they cover, then restored: the agent check of `harbour config` and of the app's install,
   and `harbour config` installing instead of checking.
+- Review round 1: red runs for each fix: `tests/codex_hook` against stubs (`install_with`,
+  `forget`, the new `waiting`; 9 tests failed on their assertions), the drain test in
+  `tests/cli.rs` on a broken pipe, and the two app tests (a newer rollout line, a resume's old
+  wait) before `src/app/hook.rs` changed.
 - `kind: feat` fragment. `toml_edit` added; `nix` gains its `fs` feature for `access`.
 
 ## Hurdles

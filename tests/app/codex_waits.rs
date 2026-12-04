@@ -1,5 +1,8 @@
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::thread::sleep;
+use std::time::Duration;
 
 use harbour::agent::Agent;
 use harbour::agent::codex::hook;
@@ -14,6 +17,7 @@ const CODEX_AGENT: &str = concat!(
     "/tests/fixtures/codex-agent.sh'"
 );
 const TITLE: &str = "Fix the flaky login test";
+const FILE_CLOCK_TICK: Duration = Duration::from_millis(100);
 
 #[test]
 fn a_codex_session_waiting_on_a_permission_shows_the_waiting_dot_and_what_it_waits_for() {
@@ -41,6 +45,30 @@ fn a_codex_session_goes_back_to_its_rollouts_dot_once_the_wait_ends() {
     screen.wait_for(&titled(State::Blocked));
 
     told(codex.path(), "PostToolUse");
+
+    let shown = screen.wait_for(&titled(State::Working));
+    assert!(!shown.contains(hook::WAITING_FOR), "{shown}");
+}
+
+#[test]
+fn a_rollout_line_written_after_the_request_ends_the_wait() {
+    let codex = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(hooked_app(codex.path(), CODEX_AGENT));
+    screen.press('n');
+    screen.wait_for(&titled(State::Working));
+    told(codex.path(), "PermissionRequest");
+    screen.wait_for(&titled(State::Blocked));
+    sleep(FILE_CLOCK_TICK);
+
+    let mut file = fs::OpenOptions::new()
+        .append(true)
+        .open(rollout(codex.path()))
+        .unwrap();
+    writeln!(
+        file,
+        r#"{{"type":"event_msg","payload":{{"type":"token_count"}}}}"#
+    )
+    .unwrap();
 
     let shown = screen.wait_for(&titled(State::Working));
     assert!(!shown.contains(hook::WAITING_FOR), "{shown}");
@@ -127,15 +155,15 @@ fn titled(state: State) -> String {
     format!("{} {TITLE}", state.glyph())
 }
 
-fn told(codex: &Path, event: &str) {
+fn rollout(codex: &Path) -> PathBuf {
     let day = codex.join("sessions/2026/12/04");
-    let rollout = fs::read_dir(day)
-        .unwrap()
-        .next()
-        .unwrap()
-        .unwrap()
-        .file_name();
-    let name = rollout.to_str().unwrap().trim_end_matches(".jsonl");
+    fs::read_dir(day).unwrap().next().unwrap().unwrap().path()
+}
+
+fn told(codex: &Path, event: &str) {
+    let rollout = rollout(codex);
+    let name = rollout.file_name().unwrap().to_str().unwrap();
+    let name = name.trim_end_matches(".jsonl");
     let id = &name[name.len() - 36..];
     let input = serde_json::json!({"session_id": id, "hook_event_name": event});
     hook::record(&statuses(codex), input.to_string().as_bytes());

@@ -158,12 +158,11 @@ fn print_status() {
 }
 
 fn codex_hook() {
+    let mut stdin = std::io::stdin().lock();
     let mut input = Vec::new();
-    if std::io::stdin()
-        .take(HOOK_INPUT)
-        .read_to_end(&mut input)
-        .is_err()
-    {
+    let read = (&mut stdin).take(HOOK_INPUT).read_to_end(&mut input);
+    let drained = std::io::copy(&mut stdin, &mut std::io::sink());
+    if read.is_err() || drained.is_err() {
         return;
     }
     if let Some(dir) = summary::directory_from_env() {

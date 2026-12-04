@@ -358,7 +358,17 @@ fn codex_hook_records_a_permission_request_in_the_state_folder() {
     assert!(output.status.success());
     assert!(output.stdout.is_empty());
     assert!(output.stderr.is_empty());
-    assert!(hook::waiting(&statuses, id, std::time::SystemTime::UNIX_EPOCH).is_some());
+    assert!(hook::waiting(&statuses, id, None).is_some());
+}
+
+#[test]
+fn codex_hook_reads_its_input_to_the_end_however_long() {
+    let scratch = tempfile::tempdir().unwrap();
+    let input = vec![b' '; 20 * 1024 * 1024];
+
+    let output = hooked(scratch.path(), &input);
+
+    assert!(output.status.success());
 }
 
 #[test]

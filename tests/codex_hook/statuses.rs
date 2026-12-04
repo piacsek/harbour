@@ -1,7 +1,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use harbour::agent::codex::hook;
 
@@ -13,7 +13,7 @@ fn a_permission_request_marks_its_session_waiting() {
 
     hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
 
-    assert!(hook::waiting(state.path(), ID, long_ago()).is_some());
+    assert!(hook::waiting(state.path(), ID, None).is_some());
 }
 
 #[test]
@@ -28,7 +28,7 @@ fn a_finished_tool_ends_the_wait() {
 
     hook::record(state.path(), event("PostToolUse", ID).as_bytes());
 
-    assert_eq!(hook::waiting(state.path(), ID, long_ago()), None);
+    assert_eq!(hook::waiting(state.path(), ID, None), None);
 }
 
 #[test]
@@ -36,11 +36,11 @@ fn a_stop_or_an_interrupt_ends_the_wait() {
     let state = tempfile::tempdir().unwrap();
     hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
     hook::record(state.path(), event("Stop", ID).as_bytes());
-    assert_eq!(hook::waiting(state.path(), ID, long_ago()), None);
+    assert_eq!(hook::waiting(state.path(), ID, None), None);
 
     hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
     hook::record(state.path(), event("Interrupt", ID).as_bytes());
-    assert_eq!(hook::waiting(state.path(), ID, long_ago()), None);
+    assert_eq!(hook::waiting(state.path(), ID, None), None);
 }
 
 #[test]
@@ -50,23 +50,34 @@ fn another_sessions_wait_is_not_this_ones() {
     hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
 
     assert_eq!(
-        hook::waiting(
-            state.path(),
-            "7c9e2f41-3b8a-4d6e-9f05-000000000002",
-            long_ago()
-        ),
+        hook::waiting(state.path(), "7c9e2f41-3b8a-4d6e-9f05-000000000002", None),
         None
     );
 }
 
 #[test]
-fn a_wait_recorded_before_the_card_started_is_ignored() {
+fn a_rollout_written_after_the_request_ends_the_wait() {
+    let state = tempfile::tempdir().unwrap();
+    hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
+    let asked = hook::waiting(state.path(), ID, None).unwrap();
+
+    let later = asked + Duration::from_millis(1);
+    let earlier = asked - Duration::from_millis(1);
+
+    assert_eq!(hook::waiting(state.path(), ID, Some(later)), None);
+    assert_eq!(hook::waiting(state.path(), ID, Some(earlier)), Some(asked));
+    assert_eq!(hook::waiting(state.path(), ID, Some(asked)), Some(asked));
+}
+
+#[test]
+fn forgetting_a_session_drops_its_wait() {
     let state = tempfile::tempdir().unwrap();
     hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
 
-    let later = SystemTime::now() + Duration::from_secs(60);
+    hook::forget(state.path(), ID);
 
-    assert_eq!(hook::waiting(state.path(), ID, later), None);
+    assert_eq!(hook::waiting(state.path(), ID, None), None);
+    assert!(!state.path().join(format!("{ID}.json")).exists());
 }
 
 #[test]
@@ -115,10 +126,6 @@ fn event(name: &str, session_id: &str) -> String {
     format!(
         r#"{{"session_id":"{session_id}","hook_event_name":"{name}","cwd":"/acme","model":"acme-1","permission_mode":"default","transcript_path":null,"turn_id":"1","tool_name":"Bash","tool_input":{{}}}}"#
     )
-}
-
-fn long_ago() -> SystemTime {
-    SystemTime::UNIX_EPOCH
 }
 
 fn mode(path: &Path) -> u32 {

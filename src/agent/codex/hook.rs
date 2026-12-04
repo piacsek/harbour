@@ -2,7 +2,7 @@ use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use crate::agent::Agent;
 use nix::unistd::{AccessFlags, access};
@@ -11,12 +11,11 @@ use toml_edit::{
     Array, ArrayOfTables, DocumentMut, InlineTable, Item, Table, TableLike, Value as Toml, value,
 };
 
-pub const COMMAND: &str = "harbour codex-hook";
+pub const COMMAND: &str = "harbour codex-hook >/dev/null 2>&1 || cat >/dev/null";
 pub const WAITING_FOR: &str = "permission prompt";
 
 const EVENTS: [&str; 4] = ["PermissionRequest", "PostToolUse", "Stop", "Interrupt"];
 const WAITS: &str = "PermissionRequest";
-const CLOCK_SLACK: Duration = Duration::from_secs(2);
 const LONGEST_STATUS: u64 = 4096;
 const NEW_FILE: u32 = 0o600;
 
@@ -42,17 +41,41 @@ pub fn not_installed(failure: &str) -> String {
 }
 
 pub fn install(config: &Path) -> Result<(), String> {
-    let (target, edited) = planned(config)?;
-    let Some(document) = edited else {
-        return Ok(());
-    };
-    written(&target, &document.to_string()).map_err(|error| failed(config, &error.to_string()))
+    install_with(config, |_| {})
+}
+
+pub fn install_with(config: &Path, mut between: impl FnMut(&Path)) -> Result<(), String> {
+    for _ in 0..2 {
+        let plan = planned(config)?;
+        let Some(document) = plan.edited else {
+            return Ok(());
+        };
+        let staged = staged(&plan.target, &document.to_string())
+            .map_err(|error| failed(config, &error.to_string()))?;
+        between(&plan.target);
+        if fs::read_to_string(&plan.target).unwrap_or_default() != plan.text {
+            let _ = fs::remove_file(&staged);
+            continue;
+        }
+        return fs::rename(&staged, &plan.target).map_err(|error| {
+            let _ = fs::remove_file(&staged);
+            failed(config, &error.to_string())
+        });
+    }
+    Err(failed(config, "changed while harbour wrote it"))
 }
 
 pub fn check(config: &Path) -> Result<(), String> {
-    let (target, edited) = planned(config)?;
-    let folder = target.parent().unwrap_or(Path::new("/"));
-    if edited.is_none() || !folder.exists() {
+    let plan = planned(config)?;
+    let Some(folder) = plan
+        .target
+        .ancestors()
+        .skip(1)
+        .find(|folder| folder.exists())
+    else {
+        return Ok(());
+    };
+    if plan.edited.is_none() {
         return Ok(());
     }
     access(folder, AccessFlags::W_OK)
@@ -63,8 +86,24 @@ fn failed(config: &Path, reason: &str) -> String {
     format!("{}: {reason}", config.display())
 }
 
-fn planned(config: &Path) -> Result<(PathBuf, Option<DocumentMut>), String> {
-    let target = fs::canonicalize(config).unwrap_or_else(|_| config.to_path_buf());
+struct Plan {
+    target: PathBuf,
+    text: String,
+    edited: Option<DocumentMut>,
+}
+
+fn target(config: &Path) -> PathBuf {
+    if let Ok(target) = fs::canonicalize(config) {
+        return target;
+    }
+    match fs::read_link(config) {
+        Ok(link) => config.parent().unwrap_or(Path::new("/")).join(link),
+        Err(_) => config.to_path_buf(),
+    }
+}
+
+fn planned(config: &Path) -> Result<Plan, String> {
+    let target = target(config);
     let text = match fs::read_to_string(&target) {
         Ok(text) => text,
         Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
@@ -80,7 +119,11 @@ fn planned(config: &Path) -> Result<(PathBuf, Option<DocumentMut>), String> {
         failed(config, &format!("{at}: {}", error.message().trim()))
     })?;
     let changed = added(&mut document).map_err(|reason| failed(config, &reason))?;
-    Ok((target, changed.then_some(document)))
+    Ok(Plan {
+        target,
+        text,
+        edited: changed.then_some(document),
+    })
 }
 
 fn added(document: &mut DocumentMut) -> Result<bool, String> {
@@ -154,17 +197,19 @@ fn inline_group() -> InlineTable {
     group
 }
 
-fn written(target: &Path, text: &str) -> io::Result<()> {
+fn staged(target: &Path, text: &str) -> io::Result<PathBuf> {
     let folder = target.parent().unwrap_or(Path::new("/"));
     fs::create_dir_all(folder)?;
     let mode = fs::metadata(target).map_or(NEW_FILE, |meta| meta.permissions().mode() & 0o7777);
     let name = target.file_name().unwrap_or_default().to_string_lossy();
     let staged = folder.join(format!(".{name}.harbour-{}.tmp", std::process::id()));
-    let result = staged_write(&staged, text, mode).and_then(|()| fs::rename(&staged, target));
-    if result.is_err() {
-        let _ = fs::remove_file(&staged);
+    match staged_write(&staged, text, mode) {
+        Ok(()) => Ok(staged),
+        Err(error) => {
+            let _ = fs::remove_file(&staged);
+            Err(error)
+        }
     }
-    result
 }
 
 fn staged_write(staged: &Path, text: &str, mode: u32) -> io::Result<()> {
@@ -208,14 +253,20 @@ fn status_written(statuses: &Path, id: &str, event: &str) -> io::Result<()> {
     fs::rename(&staged, statuses.join(format!("{id}.json")))
 }
 
-pub fn waiting(statuses: &Path, id: &str, since: SystemTime) -> Option<SystemTime> {
+pub fn forget(statuses: &Path, id: &str) {
+    if plain(id) {
+        let _ = fs::remove_file(statuses.join(format!("{id}.json")));
+    }
+}
+
+pub fn waiting(statuses: &Path, id: &str, activity: Option<SystemTime>) -> Option<SystemTime> {
     if !plain(id) {
         return None;
     }
     let file = File::open(statuses.join(format!("{id}.json"))).ok()?;
     let meta = file.metadata().ok()?;
     let modified = meta.modified().ok()?;
-    if !meta.is_file() || modified + CLOCK_SLACK < since {
+    if !meta.is_file() || activity.is_some_and(|activity| activity > modified) {
         return None;
     }
     let mut text = String::new();

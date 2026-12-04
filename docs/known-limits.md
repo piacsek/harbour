@@ -204,9 +204,18 @@ good; a finding on one still counts as must when it shows new impact.
   `Interrupt`, but Codex runs a new hook only after the user trusts it at its "Hooks need review"
   prompt; until then, and without `harbour` on the `PATH` Codex runs it from, the card shows the
   rollout's working and idle dots. Codex has no hook for a question it asks the user
-  (`request_user_input`), so only an approval prompt shows as waiting, and a wait the user
-  answers by denying lasts until the next tool runs, the turn stops or it is interrupted. The
+  (`request_user_input`), so only an approval prompt shows as waiting. A wait ends at the next
+  hook or at the first rollout line written after it, so a line Codex writes while still asking
+  ends it early, and an approved command that writes no line keeps it until it finishes. The
   status files under `harbour/codex/` are never swept (`plans/phase-70-codex-waiting.md`).
+- **Parallel approvals in one Codex session share one wait**: `PermissionRequest` carries no id
+  of its call (`PostToolUse` has `tool_use_id`, the request does not), so harbour keeps one status
+  a session and the latest event wins: a tool finishing while another prompt is still open ends
+  the wait the card shows.
+- **Harbour's hook lives in Codex's global `config.toml`**: it runs in Codex sessions outside
+  harbour too (recording a status file, saying nothing, and doing nothing without a `harbour`
+  that knows `codex-hook`), and harbour adds it back at each Codex start. To drop it, remove the
+  entries and stop starting Codex cards in harbour.
 - **A session that exits while Mission Control zooms it keeps the zoomed size**: an exited
   session's screen is never resized again (phase 27, so its last screen is not cut), so it is
   clipped to the pane when drawn there (`plans/phase-67-mission-zoom.md`).
