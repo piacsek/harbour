@@ -26,8 +26,8 @@ top row shows `↑` just before the counts, and the help screen's bottom border 
 
 ## Decided
 
-- The check runs `curl -fsS --max-time 5 https://api.github.com/repos/piacsek/harbour/releases/latest`,
-  `curl` found on `PATH`, on a thread of its own with stdin, stderr null; no HTTP crate is added.
+- The check runs `curl -q -fsS --max-time 5 https://api.github.com/repos/piacsek/harbour/releases/latest`,
+  `curl` found on `PATH` (`-q` first, so `~/.curlrc` is ignored, review round 1), on a thread of its own with stdin, stderr null; no HTTP crate is added.
   The thread is started once, at start; nothing waits on it.
 - The answer's `tag_name` is the latest version. A version is newer only when both it and the
   running version parse as `MAJOR.MINOR.PATCH` (digits only, an optional leading `v`, no
@@ -42,10 +42,12 @@ top row shows `↑` just before the counts, and the help screen's bottom border 
 - The sidebar's border with an update reads ` v0.42.0 ↑ ` in the accent, not dimmed. Narrow: the
   help hint goes first, then the version, leaving ` ↑ `, and that goes last.
 - Zoomed, ` ↑` sits just before the counts, after the waiting prefix when one shows, in the
-  top row's accent; it is left out when the room cannot hold it. The narrow side-by-side layout,
+  top row's accent; it is left out when the room cannot hold it beside the counts as they
+  would draw without it, so it never packs or pushes them out (review round 1). The narrow side-by-side layout,
   which draws the same heading, shows it too.
 - The help line is the help box's last inside line, under the legend after a blank line, in the
-  accent, shown only while an update is ready and nothing is typed, cut with `…` to the box. It
+  accent, shown only while an update is ready and nothing is typed, cut with `…` to the box as
+  drawn, a screen narrower than the help included (review round 1). It
   does not sit in the bottom border: with the default keys it and the footer need 78 columns,
   more than the 77 inside the box. The running version is written as the sidebar writes it
   (`dev` for `0.0.0`).

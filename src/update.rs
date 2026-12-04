@@ -63,7 +63,7 @@ fn asked(command: &[OsString]) -> Option<String> {
     let (program, arguments) = command.split_first()?;
     let output = Command::new(program)
         .args(arguments)
-        .args(["-fsS", "--max-time", "5", LATEST])
+        .args(["-q", "-fsS", "--max-time", "5", LATEST])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()

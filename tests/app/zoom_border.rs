@@ -152,6 +152,20 @@ fn the_arrow_sits_between_the_waiting_prefix_and_the_counts() {
 }
 
 #[test]
+fn the_arrow_never_packs_the_zoomed_counts() {
+    let claude = Claude::new("Fix the login");
+    let mut screen = Screen::of(claude.app().with_update(Update::ready("0.42.0")));
+    started(&mut screen);
+    zoom(&mut screen);
+
+    screen.resize(15, 20);
+
+    let top = top(&screen.draw());
+    assert!(top.ends_with(" sessions ● 1 "), "{top}");
+    assert!(!top.contains('\u{2191}'), "{top}");
+}
+
+#[test]
 fn a_zoomed_top_row_too_narrow_for_the_arrow_leaves_it_out() {
     let claude = Claude::new("Fix the login");
     let mut screen = Screen::of(claude.app().with_update(Update::ready("0.42.0")));

@@ -99,7 +99,7 @@ fn the_request_gives_the_answers_tag() {
 }
 
 #[test]
-fn the_request_asks_github_for_the_latest_release_within_five_seconds() {
+fn the_request_asks_github_for_the_latest_release_within_five_seconds_ignoring_curlrc() {
     let scratch = tempfile::tempdir().unwrap();
     let asked = scratch.path().join("asked");
 
@@ -111,7 +111,7 @@ fn the_request_asks_github_for_the_latest_release_within_five_seconds() {
 
     assert_eq!(
         fs::read_to_string(&asked).unwrap(),
-        format!("-fsS --max-time 5 {LATEST}\n")
+        format!("-q -fsS --max-time 5 {LATEST}\n")
     );
 }
 

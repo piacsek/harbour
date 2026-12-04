@@ -62,6 +62,21 @@ fn a_search_leaves_the_upgrade_line_out() {
     assert!(!shown.contains("brew upgrade"), "{shown}");
 }
 
+#[test]
+fn a_screen_narrower_than_the_help_cuts_the_upgrade_line_with_an_ellipsis() {
+    let mut screen = Screen::of(App::new(reading_agent()).with_update(Update::ready("0.42.0")));
+    screen.resize(50, 40);
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    let line = shown
+        .lines()
+        .find(|line| line.contains("harbour") && line.contains('\u{b7}'))
+        .unwrap();
+    assert!(line.contains('\u{2026}'), "{shown}");
+}
+
 fn upgrade() -> String {
     let lines = help::upgrade(env!("CARGO_PKG_VERSION"), "0.42.0", Color::Cyan, 200);
     text(&lines[1]).trim().to_string()

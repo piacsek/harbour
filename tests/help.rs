@@ -567,26 +567,6 @@ fn the_search_footer_draws_no_control_or_bidi_mark_of_the_query() {
     assert!(footer.contains("abc\u{258f}"), "{footer:?}");
 }
 
-fn keys(group: usize, row: usize) -> (&'static str, &'static str) {
-    let (_, keys, what) = &KEYS[group].1[row];
-    (*keys, *what)
-}
-
-fn default(group: usize, row: usize) -> (String, String) {
-    let (keys, what) = keys(group, row);
-    (keys.to_string(), what.to_string())
-}
-
-fn written(groups: &[(&str, Vec<Row>)], group: usize, row: usize) -> (String, String) {
-    let row = &groups[group].1[row];
-    let keys = if row.prefixed {
-        format!("C-/ {}", row.keys)
-    } else {
-        row.keys.clone()
-    };
-    (keys, row.what.clone())
-}
-
 #[test]
 fn the_upgrade_line_says_which_release_is_out_and_how_to_get_it() {
     let lines = upgrade("0.41.2", "0.42.0", ACCENT, TWO_COLUMNS);
@@ -630,6 +610,26 @@ fn a_narrow_help_cuts_the_upgrade_line() {
         text(&lines[1]),
         "  harbour v0.41.2 \u{b7} v0.42.0 a\u{2026}"
     );
+}
+
+fn keys(group: usize, row: usize) -> (&'static str, &'static str) {
+    let (_, keys, what) = &KEYS[group].1[row];
+    (*keys, *what)
+}
+
+fn default(group: usize, row: usize) -> (String, String) {
+    let (keys, what) = keys(group, row);
+    (keys.to_string(), what.to_string())
+}
+
+fn written(groups: &[(&str, Vec<Row>)], group: usize, row: usize) -> (String, String) {
+    let row = &groups[group].1[row];
+    let keys = if row.prefixed {
+        format!("C-/ {}", row.keys)
+    } else {
+        row.keys.clone()
+    };
+    (keys, row.what.clone())
 }
 
 fn text(line: &Line) -> String {

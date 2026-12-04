@@ -100,12 +100,13 @@ impl App {
             || self.picking.is_some()
             || self.usage_open();
         let hint_bar = hint_row.filter(|_| !covered);
+        let newer = self.update.available();
         let bottoms = match sidebar_mark {
             Some(mark) => vec![mark],
             None => footer::fitted(
                 self.help_hint().filter(|_| hint_bar.is_none()),
-                footer::version(self.update.available().unwrap_or(env!("CARGO_PKG_VERSION"))),
-                self.update.available().is_some(),
+                footer::version(newer.unwrap_or(env!("CARGO_PKG_VERSION"))),
+                newer.is_some(),
                 self.accent,
                 usize::from(room),
             ),
@@ -378,7 +379,7 @@ impl App {
         let lines = if query.is_empty() {
             let mut whole = whole;
             if let Some(newer) = self.update.available() {
-                let room = width.saturating_sub(2);
+                let room = width.min(usize::from(area.width)).saturating_sub(2);
                 let running = env!("CARGO_PKG_VERSION");
                 whole.extend(help::upgrade(running, newer, self.accent, room));
             }

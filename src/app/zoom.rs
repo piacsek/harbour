@@ -43,14 +43,11 @@ impl App {
             .waiting_mark()
             .filter(|mark| self.zoomed && mark.width() < room);
         let marked = mark.as_ref().map_or(0, |mark| mark.width() + 1);
-        let arrow = self
-            .update
-            .available()
-            .filter(|_| marked + 2 < room)
-            .map(|_| Span::from(" \u{2191}"));
-        let arrowed = marked + arrow.as_ref().map_or(0, Span::width);
-        let mut counted = state::title(counts, room - arrowed);
-        counted.spans.splice(0..0, arrow);
+        let mut counted = state::title(counts, room - marked);
+        let arrow = Span::from(" \u{2191}");
+        if self.update.available().is_some() && marked + arrow.width() + counted.width() <= room {
+            counted.spans.insert(0, arrow);
+        }
         if let Some(mark) = mark {
             counted.spans.splice(0..0, [Span::from(" "), mark]);
         }
