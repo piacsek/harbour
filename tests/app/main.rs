@@ -32,6 +32,7 @@ mod logging_edits;
 mod logging_lives;
 mod marks;
 mod mission;
+mod mission_order;
 mod moving;
 mod navigating;
 mod nearest;

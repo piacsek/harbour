@@ -1,3 +1,5 @@
+use std::time::SystemTime;
+
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -111,6 +113,18 @@ pub fn note(headline: &Headline, ended: Option<&Ended>, room: usize) -> Line<'st
         Span::from(" "),
     ])
     .right_aligned()
+}
+
+pub fn order(waits: &[Option<Option<SystemTime>>], sidebar: bool) -> Vec<usize> {
+    let mut shown: Vec<usize> = (0..waits.len()).collect();
+    if !sidebar {
+        shown.sort_by_key(|&index| match waits[index] {
+            Some(since) => (false, since.is_none(), since),
+            None => (true, false, None),
+        });
+    }
+    shown.truncate(MOST);
+    shown
 }
 
 pub fn step(selected: usize, count: usize, direction: Move) -> usize {

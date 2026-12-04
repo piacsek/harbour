@@ -1,0 +1,64 @@
+# Phase 66: Mission Control puts the sessions waiting on you first
+
+Mission Control laid its tiles out in the sidebar's order (phase 63), so a session waiting on you
+could sit on any tile, or on none past the ninth (#285).
+
+## Verified facts
+
+- **`State::of`** (`src/state.rs`) gives `Blocked` for a session waiting on you, from its exit and
+  its registry record; a stopped card is never `Blocked`.
+- **`Record::status_since`** (`src/registry.rs`) is when the status last changed
+  (`statusUpdatedAt`), `None` when the file does not say.
+- **The selection is kept as its card** (`previous::Card`, phase 63), so it already follows its
+  session when the tiles move; only the tile index derived from it read the sidebar's order.
+- **Mission Control takes every plain key itself** (`src/app/key.rs`): an action of
+  `src/keymap.rs` runs only after the prefix, so a plain `s` (the `find` action's default after
+  the prefix) reaches no action while it shows and was swallowed. No clash to yield.
+- **The help overlay lists only `C-/ m`** for Mission Control; its own keys are listed on its
+  footer (`mission::footer`).
+
+## Decided
+
+- The issue's: waiting sessions first, the longest waiting first, the rest in the sidebar's
+  order; `s` switches to the sidebar's order alone and back, with ` sidebar order ` on the title
+  row while it is on; the selection stays on its session when the order changes; the tile
+  numbers and `1`-`9` follow the shown order.
+- Mine: the nine tiles are the first nine of the shown order, so a waiting session past the
+  sidebar's ninth card gets a tile.
+- Mine: waiting sessions with no `statusUpdatedAt` come after those with one, in the sidebar's
+  order.
+- Mine: ` sidebar order ` sits at the right end of the title row, left out whole when it does not
+  fit; the title is fitted to what is left.
+- Mine: the footer gains `s order`, last, so it is the first hint dropped.
+- Mine: the order `s` picks lasts while harbour runs, across leaving and opening Mission Control;
+  it is not a setting.
+- Mine: Mission Control opens on the selected card's tile when it has one, else on the first.
+- Not in this slice (the issue's list): smart crop, zoom, filters.
+
+### States
+
+| Sessions | Order on | Tiles, in order |
+| --- | --- | --- |
+| none waiting | waiting first | the sidebar's order |
+| one waiting, third in the sidebar | waiting first | 3, 1, 2 |
+| two waiting, the later since first | waiting first | the earlier since, then the later, then the rest |
+| a waiting one with no since | waiting first | after the waiting ones with a since |
+| eleven cards, the tenth waiting | waiting first | 10, 1 to 8 |
+| any | sidebar order | the sidebar's order, the first nine |
+| the selected session starts or stops waiting | either | the selection stays on its session; on the first tile once it is past the ninth |
+
+Narrow title row: ` sidebar order ` needs 15 columns; under that it is left out and the title
+takes the row as before. A CJK title only appears in tile labels, which this phase leaves as they
+are.
+
+## Tasks
+
+1. `mission::order`: the sidebar indexes in tile order, waiting first or the sidebar's order.
+2. Mission Control draws, numbers, selects and opens tiles in that order.
+3. `s` toggles the sidebar's order; ` sidebar order ` on the title row (`mission::sidebar_mark`).
+4. `s order` on the footer.
+5. `docs/mission-control.png` rerendered: the demo's waiting session moves to tile 1.
+
+## Outcome
+
+## Hurdles

@@ -1,7 +1,9 @@
 use harbour::card::Ended;
 use harbour::facts::Colors;
 use harbour::icons::{self, BRANCH, REPOSITORY};
-use harbour::mission::{Move, border, footer, grid, label, note, step, tiles, title};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use harbour::mission::{Move, border, footer, grid, label, note, order, step, tiles, title};
 use harbour::state::{Counts, State};
 use harbour::zoom::Headline;
 use ratatui::layout::{Alignment, Rect};
@@ -401,6 +403,53 @@ fn a_note_as_wide_as_the_room_shows_whole() {
     );
 }
 
+#[test]
+fn with_none_waiting_the_tiles_keep_the_sidebars_order() {
+    assert_eq!(order(&[None, None, None], false), vec![0, 1, 2]);
+}
+
+#[test]
+fn a_waiting_session_comes_first() {
+    assert_eq!(order(&[None, None, Some(at(5))], false), vec![2, 0, 1]);
+}
+
+#[test]
+fn the_longest_waiting_comes_first() {
+    assert_eq!(
+        order(&[Some(at(9)), None, Some(at(5))], false),
+        vec![2, 0, 1]
+    );
+}
+
+#[test]
+fn a_waiting_session_with_no_time_comes_after_those_with_one() {
+    assert_eq!(
+        order(&[Some(None), Some(at(9)), None], false),
+        vec![1, 0, 2]
+    );
+}
+
+#[test]
+fn a_waiting_session_past_the_ninth_card_gets_a_tile() {
+    let mut waits = vec![None; 11];
+    waits[9] = Some(at(5));
+
+    assert_eq!(order(&waits, false), vec![9, 0, 1, 2, 3, 4, 5, 6, 7]);
+}
+
+#[test]
+fn the_sidebars_order_ignores_waiting() {
+    assert_eq!(order(&[None, None, Some(at(5))], true), vec![0, 1, 2]);
+}
+
+#[test]
+fn the_sidebars_order_keeps_the_first_nine() {
+    let mut waits = vec![None; 11];
+    waits[9] = Some(at(5));
+
+    assert_eq!(order(&waits, true), vec![0, 1, 2, 3, 4, 5, 6, 7, 8]);
+}
+
 fn text(line: &Line) -> String {
     line.spans
         .iter()
@@ -446,4 +495,8 @@ fn waiting_two() -> Counts {
         idle: 0,
         unknown: 0,
     }
+}
+
+fn at(seconds: u64) -> Option<SystemTime> {
+    Some(UNIX_EPOCH + Duration::from_secs(seconds))
 }
