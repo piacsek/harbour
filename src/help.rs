@@ -1,5 +1,6 @@
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::keymap::{Action, Keymap};
 use crate::state;
@@ -170,7 +171,9 @@ pub fn matching(keymap: &Keymap, query: &str) -> Vec<(&'static str, Vec<Row>)> {
 pub fn found(keymap: &Keymap, accent: Color, room: usize, query: &str) -> Vec<Line<'static>> {
     let groups = matching(keymap, query);
     if groups.is_empty() {
-        return vec![Line::from(format!("{MARGIN}no action matches \"{query}\""))];
+        let said = format!("no action matches \"{query}\"");
+        let room = room.saturating_sub(2 * MARGIN.len() + 2);
+        return vec![Line::from(format!("{MARGIN}{}", text::fit(&said, room)))];
     }
     let wide = arranged(&groups, accent, true);
     if width(&wide) <= room {
@@ -180,8 +183,23 @@ pub fn found(keymap: &Keymap, accent: Color, room: usize, query: &str) -> Vec<Li
     }
 }
 
-pub fn search_footer(query: &str) -> Line<'static> {
+pub fn search_footer(query: &str, room: usize) -> Line<'static> {
+    let around = text::columns(" / \u{258f}  Esc clear \u{b7} Esc close ");
+    let query = tail(query, room.saturating_sub(around));
     Line::from(format!(" / {query}\u{258f}  Esc clear \u{b7} Esc close "))
+}
+
+fn tail(query: &str, room: usize) -> String {
+    let mut kept: Vec<&str> = Vec::new();
+    for grapheme in query.graphemes(true).rev() {
+        if text::columns(grapheme) + kept.iter().map(|each| text::columns(each)).sum::<usize>()
+            > room
+        {
+            break;
+        }
+        kept.push(grapheme);
+    }
+    kept.into_iter().rev().collect()
 }
 
 fn holds(row: &Row, word: &str) -> bool {

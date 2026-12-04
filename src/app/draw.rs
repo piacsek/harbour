@@ -371,17 +371,13 @@ impl App {
 
     fn draw_help(&self, frame: &mut Frame, query: &str) {
         let area = frame.area();
-        let room = usize::from(area.width);
-        let whole = help::lines(&self.keymap, self.accent, room);
-        let (lines, footer) = if query.is_empty() {
-            (whole.clone(), help::footer(&self.keymap))
+        let whole = help::lines(&self.keymap, self.accent, usize::from(area.width));
+        let width = help::width(&whole);
+        let lines = if query.is_empty() {
+            whole
         } else {
-            (
-                help::found(&self.keymap, self.accent, room, query),
-                help::search_footer(query),
-            )
+            help::found(&self.keymap, self.accent, width, query)
         };
-        let width = help::width(&whole).max(help::width(&lines));
         let height = lines.len() + 2;
         let shown = area.centered(
             Constraint::Length(u16::try_from(width).unwrap_or(u16::MAX).min(area.width)),
@@ -389,6 +385,11 @@ impl App {
         );
         let inner = usize::from(shown.width.saturating_sub(2));
         let prefix = help::prefix_title(&self.keymap, self.accent);
+        let footer = if query.is_empty() {
+            help::footer(&self.keymap)
+        } else {
+            help::search_footer(query, inner)
+        };
         let mut block = Block::bordered()
             .border_type(BorderType::Rounded)
             .title(help::TITLE);

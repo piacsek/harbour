@@ -9,6 +9,8 @@ use crate::mouse::Gesture;
 use crate::picker::Pick;
 use crate::session::Session;
 
+const HELP_QUERY_MOST: usize = 64;
+
 impl App {
     pub fn key(&mut self, key: KeyEvent) {
         self.key_handled(key);
@@ -129,24 +131,26 @@ impl App {
         let Some(query) = &mut self.helping else {
             return false;
         };
-        let typing = !key
-            .modifiers
-            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER);
+        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match key.code {
             KeyCode::Esc if !query.is_empty() => query.clear(),
             KeyCode::Backspace => {
+                query.pop();
+            }
+            KeyCode::Char('h') if key.modifiers == KeyModifiers::CONTROL => {
                 query.pop();
             }
             KeyCode::Char(c) if typing => {
                 let c = typed(key, c);
                 if query.is_empty() && help == Some(c) {
                     self.helping = None;
-                } else {
+                } else if query.chars().count() < HELP_QUERY_MOST {
                     query.push(c);
                 }
             }
             _ => return false,
         }
+        self.log_unforwarded();
         true
     }
 

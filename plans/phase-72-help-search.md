@@ -30,11 +30,14 @@ holds a word of the query, under their group headings.
   you type; its height follows the rows shown. The filtered rows are laid out as the whole help
   is, with no blank line or legend after them.
 - The footer with a query reads ` / <query>▏  Esc clear · Esc close `, as in the issue's
-  mock-up; a footer wider than the box is left out, as today.
+  mock-up; a query too long for the box keeps its end and the caret (review round 1), and only
+  a box too narrow for the footer's fixed words leaves it out.
+- The query holds at most 64 characters, as Mission Control's filter does (review round 1).
 - The help key (`?` by default) closes the help only with an empty query; otherwise it is
-  typed. Esc clears a query, and closes the help when there is none. Backspace removes the last
-  character, and does nothing on an empty query. Any other key that types nothing (Enter, an
-  arrow, a Ctrl key) still closes the help as before.
+  typed. Esc clears a query, and closes the help when there is none. Backspace and C-h (what
+  C-Backspace and some terminals' Backspace arrive as) remove the last character, and do
+  nothing on an empty query. A key with any modifier but Shift types nothing; such a key, and
+  any other key that types nothing (Enter, an arrow), still closes the help as before.
 - No hint about typing to search is added: the issue keeps the empty help as it is, and
   `harbour --help` (whose shot is `docs/help.png`) stays unchanged too.
 - `helping: bool` becomes `helping: Option<String>`, the query, so opening the help always
@@ -89,4 +92,5 @@ holds a word of the query, under their group headings.
 
 ## Hurdles
 
-- none recorded
+- `review-loop` Round 1 found the box widening while typing on screens too narrow for two columns: `found` was given the screen's width as its room, not the whole help's → code
+- `review-loop` Round 1 found C-h closing the help and typed keys written to the log, both handled for Mission Control's filter in phase 71 but not carried over → code

@@ -1,4 +1,6 @@
-use harbour::help::{KEYS, Row, TITLE, footer, groups, lines, prefix_title, width};
+use harbour::help::{
+    KEYS, Row, TITLE, footer, found, groups, lines, matching, prefix_title, search_footer, width,
+};
 use harbour::keymap::{Action, Keymap};
 use harbour::state;
 use ratatui::style::{Color, Modifier, Style};
@@ -439,6 +441,117 @@ fn the_footer_without_a_help_key_names_esc_alone() {
         text(&footer(&Keymap::default().bind(Action::Help, None))),
         " Esc to close "
     );
+}
+
+#[test]
+fn a_word_finds_the_row_whose_description_holds_it() {
+    let groups = matching(&Keymap::default(), "zoom");
+
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].0, "LAYOUT");
+    assert_eq!(groups[0].1.len(), 1);
+    assert_eq!(groups[0].1[0].what, "zoom to full screen / back");
+}
+
+#[test]
+fn each_word_of_the_query_is_matched_separately() {
+    let groups = matching(&Keymap::default(), "side swap");
+    let layout = &groups
+        .iter()
+        .find(|(title, _)| *title == "LAYOUT")
+        .unwrap()
+        .1;
+
+    assert!(
+        layout
+            .iter()
+            .any(|row| row.what == "side by side (120+ cols)")
+    );
+    assert!(layout.iter().any(|row| row.what == "swap the halves"));
+}
+
+#[test]
+fn a_row_holding_no_word_of_the_query_is_left_out() {
+    let groups = matching(&Keymap::default(), "side swap");
+    let layout = &groups
+        .iter()
+        .find(|(title, _)| *title == "LAYOUT")
+        .unwrap()
+        .1;
+
+    assert!(
+        !layout
+            .iter()
+            .any(|row| row.what == "zoom to full screen / back")
+    );
+}
+
+#[test]
+fn the_query_ignores_case() {
+    let groups = matching(&Keymap::default(), "ZOOM");
+
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].1.len(), 1);
+    assert_eq!(groups[0].1[0].what, "zoom to full screen / back");
+}
+
+#[test]
+fn a_key_finds_its_row() {
+    let keymap = Keymap::default().bind(Action::Zoom, Some('\u{30ba}'));
+
+    let groups = matching(&keymap, "\u{30ba}");
+
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].1.len(), 1);
+    assert_eq!(groups[0].1[0].what, "zoom to full screen / back");
+}
+
+#[test]
+fn a_query_of_spaces_alone_keeps_every_group() {
+    let groups = matching(&Keymap::default(), "  ");
+
+    assert_eq!(groups.len(), KEYS.len());
+}
+
+#[test]
+fn the_rows_found_are_laid_out_without_the_legend() {
+    let lines = texts(&found(&Keymap::default(), ACCENT, TWO_COLUMNS, "zoom"));
+
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0], "  LAYOUT");
+    assert_eq!(lines[1], "  z      zoom to full screen / back");
+}
+
+#[test]
+fn a_query_that_matches_nothing_says_so() {
+    let lines = texts(&found(&Keymap::default(), ACCENT, TWO_COLUMNS, "qqq"));
+
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0], "  no action matches \"qqq\"");
+}
+
+#[test]
+fn the_search_footer_shows_the_query_and_what_esc_does() {
+    assert_eq!(
+        text(&search_footer("zoom", TWO_COLUMNS)),
+        " / zoom\u{258f}  Esc clear \u{b7} Esc close "
+    );
+}
+
+#[test]
+fn a_long_query_that_matches_nothing_keeps_within_the_room() {
+    let lines = found(&Keymap::default(), ACCENT, 40, &"q".repeat(60));
+
+    assert!(width(&lines) <= 40);
+}
+
+#[test]
+fn the_search_footer_keeps_the_end_of_a_query_too_long_for_the_room() {
+    let footer = text(&search_footer("abcdefghijklmnop", 34));
+
+    assert!(footer.width() <= 34, "{footer}");
+    assert!(footer.contains("nop\u{258f}"), "{footer}");
+    assert!(!footer.contains("abc"), "{footer}");
 }
 
 fn keys(group: usize, row: usize) -> (&'static str, &'static str) {

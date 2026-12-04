@@ -5,6 +5,8 @@ use harbour::keymap::{Action, Keymap};
 use harbour::state::{self, State};
 use ratatui::style::Color;
 
+const WIDE: usize = 200;
+
 use crate::{Screen, directory, raw_agent, reading_agent, shows_titled, sidebar_name};
 
 #[test]
@@ -336,7 +338,7 @@ fn the_query_shows_in_the_bottom_border() {
     let shown = screen.draw();
     let bottom = shown.lines().find(|line| line.contains('╰')).unwrap();
     assert!(
-        bottom.contains(&text(&help::search_footer("zoom"))),
+        bottom.contains(&text(&help::search_footer("zoom", WIDE))),
         "{shown}"
     );
 }
@@ -349,7 +351,10 @@ fn a_letter_typed_in_the_help_starts_no_session() {
     screen.press('n');
 
     let shown = screen.draw();
-    assert!(shown.contains(&text(&help::search_footer("n"))), "{shown}");
+    assert!(
+        shown.contains(&text(&help::search_footer("n", WIDE))),
+        "{shown}"
+    );
     assert!(!shown.contains(&format!("{} 1", directory())), "{shown}");
 }
 
@@ -375,7 +380,7 @@ fn backspace_takes_the_last_character_off_the_query() {
 
     let shown = screen.draw();
     assert!(
-        shown.contains(&text(&help::search_footer("zoom"))),
+        shown.contains(&text(&help::search_footer("zoom", WIDE))),
         "{shown}"
     );
 }
@@ -427,7 +432,7 @@ fn question_mark_with_a_query_is_typed() {
 
     let shown = screen.draw();
     assert!(
-        shown.contains(&text(&help::search_footer("zoom?"))),
+        shown.contains(&text(&help::search_footer("zoom?", WIDE))),
         "{shown}"
     );
 }
@@ -454,7 +459,7 @@ fn a_rebound_help_key_is_typed_once_a_query_is_there() {
 
     let shown = screen.draw();
     assert!(
-        shown.contains(&text(&help::search_footer("zoomH"))),
+        shown.contains(&text(&help::search_footer("zoomH", WIDE))),
         "{shown}"
     );
 }
@@ -481,16 +486,92 @@ fn the_box_keeps_its_width_while_a_query_narrows_it() {
     typed(&mut screen, "zoom");
 
     let shown = screen.draw();
-    let after = shown
-        .lines()
-        .find(|line| line.contains('╭'))
-        .map(|top| {
-            let left = top.chars().position(|c| c == '╭').unwrap();
-            let right = top.chars().position(|c| c == '╮').unwrap();
-            (left, right)
-        })
-        .unwrap();
-    assert_eq!(after, before, "{shown}");
+    assert_eq!(top_columns(&shown), before, "{shown}");
+}
+
+#[test]
+fn ctrl_h_takes_the_last_character_off_the_query() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+    typed(&mut screen, "zoomx");
+
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+
+    let shown = screen.draw();
+    assert!(
+        shown.contains(&text(&help::search_footer("zoom", WIDE))),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_key_with_meta_closes_the_help() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+
+    screen.key(KeyCode::Char('z'), KeyModifiers::META);
+
+    let shown = screen.draw();
+    assert!(!shown.contains(help::TITLE), "{shown}");
+}
+
+#[test]
+fn the_box_keeps_its_width_where_the_whole_help_takes_one_column() {
+    let mut screen = Screen::new(reading_agent());
+    screen.resize(78, 40);
+    screen.prefixed('?');
+    let before = top_columns(&screen.draw());
+
+    typed(&mut screen, "side");
+
+    let shown = screen.draw();
+    assert_eq!(top_columns(&shown), before, "{shown}");
+}
+
+#[test]
+fn a_long_query_that_matches_nothing_keeps_the_box_width() {
+    let mut screen = Screen::new(reading_agent());
+    screen.resize(78, 40);
+    screen.prefixed('?');
+    let before = top_columns(&screen.draw());
+
+    typed(&mut screen, &"q".repeat(60));
+
+    let shown = screen.draw();
+    assert_eq!(top_columns(&shown), before, "{shown}");
+}
+
+#[test]
+fn the_footer_keeps_the_end_of_a_query_too_long_for_the_box() {
+    let mut screen = Screen::new(reading_agent());
+    screen.resize(40, 40);
+    screen.prefixed('?');
+
+    typed(&mut screen, "zoomzoomzoom");
+
+    let shown = screen.draw();
+    let bottom = shown.lines().find(|line| line.contains('╰')).unwrap();
+    assert!(bottom.contains("zoom\u{258f}"), "{shown}");
+}
+
+#[test]
+fn the_query_stops_growing_at_64_characters() {
+    let mut screen = Screen::new(reading_agent());
+    screen.prefixed('?');
+    typed(&mut screen, &"a".repeat(64));
+
+    screen.press('b');
+
+    let shown = screen.draw();
+    assert!(shown.contains("a\u{258f}"), "{shown}");
+    assert!(!shown.contains("b\u{258f}"), "{shown}");
+}
+
+fn top_columns(shown: &str) -> (usize, usize) {
+    let top = shown.lines().find(|line| line.contains('╭')).unwrap();
+    let left = top.chars().position(|c| c == '╭').unwrap();
+    let right = top.chars().position(|c| c == '╮').unwrap();
+    (left, right)
 }
 
 fn typed(screen: &mut Screen, query: &str) {
