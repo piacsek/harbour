@@ -1,10 +1,13 @@
 use harbour::keymap::Keymap;
 use harbour::mission;
 use harbour::state::Counts;
+use harbour::tui::SESSION_COMMAND;
 use ratatui::style::Color;
 use ratatui::text::Line;
 
 use crate::{Server, in_order, sidebar_name};
+
+const BOXED_AGENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/boxed-agent.sh");
 
 #[test]
 #[ignore]
@@ -84,6 +87,24 @@ fn enter_zooms_the_demos_waiting_session_types_to_it_flips_and_goes_back() {
     assert!(screen.contains(&zoomed), "{screen}");
     assert!(screen.contains("acmetyped"), "{screen}");
     assert!(!screen.contains(&grid), "{screen}");
+}
+
+#[test]
+#[ignore]
+fn a_claude_code_tile_ends_above_its_input_box() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("mission-crop", 160, 34);
+    server.run(home.path(), &[(SESSION_COMMAND, BOXED_AGENT)], &[]);
+    server.wait_for_screen("press n to start one");
+    server.send_keys(&["n"]);
+    server.wait_for_screen_all(&["acme answer", "acme prompt"]);
+
+    server.send_keys(&["C-/", "m"]);
+
+    let footer = text(&mission::footer(160));
+    let screen = server.wait_for_screen_all(&[&footer, "acme answer"]);
+    assert!(screen.contains("acme answer"), "{screen}");
+    assert!(!screen.contains("acme prompt"), "{screen}");
 }
 
 fn zoomed_footer(title: &str) -> String {
