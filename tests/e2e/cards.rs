@@ -4,9 +4,9 @@ use std::time::{Duration, SystemTime};
 use harbour::facts::{self, Colors, Kind};
 use harbour::memory::{Memory, Remembered};
 use harbour::tui::SESSION_COMMAND;
-use harbour::{demo, footer};
+use harbour::{demo, footer, new_session};
 
-use super::{AGENT, Server, in_order};
+use super::{AGENT, Server, in_order, tools};
 use crate::sidebar_name;
 
 const CODEX_AGENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-agent.sh");
@@ -55,17 +55,14 @@ fn the_demo_shows_a_codex_card_beside_claude_codes() {
 
 #[test]
 #[ignore]
-fn harbour_agent_codex_starts_codex_and_shows_its_rollouts_title() {
+fn with_only_codex_on_path_n_starts_codex_and_shows_its_rollouts_title() {
     let home = tempfile::tempdir().unwrap();
     let codex = home.path().join("acme-codex");
+    codex_on_path(home.path());
     let server = Server::start("codex", 160, 20);
     server.run(
         home.path(),
-        &[
-            ("HARBOUR_AGENT", "codex"),
-            (SESSION_COMMAND, CODEX_AGENT),
-            ("CODEX_HOME", &codex.display().to_string()),
-        ],
+        &[("CODEX_HOME", &codex.display().to_string())],
         &[],
     );
     server.wait_for_screen("press n to start one");
@@ -78,23 +75,30 @@ fn harbour_agent_codex_starts_codex_and_shows_its_rollouts_title() {
 
 #[test]
 #[ignore]
-fn under_codex_claude_codes_remembered_sessions_stay_away() {
+fn with_both_agents_on_path_n_asks_which_and_starts_codex() {
     let home = tempfile::tempdir().unwrap();
-    let config = tempfile::tempdir().unwrap();
-    let config_dir = config.path().display().to_string();
-    stopped_pair(home.path(), config.path());
-    let server = Server::start("codex-memory", 160, 20);
+    let codex = home.path().join("acme-codex");
+    codex_on_path(home.path());
+    std::os::unix::fs::symlink(AGENT, Path::new(&tools(home.path())).join("claude")).unwrap();
+    let server = Server::start("new-session", 160, 24);
     server.run(
         home.path(),
-        &[
-            ("CLAUDE_CONFIG_DIR", config_dir.as_str()),
-            ("HARBOUR_AGENT", "codex"),
-        ],
+        &[("CODEX_HOME", &codex.display().to_string())],
         &[],
     );
+    server.wait_for_screen("press n to start one");
+    server.send_keys(&["n"]);
+    let window = server.wait_for_screen(new_session::TITLE.trim());
+    assert!(in_order(&window, &["claude", "codex"]), "{window}");
 
-    let shown = server.wait_for_screen("press n to start one");
-    assert!(!shown.contains("The first one"), "{shown}");
+    server.send_keys(&["j", "l"]);
+    server.wait_for_screen("h l");
+    server.send_keys(&["k", "l"]);
+
+    let screen = server.wait_for_screen("● Fix the flaky login test");
+    assert!(screen.contains("● Fix the flaky login test"), "{screen}");
+    let last = std::fs::read_to_string(home.path().join(".local/state/harbour/agent")).unwrap();
+    assert_eq!(last, "codex\n");
 }
 
 #[test]
@@ -102,11 +106,8 @@ fn under_codex_claude_codes_remembered_sessions_stay_away() {
 fn a_codex_session_comes_back_stopped_after_quitting_and_resumes_on_its_rollout() {
     let home = tempfile::tempdir().unwrap();
     let codex = home.path().join("acme-codex").display().to_string();
-    let env = [
-        ("HARBOUR_AGENT", "codex"),
-        (SESSION_COMMAND, CODEX_AGENT),
-        ("CODEX_HOME", codex.as_str()),
-    ];
+    codex_on_path(home.path());
+    let env = [("CODEX_HOME", codex.as_str())];
     let server = Server::start("codex-resume", 160, 20);
     server.run(home.path(), &env, &[]);
     server.wait_for_screen("press n to start one");
@@ -482,4 +483,8 @@ pub(crate) fn activity(parts: &[(Kind, &str)]) -> String {
         .iter()
         .map(|span| span.content.as_ref())
         .collect()
+}
+
+fn codex_on_path(home: &Path) {
+    std::os::unix::fs::symlink(CODEX_AGENT, Path::new(&tools(home)).join("codex")).unwrap();
 }

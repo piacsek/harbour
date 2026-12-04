@@ -172,7 +172,7 @@ fn brackets_in_the_demo_turn_the_pages_past_nine() {
     let server = Server::start("mission-pages", 160, 34);
     server.run(home.path(), &[], &["--demo"]);
     server.wait_for_screen("permission prompt");
-    server.send_keys(&["n", "n", "n"]);
+    server.send_keys(&["n", "Enter", "n", "Enter", "n", "Enter"]);
     server.send_keys(&["C-/", "m"]);
     let first = text(&mission::dots(0, 10));
     server.wait_for_screen_all(&[&first, "Publish the acme-api crate"]);

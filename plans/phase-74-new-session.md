@@ -105,4 +105,17 @@ on `PATH`, `n` opens the picker as before. The `agent` setting and `HARBOUR_AGEN
 
 ## Outcome
 
+- `n` with Claude Code and Codex both on `PATH` opens the `new session` window
+  (`src/new_session.rs` draws it, `src/app/new_session.rs` runs it); with one agent it opens the
+  picker as before. The last agent started with is kept in `~/.local/state/harbour/agent`.
+- `agent` and `HARBOUR_AGENT` are gone; `Config::command_for` gives each agent its command, and
+  both agents' remembered sessions come back, each memory its own.
+- `docs/new-session.png` is new; `docs/keys.png` and the rest were rerendered. The accent, icons
+  and usage-loading shots now run on a `PATH` of `/usr/bin:/bin`, so a machine with both agents
+  installed still shoots them as before.
+
 ## Hurdles
+
+- `process` The app module was written before its red run; it was moved aside, a no-op stub showed 37 red tests, then it was restored → none
+- `test-seam` Three end-to-end demo tests sent `n` expecting the picker or a start; they now press `l` or Enter in the window → code
+- `tooling` The screenshot script ran its non-demo shots on the user's `PATH`, where both agents may be installed, so `n` would open the window there → code

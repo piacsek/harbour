@@ -6,13 +6,13 @@ use super::{AGENT, FAKE_FZF, PICKER, Server, tools};
 
 #[test]
 #[ignore]
-fn n_in_the_demo_without_fzf_starts_a_session_at_once() {
+fn picking_a_directory_in_the_demo_without_fzf_starts_a_session_at_once() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("demo-no-fzf", 160, 26);
     server.run(home.path(), &[], &["--demo"]);
     server.wait_for_screen("acme-infra 5");
 
-    server.send_keys(&["n"]);
+    server.send_keys(&["n", "l"]);
 
     let screen = server.wait_for_screen("acme-api 7");
     assert!(screen.contains("acme-api 7"), "{screen}");
@@ -133,13 +133,13 @@ fn the_picker_files_live_in_a_directory_only_its_owner_can_open() {
 
 #[test]
 #[ignore]
-fn n_in_the_demo_lists_made_up_directories_in_fzf() {
+fn picking_a_directory_in_the_demo_lists_made_up_directories_in_fzf() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("demo-picker", 160, 26);
     let path = format!("{FAKE_FZF}:{}", tools(home.path()));
     server.run(home.path(), &[("PATH", &path)], &["--demo"]);
     server.wait_for_screen("acme-infra 5");
-    server.send_keys(&["n"]);
+    server.send_keys(&["n", "l"]);
 
     let screen = server.wait_for_screen_all(&["acme fzf lists:", "/home/acme/web"]);
     assert!(

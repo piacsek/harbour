@@ -613,7 +613,7 @@ fn harbour_line(home: &Path, before: &str, env: &[(&str, &str)], args: &[&str]) 
         before.to_string(),
         "env".to_string(),
     ];
-    let unset = "XDG_CONFIG_HOME XDG_STATE_HOME CLAUDE_CONFIG_DIR HARBOUR_TIDY_AFTER HARBOUR_AGENT";
+    let unset = "XDG_CONFIG_HOME XDG_STATE_HOME CLAUDE_CONFIG_DIR HARBOUR_TIDY_AFTER";
     let variables = [DIR_PICKER, SESSION_COMMAND, EDITOR, "CODEX_HOME"];
     for unset in unset.split(' ').chain(variables) {
         words.extend(["-u".to_string(), unset.to_string()]);
