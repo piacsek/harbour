@@ -2,9 +2,15 @@ use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::thread::sleep;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use harbour::update::{LATEST, latest, newer};
+use harbour::update::{LATEST, Update, check, checks, latest, newer};
+
+#[path = "support/timing.rs"]
+mod timing;
+
+use timing::deadline;
 
 const ANSWER: &str = r#"{"url":"https://api.github.com/repos/acme/harbour/releases/1","tag_name":"v0.42.0","name":"v0.42.0"}"#;
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -283,6 +289,61 @@ fn without_a_state_folder_the_request_still_answers() {
     let tag = latest(&answering(ANSWER), None, now());
 
     assert_eq!(tag, Some("v0.42.0".to_string()));
+}
+
+#[test]
+fn a_released_build_checks() {
+    assert!(checks("0.41.2", true));
+}
+
+#[test]
+fn a_dev_build_never_checks() {
+    assert!(!checks("0.0.0", true));
+}
+
+#[test]
+fn a_check_turned_off_never_checks() {
+    assert!(!checks("0.41.2", false));
+}
+
+#[test]
+fn the_check_finds_a_newer_release_in_the_background() {
+    let scratch = tempfile::tempdir().unwrap();
+
+    let update = check(
+        answering(ANSWER),
+        Some(scratch.path().join("update")),
+        "0.41.2",
+    );
+
+    assert_eq!(ready(&update), "0.42.0");
+}
+
+#[test]
+fn the_check_returns_before_the_request_answers() {
+    let scratch = tempfile::tempdir().unwrap();
+    let stall = (10 * deadline()).as_secs();
+    let slow = shell(&format!("sleep {stall}; printf '%s' '{ANSWER}'"));
+    let start = Instant::now();
+
+    let update = check(slow, Some(scratch.path().join("update")), "0.41.2");
+
+    assert!(start.elapsed() < deadline());
+    assert_eq!(update.available(), None);
+}
+
+fn ready(update: &Update) -> String {
+    let start = Instant::now();
+    loop {
+        if let Some(version) = update.available() {
+            return version.to_string();
+        }
+        assert!(
+            start.elapsed() < 5 * deadline(),
+            "no update became available"
+        );
+        sleep(Duration::from_millis(10));
+    }
 }
 
 fn answering(answer: &str) -> Vec<OsString> {

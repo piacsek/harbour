@@ -2,8 +2,10 @@ use std::ffi::OsString;
 use std::fs::{self, DirBuilder, File};
 use std::io::Read;
 use std::os::unix::fs::DirBuilderExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::{Arc, OnceLock};
+use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const LATEST: &str = "https://api.github.com/repos/piacsek/harbour/releases/latest";
@@ -85,4 +87,30 @@ fn keep(cache: &Path, tag: &str, now: SystemTime) {
         let _ = DirBuilder::new().recursive(true).mode(0o700).create(folder);
     }
     let _ = fs::write(cache, format!("{tag}\n{}\n", since.as_secs()));
+}
+
+#[derive(Clone, Default)]
+pub struct Update(Arc<OnceLock<String>>);
+
+impl Update {
+    pub fn available(&self) -> Option<&str> {
+        self.0.get().map(String::as_str)
+    }
+}
+
+pub fn checks(running: &str, enabled: bool) -> bool {
+    enabled && running != "0.0.0"
+}
+
+pub fn check(command: Vec<OsString>, cache: Option<PathBuf>, running: &str) -> Update {
+    let update = Update::default();
+    let found = update.0.clone();
+    let running = running.to_string();
+    thread::spawn(move || {
+        let latest = latest(&command, cache.as_deref(), SystemTime::now());
+        if let Some(version) = latest.and_then(|tag| newer(&running, &tag)) {
+            let _ = found.set(version);
+        }
+    });
+    update
 }
