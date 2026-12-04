@@ -76,6 +76,7 @@ pub struct Config {
     accent: Setting<Color>,
     nerd_font: Setting<bool>,
     hints: Setting<bool>,
+    check_updates: Setting<bool>,
     claude_icon: Setting<ClaudeIcon>,
     codex_icon: Setting<CodexIcon>,
     agent: Setting<Agent>,
@@ -98,6 +99,7 @@ struct Written {
     accent: Option<Spanned<Value>>,
     nerd_font: Option<Spanned<Value>>,
     hints: Option<Spanned<Value>>,
+    check_updates: Option<Spanned<Value>>,
     claude_icon: Option<Spanned<Value>>,
     codex_icon: Option<Spanned<Value>>,
     agent: Option<Spanned<Value>>,
@@ -232,6 +234,9 @@ impl Config {
             hints: reader
                 .boolean("hints", written.hints)?
                 .map_or_else(|| default(true), from_file),
+            check_updates: reader
+                .boolean("check_updates", written.check_updates)?
+                .map_or_else(|| default(true), from_file),
             claude_icon: reader
                 .claude_icon(written.claude_icon)?
                 .map_or_else(|| default(ClaudeIcon::Sparkle), from_file),
@@ -313,6 +318,10 @@ impl Config {
 
     pub fn hints(&self) -> &Setting<bool> {
         &self.hints
+    }
+
+    pub fn check_updates(&self) -> &Setting<bool> {
+        &self.check_updates
     }
 
     pub fn keymap(&self) -> Keymap {

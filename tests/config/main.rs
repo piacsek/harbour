@@ -101,6 +101,8 @@ fn without_a_file_every_setting_is_its_default() {
     assert_eq!(config.nerd_font().source, Source::Default);
     assert!(config.hints().value);
     assert_eq!(config.hints().source, Source::Default);
+    assert!(config.check_updates().value);
+    assert_eq!(config.check_updates().source, Source::Default);
 }
 
 #[test]
@@ -230,6 +232,17 @@ fn the_file_turns_the_hints_off() {
 
     assert!(!config.hints().value);
     assert_eq!(config.hints().source, Source::File);
+}
+
+#[test]
+fn the_file_turns_the_update_check_off() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "check_updates = false\n");
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert!(!config.check_updates().value);
+    assert_eq!(config.check_updates().source, Source::File);
 }
 
 #[test]
