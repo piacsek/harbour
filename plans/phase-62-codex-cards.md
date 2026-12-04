@@ -27,6 +27,8 @@ adds `Agent::Codex` and the reader of its rollouts.
     Codex injects, so they are not read.
   - Not seen locally, so not read: an `event_msg` `user_message` (older Codex versions), and any
     approval request event (so no Codex card is ever blocked, `◉`).
+- **A rollout's first line is about 22 KiB** (its `session_meta` carries Codex's instructions;
+  measured with `head -1 | wc -c` over local rollouts), so the search reads up to 256 KiB of it.
 - **Codex has no flag to name a session** (`codex --help`), so harbour cannot point it at a
   file; it finds the file instead, by the directory the session started in.
 - **The cards read every 500 ms** (`READ_EVERY`), a transcript is looked for again every 5 s
@@ -76,7 +78,7 @@ adds `Agent::Codex` and the reader of its rollouts.
 | `HARBOUR_AGENT` | the file's `agent`, else `claude` | read once at start; a change shows at the next start | the variable wins over the file, as `HARBOUR_EDITOR` |
 | `agent`, `codex_icon` in the file | the defaults, `claude` and `console` | read once at start | n/a |
 | `CODEX_HOME`, `HOME` | neither: no rollout is ever found, the Codex card stays `·` with its folder's name | read once at start | an empty `CODEX_HOME` is ignored, as an empty `CLAUDE_CONFIG_DIR` |
-| `sessions/` and its day folders | the card stays `·`, searched again every 5 s | a new day folder after midnight is among the newest two | every Codex session on the machine writes there, so the search needs the directory, the start time and `source` |
+| `sessions/` and its day folders | the card stays `·`, searched again at each read (500 ms) | a new day folder after midnight is among the newest two | every Codex session on the machine writes there, so the search needs the directory, the start time and `source` |
 | the rollout file | not written until Codex saves its first turn: `·` until then | appended: read from the offset; truncated: read again from the start; removed: lost, searched again | two Codex cards in one directory: each takes the newest rollout no other card follows, so the second card waits for its own; a `codex exec` run from elsewhere in the same directory (`source` `exec`) is skipped |
 | `session_meta` line | a first line of another type, or not JSON: the file is skipped | written once | n/a |
 | `cwd` in it | the file is skipped | `turn_context` updates the directory, which moves the editor and the place as for Claude Code | a symlinked or `/private` path matches by its canonical path |
@@ -98,4 +100,44 @@ adds `Agent::Codex` and the reader of its rollouts.
 
 ## Outcome
 
+### What shipped
+
+- `Agent::Codex` (`tests/agent.rs`); `agent`, `HARBOUR_AGENT` and `codex_icon` in the config and
+  in `harbour config` (`tests/config/agent.rs`, `tests/config/command.rs`); `src/rollout.rs` and
+  `Transcript::rollout` (`tests/transcript/rollout.rs`); the app reading Codex cards, `codex` on
+  the borders, the usage refusal and the demo's Codex card (`tests/app/codex.rs`, `tests/tabs.rs`,
+  `tests/demo.rs`); the wiring in `src/tui.rs` and the demo end to end (`tests/e2e/cards.rs`,
+  `tests/e2e/config.rs`); `--help` names `agent`, `HARBOUR_AGENT` and `codex_icon`
+  (`tests/cli.rs`). `docs/details.png` rerendered with the demo's Codex card.
+- Red runs: each new test target first failed to compile (no `Agent::Codex`, `Config::agent`,
+  `Transcript::rollout`, `tabs::named`); a Codex app test, the usage refusal and the help text
+  failed on their assertions. Tests green on their first run were made red by breaking the code
+  they cover, then restored: the `source` filter and the skipped rollouts (`tests/transcript`),
+  the unknown dot and the border's agent (`tests/app/codex.rs`), the followed rollouts of two
+  cards, the demo's rollouts folder and its `task_started` line, the `codex_icon` and memory
+  wiring in `src/tui.rs` (`tests/e2e`).
+- `kind: feat` fragment.
+
+### Decided while building
+
+- Each card keeps its agent, so the demo shows a Codex card beside Claude Code's; the border names
+  the selected card's agent.
+- A card shows no agent name today, so only the pane border and the side-by-side borders change.
+- The latest user message is the card's prompt (line 2), as `last-prompt` is for Claude Code.
+- A found rollout with no turn yet is idle; `turn_aborted` (Esc in Codex) ends a turn as
+  `task_complete` does.
+- A rollout is looked for at every read (500 ms) until found, not every 5 s as a transcript is:
+  at 5 s the demo's Codex card was still `·` when the screenshot was taken, and a new Codex card
+  would sit unknown that long. The search lists two day folders and opens only files newer than
+  the card.
+- The demo's and the test fixture's rollouts go in a fixed day folder (`2026/12/04`): the folder
+  only has to be the newest, and the end-to-end `PATH` has no `date`.
+- Recalled cards take the app's agent; the memory is handed over only under Claude Code, so a
+  Codex harbour shows no stopped card (#275 remembers Codex sessions).
+
 ## Hurdles
+
+- `test-seam` the end-to-end `PATH` holds only a few tools, so a fixture calling `date` wrote
+  nothing and the demo's Codex card stayed unknown → code
+- `test-seam` two fake Codex sessions numbered themselves from one file and raced to the same
+  number; `mkdir` made the numbering atomic → none

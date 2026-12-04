@@ -51,6 +51,18 @@ fn the_rollout_of_the_cards_directory_gives_its_title_directory_and_branch() {
 }
 
 #[test]
+fn a_rollout_written_after_a_search_is_found_at_the_next_read() {
+    let codex = Codex::new();
+    let mut transcript = codex.transcript();
+    transcript.read();
+    codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);
+
+    transcript.read();
+
+    assert!(transcript.is_found());
+}
+
+#[test]
 fn a_rollout_outside_a_repository_has_no_branch() {
     let codex = Codex::new();
     codex.rollout("2026/12/04", FIRST, &[&codex.meta("cli", None)]);

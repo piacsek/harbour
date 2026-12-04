@@ -231,6 +231,10 @@ impl Transcript {
         if let Some(path) = &self.path {
             return Some(path.clone());
         }
+        if self.agent == Agent::Codex {
+            self.path = rollout::find(&self.projects, &self.directory, self.since, &self.skipped);
+            return self.path.clone();
+        }
         if self
             .searched_at
             .is_some_and(|at| at.elapsed() < SEARCH_EVERY)
@@ -238,10 +242,6 @@ impl Transcript {
             return None;
         }
         self.searched_at = Some(Instant::now());
-        if self.agent == Agent::Codex {
-            self.path = rollout::find(&self.projects, &self.directory, self.since, &self.skipped);
-            return self.path.clone();
-        }
         if !plain(&self.session_id) {
             return None;
         }
