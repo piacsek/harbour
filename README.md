@@ -40,7 +40,7 @@ harbour config      # the settings file's path and where each setting comes from
 
 | Key | Action |
 |---|---|
-| `n` | start a session |
+| `n` | start: directory and agent |
 | `x` | end, or forget if ended |
 | `X` | end and forget |
 | `C-/ 1‥9` | jump to card (9 = last) |

@@ -53,8 +53,8 @@ fn a_claude_code_tile_ends_above_its_input_box() {
 fn a_codex_tile_keeps_the_screens_last_rows_whatever_they_draw() {
     needs_a_terminal();
     let codex = tempfile::tempdir().unwrap();
-    let app = App::new(script(BOXED))
-        .with_agent(Agent::Codex)
+    let app = App::new(script("exec sleep 600"))
+        .with_agents(vec![(Agent::Codex, script(BOXED))])
         .with_rollouts(codex.path().join("sessions"));
     let mut screen = Screen::of(app);
     screen.press('n');

@@ -37,7 +37,7 @@ use crate::picker::{self, Picker};
 use crate::registry;
 use crate::session;
 use crate::summary::{self, Summary};
-use crate::tmux::Tmux;
+use crate::tmux::{self, Tmux};
 use crate::update::{self, Update};
 
 const EXTENDED_KEYS_ON: &[u8] = b"\x1b[>4;2m";
@@ -51,9 +51,9 @@ pub const EDITOR: &str = "HARBOUR_EDITOR";
 pub const LOG: &str = "HARBOUR_LOG";
 
 pub fn run(config: Config) -> io::Result<()> {
-    let agent = Agent::ClaudeCode;
-    let mut app = App::new(config.command_for(agent))
-        .with_agent(agent)
+    let mut app = App::new(config.command_for(Agent::ClaudeCode))
+        .with_agents(on_path(&config))
+        .with_agent_place(summary::directory_from_env().map(|dir| dir.with_file_name("agent")))
         .with_picker(dir_picker(&config))
         .with_editor(Program::command(config.editor().value.clone()))
         .with_editor_dir(config.editor_dir().value)
@@ -96,8 +96,10 @@ pub fn run(config: Config) -> io::Result<()> {
     if let Some(summary) = published() {
         app = app.with_summary(summary);
     }
-    if let Some(memory) = remembered(agent) {
-        app = app.with_memory(memory);
+    for agent in [Agent::ClaudeCode, Agent::Codex] {
+        if let Some(memory) = remembered(agent) {
+            app = app.with_memory_of(agent, memory);
+        }
     }
     if let Some(dir) = handoff::directory_from_env() {
         app = app.with_handoff(Listener::new(&dir));
@@ -394,6 +396,23 @@ fn codex_sessions() -> Option<std::path::PathBuf> {
             std::env::var_os("HOME").map(Into::into),
         )
         .and_then(|dir| std::path::absolute(agent.transcripts(&dir)).ok())
+}
+
+fn on_path(config: &Config) -> Vec<(Agent, Vec<String>)> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let opened = std::env::current_dir().unwrap_or_default();
+    [Agent::ClaudeCode, Agent::Codex]
+        .into_iter()
+        .map(|agent| (agent, config.command_for(agent)))
+        .filter(|(_, command)| {
+            let program = &command[0];
+            if program.contains('/') {
+                picker::executable(std::path::Path::new(program))
+            } else {
+                tmux::located(program, &path, &opened).is_some()
+            }
+        })
+        .collect()
 }
 
 fn logging() -> Option<Log> {

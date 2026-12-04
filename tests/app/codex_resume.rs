@@ -31,6 +31,29 @@ fn a_remembered_codex_session_comes_back_as_a_stopped_card() {
 }
 
 #[test]
+fn claude_codes_and_codexs_remembered_sessions_both_come_back() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    let claude = Memory::new(&codex.dir.path().join("state/harbour/claude"));
+    claude
+        .keep(&Remembered {
+            session_id: OTHER_ID.to_string(),
+            directory: home(),
+            title: "acme claude conversation".to_string(),
+            given_title: None,
+            position: 1,
+        })
+        .unwrap();
+    let mut screen = Screen::of(codex.app(script("exec sleep 600")).with_memory(claude));
+
+    let shown = screen.wait_for_all(&[TITLE, "acme claude conversation"]);
+
+    assert_eq!(below(&shown, TITLE), "stopped");
+    assert_eq!(below(&shown, "acme claude conversation"), "stopped");
+}
+
+#[test]
 fn a_remembered_codex_session_whose_rollout_is_gone_stays_away() {
     let codex = Codex::new();
     codex.rollout(OLD_DAY, OTHER_ID, "acme other");
@@ -221,10 +244,10 @@ impl Codex {
     }
 
     fn app(&self, command: Vec<String>) -> App {
-        App::new(command)
-            .with_agent(Agent::Codex)
+        App::new(script("exec sleep 600"))
+            .with_agents(vec![(Agent::Codex, command)])
             .with_rollouts(self.sessions())
-            .with_memory(self.memory())
+            .with_memory_of(Agent::Codex, self.memory())
     }
 
     fn remember(&self, id: &str, title: &str, position: usize) {
