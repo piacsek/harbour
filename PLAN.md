@@ -73,6 +73,7 @@ file under `plans/`; its time and tokens are a row of [`plans/metrics.md`](plans
 | 64 | [Mission Control tiles show each session's repository, branch and time](plans/phase-64-tile-headlines.md) | [v0.53.0](https://github.com/piacsek/harbour/releases/tag/v0.53.0) |
 | 65 | [Mission Control tiles show at a glance which sessions wait on you](plans/phase-65-tile-states.md) | [v0.54.0](https://github.com/piacsek/harbour/releases/tag/v0.54.0) |
 | 66 | [Mission Control puts the sessions waiting on you first](plans/phase-66-waiting-first.md) | |
+| 67 | [Mission Control zooms one session large and types to it](plans/phase-67-mission-zoom.md) | |
 
 ## Backlog
 

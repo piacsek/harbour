@@ -1,0 +1,91 @@
+# Phase 67: Mission Control zooms one session large and types to it
+
+Mission Control showed every session as a small tile, but answering one meant leaving it
+(Enter left and focused the session, phase 63). `z` or Enter on a tile now zooms it in place,
+and every key goes to the zoomed session (#281).
+
+## Verified facts
+
+- **Mission Control resizes nothing** (phase 63): every session keeps the size of the pane
+  underneath, `App::pane`, which the normal frame gives every session; `Session::resize` to the
+  size a session already has does nothing unless the program asked for a repaint.
+- **The prefix runs before Mission Control's keys** (`src/app/key.rs`), and any action but
+  `mission` leaves it first (`src/app/prefix.rs`), so `C-/ h`, `C-/ l` and `C-/ z` need a
+  zoomed branch before that.
+- **`App::forward`** sends a key to the focused pane's program as `keys::encode` writes it;
+  Claude Code always gets the legacy bytes.
+- **`Session::draw`** returns the cursor cell and shape the pane's frame uses.
+- **The tile's label and border** (`mission::label`, `mission::border`, `mission::note`) fit
+  any width, so the zoomed tile reuses them.
+
+## Decided
+
+- The issue's: `z` or Enter on a tile zooms it: the session fills the grid less one row,
+  resized to it, the other tiles become a strip of chips on that row, every key and paste goes
+  to the zoomed session, Esc included; the terminal's cursor goes where its cursor is.
+- The issue's: `C-/ h` and `C-/ l` (the keys of `sidebar` and `pane`) zoom the previous or
+  next chip; `C-/ z` goes back to the grid with that tile selected; `C-/ m` leaves from either
+  level. The prefix then a digit still opens that tile's session and leaves.
+- The issue's: chips in the tiles' shown order, ` 1 ● api-fix   [2 ◉ billing]   3 ● docs`, each
+  in its dot's colour, the zoomed one bracketed and bold; chips that do not fit are cut from
+  the side farther from the zoomed one, with `…` on that side.
+- Mine: the strip's chips are the tiles' (at most 9), in their shown order, numbered as the
+  tiles are.
+- Mine: a whole chip takes its dot's style (yellow working, red waiting, dimmed idle or exited).
+- Mine: when the two sides are as far from the zoomed chip, the right is cut first; the zoomed
+  chip alone too wide is cut by `text::fit` inside its brackets.
+- Mine: `C-/ h` on the first chip and `C-/ l` on the last do nothing (no wrap), as `hjkl` stop at
+  the grid's edges.
+- Mine: the zoomed footer reads `typing goes to <title> · <prefix> h l flip · <prefix> z grid`,
+  centred and dimmed, hints dropped from the right until it fits, a hint whose key is unbound
+  left out; the waiting prefix and a failure show as on the grid's footer.
+- Mine: the zoomed tile keeps the tile's border, label and note (selected, so in the accent) and
+  its dimming while idle or exited.
+- Mine: a stopped card zooms to its message; Enter then leaves and resumes it, as Enter on the
+  sidebar does, and every other key is swallowed, since nothing runs to receive it.
+- Mine: a session leaving the zoom (a flip, `C-/ z`, the card gone) is resized back to the
+  pane's size underneath; leaving Mission Control resizes every session as before.
+- Mine: in the grid, `C-/ z`, `C-/ h` and `C-/ l` keep leaving Mission Control and running, as
+  in phase 63; only zoomed do they flip and go back.
+- Mine: Esc typed fast before the prefix while zoomed sends the zoomed session Esc and stays,
+  as a focused pane does.
+- Mine: the mouse stays swallowed while zoomed.
+- Mine: the grid's footer reads `⏎ zoom` in place of `⏎ open`.
+
+### States
+
+| Zoomed card | What shows | Keys |
+| --- | --- | --- |
+| running | its screen, resized to the tile, cursor drawn | every key and paste to it |
+| waiting | as running, heavy accent border, ` waiting on you ` | as running |
+| exited | its last screen dimmed, ` exited `, no cursor | sent, nothing reads them |
+| stopped card | the pane's message, ` stopped ` | Enter leaves and resumes it; the rest swallowed |
+| removed while zoomed | the first tile zoomed | to that one |
+| moved past the ninth tile | the first tile zoomed | to that one |
+| terminal resized | the tile and session follow | |
+| the prefix pressed | its name before the footer | |
+| a failure | the message in place of the footer | |
+
+### Drawn text
+
+| Room | Strip, zoomed 2 of 4 |
+| --- | --- |
+| 80 | ` 1 ● api-fix   [2 ◉ billing]   3 ● docs   4 ○ scratch` |
+| 36 | ` 1 ● api-fix   [2 ◉ billing]   …` |
+| 20 | ` …   [2 ◉ billing]   …` cut to fit |
+
+A CJK title is measured by `text::columns`, so a chip never splits a wide character; the
+narrowest sidebar does not apply (no sidebar shows).
+
+## Tasks
+
+1. `mission::zoom_areas`, `mission::strip`, `mission::zoom_footer`, pure.
+2. `z` and Enter zoom; the zoomed tile and the strip drawn; the session resized and back.
+3. Keys and paste to the zoomed session; its cursor.
+4. `C-/ z`, `C-/ h`, `C-/ l` while zoomed; Esc before the prefix.
+5. The grid's footer, tests that said Enter opens, the review skill's keys, the e2e.
+6. `docs/mission-control.png` rerendered, `docs/mission-zoom.png` added.
+
+## Outcome
+
+## Hurdles

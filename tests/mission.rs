@@ -3,8 +3,10 @@ use harbour::facts::Colors;
 use harbour::icons::{self, BRANCH, REPOSITORY};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use harbour::keymap::{Action, Keymap};
 use harbour::mission::{
-    Move, border, footer, grid, label, note, order, sidebar_mark, step, tiles, title,
+    Move, border, footer, grid, label, note, order, sidebar_mark, step, strip, tiles, title,
+    zoom_areas, zoom_footer,
 };
 use harbour::state::{Counts, State};
 use harbour::zoom::Headline;
@@ -214,7 +216,7 @@ fn the_footer_lists_the_keys_dimmed() {
 
     assert_eq!(
         text(&shown),
-        "hjkl move · 1-9 select · ⏎ open · Esc back · s order"
+        "hjkl move · 1-9 select · ⏎ zoom · Esc back · s order"
     );
     assert_eq!(shown.style.add_modifier, Modifier::DIM);
 }
@@ -483,6 +485,100 @@ fn a_sidebar_mark_that_would_cover_the_counts_is_left_out() {
     assert_eq!(text(&sidebar_mark(&shown, 18)), "");
 }
 
+#[test]
+fn the_zoomed_tile_takes_the_grid_but_its_last_row_which_holds_the_strip() {
+    let (tile, row) = zoom_areas(Rect::new(0, 1, 160, 30));
+
+    assert_eq!(tile, Rect::new(0, 1, 160, 29));
+    assert_eq!(row, Rect::new(0, 30, 160, 1));
+}
+
+#[test]
+fn a_one_row_grid_keeps_only_the_strip() {
+    let (tile, row) = zoom_areas(Rect::new(0, 1, 160, 1));
+
+    assert_eq!(tile, Rect::new(0, 1, 160, 0));
+    assert_eq!(row, Rect::new(0, 1, 160, 1));
+}
+
+#[test]
+fn the_strip_shows_every_chip_with_the_zoomed_one_bracketed() {
+    assert_eq!(
+        text(&strip(&four(), 1, 80)),
+        " 1 ● api-fix   [2 ◉ billing]   3 ● docs   4 ○ scratch"
+    );
+}
+
+#[test]
+fn the_zoomed_chip_is_bold_and_each_chip_takes_its_dots_style() {
+    let shown = strip(&four(), 1, 80);
+
+    let zoomed = span(&shown, "[2 ◉ billing]");
+    assert_eq!(zoomed.style.fg, Some(Color::Red));
+    assert!(zoomed.style.add_modifier.contains(Modifier::BOLD));
+    let working = span(&shown, "1 ● api-fix");
+    assert_eq!(working.style.fg, Some(Color::Yellow));
+    assert!(!working.style.add_modifier.contains(Modifier::BOLD));
+    let idle = span(&shown, "4 ○ scratch");
+    assert!(idle.style.add_modifier.contains(Modifier::DIM));
+}
+
+#[test]
+fn chips_that_do_not_fit_are_cut_from_the_farther_side_with_an_ellipsis() {
+    assert_eq!(
+        text(&strip(&four(), 1, 36)),
+        " 1 ● api-fix   [2 ◉ billing]   …"
+    );
+    assert_eq!(
+        text(&strip(&four(), 3, 40)),
+        " …   3 ● docs   [4 ○ scratch]"
+    );
+}
+
+#[test]
+fn a_zoomed_chip_alone_too_wide_is_cut_inside_its_brackets() {
+    assert_eq!(text(&strip(&four(), 1, 20)), " …   [2 ◉ bill…]   …");
+}
+
+#[test]
+fn a_cjk_title_in_a_chip_is_never_split() {
+    let chips = vec![titled(State::Working, "修复不稳定的重试测试")];
+
+    assert_eq!(text(&strip(&chips, 0, 12)), " [1 ● 修复…]");
+}
+
+#[test]
+fn the_zoomed_footer_says_where_typing_goes_and_how_to_flip_and_go_back() {
+    let shown = zoom_footer("billing", &Keymap::default(), 80);
+
+    assert_eq!(
+        text(&shown),
+        "typing goes to billing · C-/ h l flip · C-/ z grid"
+    );
+    assert_eq!(shown.style.add_modifier, Modifier::DIM);
+}
+
+#[test]
+fn a_narrow_zoomed_footer_drops_hints_from_the_right() {
+    let keymap = Keymap::default();
+
+    assert_eq!(
+        text(&zoom_footer("billing", &keymap, 40)),
+        "typing goes to billing · C-/ h l flip"
+    );
+    assert_eq!(text(&zoom_footer("billing", &keymap, 12)), "typing goes…");
+}
+
+#[test]
+fn the_zoomed_footer_leaves_out_a_hint_whose_key_is_unbound() {
+    let keymap = Keymap::default().bind(Action::Pane, None);
+
+    assert_eq!(
+        text(&zoom_footer("billing", &keymap, 80)),
+        "typing goes to billing · C-/ z grid"
+    );
+}
+
 fn text(line: &Line) -> String {
     line.spans
         .iter()
@@ -532,4 +628,13 @@ fn waiting_two() -> Counts {
 
 fn at(seconds: u64) -> Option<SystemTime> {
     Some(UNIX_EPOCH + Duration::from_secs(seconds))
+}
+
+fn four() -> Vec<Headline> {
+    vec![
+        titled(State::Working, "api-fix"),
+        titled(State::Blocked, "billing"),
+        titled(State::Working, "docs"),
+        titled(State::Idle, "scratch"),
+    ]
 }
