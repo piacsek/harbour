@@ -76,8 +76,9 @@ file under `plans/`; its time and tokens are a row of [`plans/metrics.md`](plans
 | 66 | [Mission Control puts the sessions waiting on you first](plans/phase-66-waiting-first.md) | [v0.55.0](https://github.com/piacsek/harbour/releases/tag/v0.55.0) |
 | 67 | [Mission Control zooms one session large and types to it](plans/phase-67-mission-zoom.md) | [v0.57.0](https://github.com/piacsek/harbour/releases/tag/v0.57.0) |
 | 68 | [Codex sessions come back after a restart and can be resumed](plans/phase-68-codex-resume.md) | [v0.58.0](https://github.com/piacsek/harbour/releases/tag/v0.58.0) |
-| 69 | [Mission Control tiles show the agent's work instead of Claude Code's input box](plans/phase-69-tile-crop.md) | |
+| 69 | [Mission Control tiles show the agent's work instead of Claude Code's input box](plans/phase-69-tile-crop.md) | [v0.58.1](https://github.com/piacsek/harbour/releases/tag/v0.58.1) |
 | 70 | [A Codex session shows when it is waiting on you](plans/phase-70-codex-waiting.md) | |
+| 71 | [Mission Control shows only waiting sessions, filters by name and pages past nine](plans/phase-71-mission-filters.md) | |
 
 ## Backlog
 
