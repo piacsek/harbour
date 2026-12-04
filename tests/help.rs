@@ -1,4 +1,4 @@
-use harbour::help::{KEYS, Row, footer, groups, lines, prefix_title};
+use harbour::help::{KEYS, Row, footer, groups, lines, prefix_title, width};
 use harbour::keymap::{Action, Keymap};
 use harbour::state;
 use ratatui::style::{Color, Modifier, Style};
@@ -6,6 +6,8 @@ use ratatui::text::Line;
 use unicode_width::UnicodeWidthStr;
 
 const ACCENT: Color = Color::Magenta;
+const TWO_COLUMNS: usize = 90;
+const ONE_COLUMN: usize = 89;
 
 #[test]
 fn the_default_bindings_draw_the_groups_of_keys() {
@@ -21,7 +23,7 @@ fn the_default_bindings_draw_the_groups_of_keys() {
     assert_eq!(groups[1].1.len(), KEYS[1].1.len());
     assert_eq!(groups[2].1.len(), KEYS[2].1.len());
     assert_eq!(groups[3].1.len(), KEYS[3].1.len());
-    assert_eq!(groups[4].1.len(), KEYS[4].1.len());
+    assert_eq!(groups[4].1.len(), KEYS[4].1.len() - 1);
 }
 
 #[test]
@@ -38,6 +40,7 @@ fn the_default_bindings_draw_the_rows_of_keys() {
     assert_eq!(written(&groups, 1, 2), default(1, 2));
     assert_eq!(written(&groups, 1, 3), default(1, 3));
     assert_eq!(written(&groups, 1, 4), default(1, 4));
+    assert_eq!(written(&groups, 1, 5), default(1, 5));
     assert_eq!(written(&groups, 2, 0), default(2, 0));
     assert_eq!(written(&groups, 2, 1), default(2, 1));
     assert_eq!(written(&groups, 2, 2), default(2, 2));
@@ -74,8 +77,9 @@ fn the_move_keys_pair_what_reads_as_one_action() {
     assert_eq!(keys(1, 0), ("j k", "select down / up"));
     assert_eq!(keys(1, 1), ("J K", "move card down / up"));
     assert_eq!(keys(1, 2), ("⏎  C-l", "focus or resume"));
-    assert_eq!(keys(1, 3), ("C-h", "back to sidebar"));
-    assert_eq!(keys(1, 4), ("C-/ h l", "sidebar / pane"));
+    assert_eq!(keys(1, 3), ("C-l", "editor, from Claude Code"));
+    assert_eq!(keys(1, 4), ("C-h", "back to sidebar / Claude Code"));
+    assert_eq!(keys(1, 5), ("C-/ h l", "sidebar / pane"));
 }
 
 #[test]
@@ -99,6 +103,15 @@ fn the_other_keys_name_usage_changelog_send_and_quit() {
     assert_eq!(keys(4, 1), ("C-/ c", "changelog"));
     assert_eq!(keys(4, 2), ("C-/ p", "send C-/ to the program"));
     assert_eq!(keys(4, 3), ("C-/ q", "quit (asks if something runs)"));
+    assert_eq!(keys(4, 4), ("C-/ ?", "this help"));
+}
+
+#[test]
+fn the_help_key_has_no_row_in_the_box_since_its_footer_names_it() {
+    let groups = groups(&Keymap::default());
+
+    assert_eq!(groups[4].1.len(), 4);
+    assert_eq!(groups[4].1[3].what, "quit (asks if something runs)");
 }
 
 #[test]
@@ -150,8 +163,8 @@ fn a_group_with_every_key_unbound_drops_its_heading() {
 fn a_pair_with_its_first_key_unbound_shows_the_second_alone() {
     let groups = groups(&Keymap::default().bind(Action::Sidebar, None));
 
-    assert_eq!(groups[1].1[4].keys, "l");
-    assert_eq!(groups[1].1[4].what, "focus the pane");
+    assert_eq!(groups[1].1[5].keys, "l");
+    assert_eq!(groups[1].1[5].what, "focus the pane");
 }
 
 #[test]
@@ -219,44 +232,47 @@ fn without_send_prefix_the_other_group_has_no_send_row() {
 
 #[test]
 fn two_columns_put_sessions_beside_layout() {
-    let lines = texts(&lines(&Keymap::default(), ACCENT, true));
+    let lines = texts(&lines(&Keymap::default(), ACCENT, TWO_COLUMNS));
 
-    assert_eq!(lines[0], format!("   SESSIONS{}LAYOUT", " ".repeat(30)));
+    assert_eq!(lines[0], format!("   SESSIONS{}LAYOUT", " ".repeat(36)));
 }
 
 #[test]
 fn two_columns_put_a_key_of_each_side_on_one_line() {
-    let lines = texts(&lines(&Keymap::default(), ACCENT, true));
+    let lines = texts(&lines(&Keymap::default(), ACCENT, TWO_COLUMNS));
 
     assert_eq!(
         lines[1],
         format!(
             "   n        start a session{}z        zoom to full screen / back",
-            " ".repeat(14)
+            " ".repeat(20)
         )
     );
 }
 
 #[test]
 fn two_columns_stack_each_sides_groups_without_aligning_their_headings() {
-    let lines = texts(&lines(&Keymap::default(), ACCENT, true));
+    let lines = texts(&lines(&Keymap::default(), ACCENT, TWO_COLUMNS));
 
     assert_eq!(
         lines[11],
-        format!("   C-h      back to sidebar{}OTHER", " ".repeat(14))
+        format!(
+            "   C-l      editor, from Claude Code{}OTHER",
+            " ".repeat(11)
+        )
     );
 }
 
 #[test]
 fn two_columns_leave_no_trailing_space_where_the_right_side_is_blank() {
-    let lines = texts(&lines(&Keymap::default(), ACCENT, true));
+    let lines = texts(&lines(&Keymap::default(), ACCENT, TWO_COLUMNS));
 
     assert_eq!(lines[5], "   C-/      previous session");
 }
 
 #[test]
 fn two_columns_end_with_a_blank_line_and_the_legend() {
-    let lines = lines(&Keymap::default(), ACCENT, true);
+    let lines = lines(&Keymap::default(), ACCENT, TWO_COLUMNS);
     let texts = texts(&lines);
 
     assert_eq!(texts.len(), 18);
@@ -265,33 +281,55 @@ fn two_columns_end_with_a_blank_line_and_the_legend() {
 }
 
 #[test]
-fn one_column_stacks_every_group_in_order() {
-    let lines = texts(&lines(&Keymap::default(), ACCENT, false));
+fn two_columns_are_drawn_whenever_their_box_fits_the_room() {
+    let lines = lines(&Keymap::default(), ACCENT, TWO_COLUMNS);
 
-    assert_eq!(lines.len(), 32);
+    assert_eq!(width(&lines), TWO_COLUMNS);
+    assert!(text(&lines[0]).ends_with("LAYOUT"));
+}
+
+#[test]
+fn one_column_is_drawn_when_the_two_columns_do_not_fit() {
+    let lines = texts(&lines(&Keymap::default(), ACCENT, ONE_COLUMN));
+
+    assert_eq!(lines[0], "   SESSIONS");
+}
+
+#[test]
+fn the_box_is_as_wide_as_its_widest_line_with_a_margin_and_borders() {
+    let lines = lines(&Keymap::default(), ACCENT, ONE_COLUMN);
+
+    assert_eq!(width(&lines), 76);
+}
+
+#[test]
+fn one_column_stacks_every_group_in_order() {
+    let lines = texts(&lines(&Keymap::default(), ACCENT, ONE_COLUMN));
+
+    assert_eq!(lines.len(), 33);
     assert_eq!(lines[0], "   SESSIONS");
     assert_eq!(lines[1], "   n        start a session");
     assert_eq!(lines[6], "");
     assert_eq!(lines[7], "   MOVE");
-    assert_eq!(lines[14], "   LAYOUT");
-    assert_eq!(lines[20], "   FIND & EDIT");
-    assert_eq!(lines[25], "   OTHER");
-    assert_eq!(lines[29], "   q        quit (asks if something runs)");
+    assert_eq!(lines[15], "   LAYOUT");
+    assert_eq!(lines[21], "   FIND & EDIT");
+    assert_eq!(lines[26], "   OTHER");
+    assert_eq!(lines[30], "   q        quit (asks if something runs)");
 }
 
 #[test]
 fn a_key_after_the_prefix_is_bold_in_the_accent() {
-    let lines = lines(&Keymap::default(), ACCENT, false);
+    let lines = lines(&Keymap::default(), ACCENT, ONE_COLUMN);
 
     assert_eq!(
-        styled(&lines[15], "z"),
+        styled(&lines[16], "z"),
         Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)
     );
 }
 
 #[test]
 fn a_key_pressed_alone_is_plain_bold() {
-    let lines = lines(&Keymap::default(), ACCENT, false);
+    let lines = lines(&Keymap::default(), ACCENT, ONE_COLUMN);
 
     assert_eq!(
         styled(&lines[8], "j k"),
@@ -301,7 +339,7 @@ fn a_key_pressed_alone_is_plain_bold() {
 
 #[test]
 fn what_a_key_does_is_dim() {
-    let lines = lines(&Keymap::default(), ACCENT, false);
+    let lines = lines(&Keymap::default(), ACCENT, ONE_COLUMN);
 
     assert_eq!(
         styled(&lines[1], "start a session"),
@@ -311,7 +349,7 @@ fn what_a_key_does_is_dim() {
 
 #[test]
 fn a_heading_is_bold() {
-    let lines = lines(&Keymap::default(), ACCENT, false);
+    let lines = lines(&Keymap::default(), ACCENT, ONE_COLUMN);
 
     assert_eq!(
         styled(&lines[0], "SESSIONS"),
@@ -324,7 +362,7 @@ fn a_wide_key_keeps_the_column_of_what_it_does() {
     let lines = texts(&lines(
         &Keymap::default().bind(Action::Zoom, Some('\u{30ba}')),
         ACCENT,
-        false,
+        ONE_COLUMN,
     ));
 
     assert_eq!(
@@ -335,7 +373,11 @@ fn a_wide_key_keeps_the_column_of_what_it_does() {
 
 #[test]
 fn the_space_prefix_keeps_the_column_of_what_its_row_does() {
-    let lines = texts(&lines(&Keymap::default().with_prefix(' '), ACCENT, false));
+    let lines = texts(&lines(
+        &Keymap::default().with_prefix(' '),
+        ACCENT,
+        ONE_COLUMN,
+    ));
 
     assert_eq!(
         column_of(&lines, "previous session"),

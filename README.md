@@ -48,7 +48,8 @@ harbour config      # the settings file's path and where each setting comes from
 | `j k` | select down / up |
 | `J K` | move card down / up |
 | `⏎  C-l` | focus or resume |
-| `C-h` | back to sidebar |
+| `C-l` | editor, from Claude Code |
+| `C-h` | back to sidebar / Claude Code |
 | `C-/ h l` | sidebar / pane |
 | `C-/ z` | zoom to full screen / back |
 | `C-/ \` | side by side (120+ cols) |
@@ -61,6 +62,7 @@ harbour config      # the settings file's path and where each setting comes from
 | `C-/ c` | changelog |
 | `C-/ p` | send C-/ to the program |
 | `C-/ q` | quit (asks if something runs) |
+| `C-/ ?` | this help |
 
 `n` picks the directory with fzf, from the directory harbour was opened in and the ones
 zoxide ranks; `HARBOUR_DIR_PICKER` names another picker. Without fzf, sessions start in the

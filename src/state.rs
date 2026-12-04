@@ -131,7 +131,7 @@ pub fn legend() -> Line<'static> {
     for (state, what) in [
         (State::Working, " working"),
         (State::Blocked, " waiting on you"),
-        (State::Idle, " idle / exited"),
+        (State::Idle, " idle / exited / stopped"),
         (State::Unknown, " unknown"),
     ] {
         if !spans.is_empty() {

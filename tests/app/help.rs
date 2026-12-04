@@ -78,9 +78,9 @@ fn the_whole_help_fits_a_120_by_20_terminal() {
 }
 
 #[test]
-fn from_120_columns_the_groups_sit_in_two_columns() {
+fn the_groups_sit_in_two_columns_wherever_those_fit_the_screen() {
     let mut screen = Screen::new(reading_agent());
-    screen.resize(120, 24);
+    screen.resize(100, 30);
 
     screen.prefixed('?');
 
@@ -88,12 +88,13 @@ fn from_120_columns_the_groups_sit_in_two_columns() {
     let (x, y) = glyph_at(&shown, "SESSIONS");
     assert_eq!(glyph_at(&shown, "LAYOUT").1, y, "{shown}");
     assert!(glyph_at(&shown, "LAYOUT").0 > x, "{shown}");
+    assert!(shown.contains(&last()), "{shown}");
 }
 
 #[test]
-fn below_120_columns_the_groups_stack_in_one_column() {
+fn the_groups_stack_in_one_column_where_two_do_not_fit() {
     let mut screen = Screen::new(reading_agent());
-    screen.resize(119, 40);
+    screen.resize(89, 40);
 
     screen.prefixed('?');
 
@@ -101,6 +102,18 @@ fn below_120_columns_the_groups_stack_in_one_column() {
     let (x, y) = glyph_at(&shown, "SESSIONS");
     assert_eq!(glyph_at(&shown, "LAYOUT").0, x, "{shown}");
     assert!(glyph_at(&shown, "LAYOUT").1 > y, "{shown}");
+    assert!(shown.contains(&last()), "{shown}");
+}
+
+#[test]
+fn question_mark_says_how_to_resume_and_forget_a_stopped_session() {
+    let mut screen = Screen::new(reading_agent());
+
+    screen.prefixed('?');
+
+    let shown = screen.draw();
+    assert!(shown.contains(described(1, 2)), "{shown}");
+    assert!(shown.contains(described(0, 1)), "{shown}");
     assert!(shown.contains(&last()), "{shown}");
 }
 
@@ -248,6 +261,10 @@ fn a_paste_hides_the_help() {
 
     let shown = screen.draw();
     assert!(!shown.contains(&last()), "{shown}");
+}
+
+fn described(group: usize, row: usize) -> &'static str {
+    help::KEYS[group].1[row].2
 }
 
 fn last() -> String {

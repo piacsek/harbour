@@ -7,6 +7,7 @@ use crate::text;
 
 pub enum Keys {
     Fixed,
+    Footer,
     Bound(Action),
     Pair(Action, Action, &'static str, &'static str),
     Prefix,
@@ -31,7 +32,8 @@ pub const KEYS: &[Group] = &[
             (Keys::Fixed, "j k", "select down / up"),
             (Keys::Fixed, "J K", "move card down / up"),
             (Keys::Fixed, "⏎  C-l", "focus or resume"),
-            (Keys::Fixed, "C-h", "back to sidebar"),
+            (Keys::Fixed, "C-l", "editor, from Claude Code"),
+            (Keys::Fixed, "C-h", "back to sidebar / Claude Code"),
             (
                 Keys::Pair(
                     Action::Sidebar,
@@ -106,12 +108,12 @@ pub const KEYS: &[Group] = &[
                 "C-/ q",
                 "quit (asks if something runs)",
             ),
+            (Keys::Footer, "C-/ ?", "this help"),
         ],
     ),
 ];
 
-pub const WIDE: u16 = 120;
-pub const MARGIN: &str = "   ";
+const MARGIN: &str = "   ";
 const DEFAULT_PREFIX: &str = "C-/";
 const GAP: usize = 6;
 const NARROWEST_KEYS: usize = 8;
@@ -139,7 +141,20 @@ pub fn groups(keymap: &Keymap) -> Vec<(&'static str, Vec<Row>)> {
         .collect()
 }
 
-pub fn lines(keymap: &Keymap, accent: Color, wide: bool) -> Vec<Line<'static>> {
+pub fn lines(keymap: &Keymap, accent: Color, room: usize) -> Vec<Line<'static>> {
+    let wide = laid_out(keymap, accent, true);
+    if width(&wide) <= room {
+        wide
+    } else {
+        laid_out(keymap, accent, false)
+    }
+}
+
+pub fn width(lines: &[Line]) -> usize {
+    lines.iter().map(Line::width).max().unwrap_or_default() + MARGIN.len() + 2
+}
+
+fn laid_out(keymap: &Keymap, accent: Color, wide: bool) -> Vec<Line<'static>> {
     let groups = groups(keymap);
     let keys = groups
         .iter()
@@ -204,6 +219,7 @@ fn row(keymap: &Keymap, prefix: &str, keys: &Keys, written: &str, what: &str) ->
     };
     let (keys, what) = match keys {
         Keys::Fixed => (fixed.to_string(), what),
+        Keys::Footer => return None,
         Keys::Bound(action) => (keymap.key_of(*action)?.to_string(), what),
         Keys::Pair(first, second, alone_first, alone_second) => {
             match (keymap.key_of(*first), keymap.key_of(*second)) {

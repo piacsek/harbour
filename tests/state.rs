@@ -129,7 +129,7 @@ fn each_state_has_the_terminal_colour_code_of_its_dot() {
 fn the_legend_is_one_line_naming_each_dot() {
     assert_eq!(
         text(&legend()),
-        "● working   ◉ waiting on you   ○ idle / exited   · unknown"
+        "● working   ◉ waiting on you   ○ idle / exited / stopped   · unknown"
     );
 }
 

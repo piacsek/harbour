@@ -127,6 +127,12 @@ fn the_review_skill_sends_no_prefixed_key_of_the_help_without_the_prefix() {
 }
 
 #[test]
+fn the_review_skill_opens_the_help() {
+    let (prefixed, _) = after_the_prefix(&review_keys());
+    assert!(prefixed.contains(&"?".to_string()), "{prefixed:?}");
+}
+
+#[test]
 fn the_review_skill_ends_by_quitting_and_answering_yes() {
     let keys = review_keys();
     let last = keys.len() - 1;
@@ -144,7 +150,7 @@ fn a_prefixed_key_sent_without_the_prefix_is_caught() {
 
 #[test]
 fn a_prefixed_key_never_sent_is_caught() {
-    assert!(missing(&keys(&[PREFIX, "q"])).contains(&"z".to_string()));
+    assert!(missing(&keys(&[PREFIX, "q"])).contains(&"?".to_string()));
 }
 
 #[test]

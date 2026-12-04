@@ -45,8 +45,8 @@ What the user sees in the help, for each state of the keymap and the screen.
 
 | State | What the user sees |
 | --- | --- |
-| Default keymap, 120 columns or more | a box of two columns, sessions and move on the left, layout, find and edit and other on the right, centred, the legend on its last line |
-| Fewer than 120 columns | the same groups in one column, centred |
+| Default keymap, the screen at least as wide as the two-column box (90 columns) | a box of two columns, sessions and move on the left, layout, find and edit and other on the right, centred, the legend on its last line |
+| A screen narrower than the two-column box | the same groups in one column, centred |
 | The box taller than the screen (one column on 80 by 24) | the box as tall as the screen, its borders whole, the rows past its bottom not shown |
 | The box wider than the screen (narrowest terminal) | the box as wide as the screen, each row cut at its right border |
 | A key unbound (`zoom = "none"`) | its row gone |
@@ -65,7 +65,7 @@ What the user sees in the help, for each state of the keymap and the screen.
    `state::legend`, drawn as the help's last line.
 2. `tests/help.rs`: the groups of the default keymap equal `KEYS`; unbound keys, pairs, empty
    groups, a custom prefix; the lines of two columns and of one, their styles, a wide key, the
-   title and the footer. `tests/app/help.rs`: the box is centred, titled, two columns at 120 and
+   title and the footer. `tests/app/help.rs`: the box is centred, titled, two columns where they fit and
    one at 119, clipped when taller than the screen, the accent on a prefixed key. Then
    `src/help.rs` and `App::draw_help`, the README key table, `tests/readme.rs`,
    `tests/skills.rs`, `docs/keys.png`, the guides and the fragment. One task, since the new
@@ -78,8 +78,17 @@ shipping task 1 alone would have meant rewriting tests that task 2 deleted anywa
 
 - The help is a rounded box titled ` harbour help `, ` C-/ is the prefix ` at the top right
   (the prefix in the accent, bold) and ` ? or Esc to close ` at the bottom right, centred over
-  the screen, the interface left showing around it. It is 84 by 20 with the default keymap at
-  120 columns or more, and 46 by 34 in one column.
+  the screen, the interface left showing around it. With the default keymap it is 90 by 20 in
+  two columns and 76 by 35 in one, as `tests/help.rs` pins and the `keys` shot shows.
+- Review round 1 (the orchestrator's decision): two columns show wherever their box fits the
+  screen's width, one column only below that; the fixed 120-column threshold is gone. A 100 by
+  30 screen used to get the one-column box clipped, losing the send and quit rows and the
+  legend.
+- Review round 1: the legend says `idle / exited / stopped`, since a remembered card shows `○`
+  too; C-h reads `back to sidebar / Claude Code` (from an editor it goes to Claude Code), and a
+  row `C-l  editor, from Claude Code` keeps that hint. `KEYS` holds a `C-/ ?  this help` row
+  that the box leaves out (its footer names the key), so the README table and the review
+  skill's test still name the help key.
 - Small choices, each the smallest that matches the mock-up:
   - Each column's groups stack without lining up across the columns, and there is no blank row
     under the top border, so the two-column box is 20 rows and fits the 20-row screens the old

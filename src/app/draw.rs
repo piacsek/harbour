@@ -315,9 +315,8 @@ impl App {
 
     fn draw_help(&self, frame: &mut Frame) {
         let area = frame.area();
-        let lines = help::lines(&self.keymap, self.accent, area.width >= help::WIDE);
-        let width =
-            lines.iter().map(Line::width).max().unwrap_or_default() + help::MARGIN.len() + 2;
+        let lines = help::lines(&self.keymap, self.accent, usize::from(area.width));
+        let width = help::width(&lines);
         let height = lines.len() + 2;
         let shown = area.centered(
             Constraint::Length(u16::try_from(width).unwrap_or(u16::MAX).min(area.width)),
