@@ -1,6 +1,7 @@
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::app::App;
 use harbour::keymap::{Action, Keymap};
+use harbour::rename::line;
 use ratatui::layout::Position;
 
 use crate::finding::three_sessions;
@@ -164,14 +165,14 @@ fn the_prefix_while_the_line_is_open_types_nothing_and_does_nothing() {
 }
 
 #[test]
-fn a_paste_is_added_cleaned() {
+fn a_paste_is_added_folded_to_one_line() {
     let mut screen = started(App::new(reading_agent()));
     screen.prefixed('r');
 
     screen.app.paste(" to\nacme\u{7}");
     let shown = screen.draw();
 
-    assert!(shown.contains("Title: acme-home 1to acme "), "{shown}");
+    assert!(shown.contains("Title: acme-home 1 to acme "), "{shown}");
 }
 
 #[test]
@@ -291,6 +292,111 @@ fn the_text_stops_at_the_512_characters_a_title_keeps() {
 
     let shown = screen.draw();
     assert!(!shown.contains("ab"), "{shown}");
+}
+
+#[test]
+fn a_key_typed_after_left_goes_in_before_the_last_character() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+    screen.key(KeyCode::Left, KeyModifiers::NONE);
+
+    screen.type_text("x\r");
+
+    let shown = screen.draw();
+    assert!(shown.contains(" acme-home x1 "), "{shown}");
+}
+
+#[test]
+fn alt_backspace_takes_the_last_word() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+    screen.type_text(" fix");
+
+    screen.key(KeyCode::Backspace, KeyModifiers::ALT);
+
+    let shown = screen.draw();
+    assert!(shown.contains("Title: acme-home 1 "), "{shown}");
+    assert!(!shown.contains("acme-home 1 fi"), "{shown}");
+}
+
+#[test]
+fn home_puts_the_cursor_on_the_first_character() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+
+    screen.key(KeyCode::Home, KeyModifiers::NONE);
+
+    assert_eq!(screen.cursor(), Some(Position::new(38, 10)));
+}
+
+#[test]
+fn a_paste_goes_in_at_the_cursor() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+    screen.key(KeyCode::Home, KeyModifiers::NONE);
+
+    screen.app.paste("acme-");
+    let shown = screen.draw();
+
+    assert!(shown.contains("Title: acme-acme-home 1 "), "{shown}");
+}
+
+#[test]
+fn a_paste_into_the_middle_keeps_its_edge_spaces() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+    screen.key(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    screen.type_text("acme fix");
+    for _ in 0..3 {
+        screen.key(KeyCode::Left, KeyModifiers::NONE);
+    }
+
+    screen.app.paste(" login ");
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    let shown = screen.draw();
+    assert!(shown.contains(" acme login fix "), "{shown}");
+}
+
+#[test]
+fn moving_back_left_inside_a_scrolled_title_keeps_the_view() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.resize(30, 20);
+    screen.prefixed('r');
+    screen.key(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    screen.type_text("Fix the flaky login test in acme-api");
+    screen.key(KeyCode::Home, KeyModifiers::NONE);
+    for _ in 0..16 {
+        screen.key(KeyCode::Right, KeyModifiers::NONE);
+    }
+
+    for _ in 0..6 {
+        screen.key(KeyCode::Left, KeyModifiers::NONE);
+    }
+
+    let shown = screen.draw();
+    let (_, expected, at, _) = line("Fix the flaky login test in acme-api", 10, 2, 24);
+    assert!(shown.contains(&format!("Title: {expected}")), "{shown}");
+    assert_eq!(
+        screen.cursor(),
+        Some(Position::new(3 + u16::try_from(at).unwrap(), 10))
+    );
+}
+
+#[test]
+fn a_pasted_line_break_at_either_end_adds_no_space() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+    screen.key(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    screen.type_text("foobar");
+    for _ in 0..3 {
+        screen.key(KeyCode::Left, KeyModifiers::NONE);
+    }
+
+    screen.app.paste("\nacme\r\n");
+    let shown = screen.draw();
+
+    assert!(shown.contains("Title: fooacmebar "), "{shown}");
 }
 
 fn started(app: App) -> Screen {

@@ -1,4 +1,4 @@
-use harbour::text::{clean, columns, fit, wrap};
+use harbour::text::{clean, columns, fit, folded, wrap};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::text::Line;
@@ -188,6 +188,21 @@ const PIECES: &[&str] = &[
     "\u{301}",
     "\u{3099}",
 ];
+
+#[test]
+fn folded_text_keeps_its_edge_spaces() {
+    assert_eq!(folded(" login "), " login ");
+}
+
+#[test]
+fn folded_text_folds_control_characters_and_newlines_into_one_space() {
+    assert_eq!(folded("\tfix the\n\n  retry\u{7}"), " fix the retry ");
+}
+
+#[test]
+fn folded_text_is_not_cut() {
+    assert_eq!(folded(&"a".repeat(600)).chars().count(), 600);
+}
 
 fn overflows() -> Vec<(String, usize, String)> {
     let mut seed: u64 = 7;
