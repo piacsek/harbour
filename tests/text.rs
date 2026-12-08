@@ -189,6 +189,21 @@ const PIECES: &[&str] = &[
     "\u{3099}",
 ];
 
+#[test]
+fn folded_text_keeps_its_edge_spaces() {
+    assert_eq!(folded(" login "), " login ");
+}
+
+#[test]
+fn folded_text_folds_control_characters_and_newlines_into_one_space() {
+    assert_eq!(folded("\tfix the\n\n  retry\u{7}"), " fix the retry ");
+}
+
+#[test]
+fn folded_text_is_not_cut() {
+    assert_eq!(folded(&"a".repeat(600)).chars().count(), 600);
+}
+
 fn overflows() -> Vec<(String, usize, String)> {
     let mut seed: u64 = 7;
     let mut next = |below: usize| {
@@ -235,19 +250,4 @@ fn filled(text: &str) -> usize {
     let mut buffer = Buffer::empty(Rect::new(0, 0, 200, 1));
     let (x, _) = buffer.set_line(0, 0, &Line::from(text), 200);
     usize::from(x)
-}
-
-#[test]
-fn folded_text_keeps_its_edge_spaces() {
-    assert_eq!(folded(" login "), " login ");
-}
-
-#[test]
-fn folded_text_folds_control_characters_and_newlines_into_one_space() {
-    assert_eq!(folded("\tfix the\n\n  retry\u{7}"), " fix the retry ");
-}
-
-#[test]
-fn folded_text_is_not_cut() {
-    assert_eq!(folded(&"a".repeat(600)).chars().count(), 600);
 }

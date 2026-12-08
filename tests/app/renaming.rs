@@ -383,6 +383,22 @@ fn moving_back_left_inside_a_scrolled_title_keeps_the_view() {
     );
 }
 
+#[test]
+fn a_pasted_line_break_at_either_end_adds_no_space() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+    screen.key(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    screen.type_text("foobar");
+    for _ in 0..3 {
+        screen.key(KeyCode::Left, KeyModifiers::NONE);
+    }
+
+    screen.app.paste("\nacme\r\n");
+    let shown = screen.draw();
+
+    assert!(shown.contains("Title: fooacmebar "), "{shown}");
+}
+
 fn started(app: App) -> Screen {
     let mut screen = Screen::of(app);
     screen.press('n');

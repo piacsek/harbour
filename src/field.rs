@@ -47,7 +47,11 @@ impl Field {
     pub fn key(&mut self, key: KeyEvent) {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
-        match key.code {
+        let code = match key.code {
+            KeyCode::Char(c) if ctrl || alt => KeyCode::Char(c.to_ascii_lowercase()),
+            code => code,
+        };
+        match code {
             KeyCode::Left if ctrl || alt => self.cursor = self.word_before(alphanumeric),
             KeyCode::Right if ctrl || alt => self.cursor = self.word_after(),
             KeyCode::Char('b') if alt => self.cursor = self.word_before(alphanumeric),

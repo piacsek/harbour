@@ -346,6 +346,24 @@ fn an_insert_that_merges_with_a_cluster_leaves_the_cursor_after_it() {
     assert_eq!(field.cursor(), 1);
 }
 
+#[test]
+fn a_ctrl_key_works_in_capitals() {
+    let mut field = Field::new("acme login", 512);
+
+    field.key(KeyEvent::new(KeyCode::Char('U'), KeyModifiers::CONTROL));
+
+    assert_eq!(field.text(), "");
+}
+
+#[test]
+fn an_alt_key_works_in_capitals() {
+    let mut field = Field::new("acme login", 512);
+
+    field.key(KeyEvent::new(KeyCode::Char('B'), KeyModifiers::ALT));
+
+    assert_eq!(field.cursor(), 5);
+}
+
 fn press(field: &mut Field, code: KeyCode) {
     field.key(KeyEvent::new(code, KeyModifiers::NONE));
 }

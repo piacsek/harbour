@@ -112,7 +112,8 @@ pub fn clean(text: &str) -> String {
 pub fn folded(text: &str) -> String {
     let mut out = String::new();
     let mut gap = false;
-    for grapheme in text.graphemes(true) {
+    let lines = text.trim_matches(['\r', '\n']);
+    for grapheme in lines.graphemes(true) {
         let shown = visible(grapheme);
         if shown.trim().is_empty() {
             gap = true;
