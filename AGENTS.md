@@ -39,6 +39,7 @@ CHANGELOG.md         only its # Changelog heading on main; each release commit w
 CLAUDE.md            a symlink to AGENTS.md (in each guided directory too), for tools reading only it
 rust-toolchain.toml  the one Rust version local gates and CI run (see scripts/AGENTS.md)
 flake.nix, flake.lock  the Nix flake building the binary with that toolchain; feeds the binary
+.cargo/audit.toml    advisories the `audit` job ignores; why and until when: .github/AGENTS.md
 ```
 
 ## Where the rest lives

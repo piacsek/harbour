@@ -21,7 +21,8 @@ a sibling project by the recipe's author; a number measured there says so.
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request: two shards and
 the gate job `check` over them (below), an `audit` job
-(`cargo audit`), and the flake build behind its `paths` and `flake-ok` jobs (below).
+(`cargo audit`, which reads `.cargo/audit.toml`: it ignores RUSTSEC-2026-0649 and RUSTSEC-2026-0650
+until `serde_json` 1.0.157 resolves, #323; the pull request that locks it deletes the file), and the flake build behind its `paths` and `flake-ok` jobs (below).
 No Rust test reads a workflow file but `tests/workflows.rs`, which pins where `TAP_TOKEN` is read
 (`tests/AGENTS.md`). Learnings from conveyor's CI
 speed-up, when its pipeline went from about 3 min 20 s to 37 s:
