@@ -1,21 +1,20 @@
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Position, Rect};
 use ratatui::style::Stylize;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Clear;
-use unicode_segmentation::UnicodeSegmentation;
 
 use super::{App, draw};
-use crate::keymap::typed;
+use crate::field::Field;
 use crate::rename;
-use crate::text::{clean, columns};
+use crate::text::clean;
 
 const LONGEST: usize = 512;
 const WIDEST: u16 = 60;
 
 pub(super) struct Renaming {
-    text: String,
+    field: Field,
     before: String,
 }
 
@@ -29,7 +28,7 @@ impl App {
         }
         self.failed = None;
         self.renaming = Some(Renaming {
-            text: title.clone(),
+            field: Field::new(&title, LONGEST),
             before: title,
         });
     }
@@ -59,19 +58,7 @@ impl App {
         match key.code {
             KeyCode::Esc => self.renaming = None,
             KeyCode::Enter => self.save_rename(),
-            KeyCode::Backspace => {
-                let kept = renaming
-                    .text
-                    .grapheme_indices(true)
-                    .next_back()
-                    .map_or(0, |(at, _)| at);
-                renaming.text.truncate(kept);
-            }
-            KeyCode::Char(c) if (key.modifiers - KeyModifiers::SHIFT).is_empty() => {
-                renaming.text.push(typed(key, c));
-                kept_to_longest(&mut renaming.text);
-            }
-            _ => {}
+            _ => renaming.field.key(key),
         }
         true
     }
@@ -80,8 +67,7 @@ impl App {
         let Some(renaming) = &mut self.renaming else {
             return false;
         };
-        renaming.text.push_str(&clean(text));
-        kept_to_longest(&mut renaming.text);
+        renaming.field.insert(&clean(text));
         true
     }
 
@@ -106,8 +92,12 @@ impl App {
                 ..screen
             },
         };
-        let (label, text) = rename::line(&renaming.text, usize::from(area.width));
-        let at = u16::try_from(columns(label) + columns(&text)).unwrap_or(area.width);
+        let (label, text, at) = rename::line(
+            renaming.field.text(),
+            renaming.field.cursor(),
+            usize::from(area.width),
+        );
+        let at = u16::try_from(at).unwrap_or(area.width);
         frame.render_widget(Clear, area);
         frame.render_widget(
             Line::from(vec![Span::from(label).bold(), Span::from(text)]),
@@ -120,7 +110,7 @@ impl App {
         let Some(renaming) = self.renaming.take() else {
             return;
         };
-        let title = clean(&renaming.text);
+        let title = clean(renaming.field.text());
         if title == clean(&renaming.before) {
             return;
         }
@@ -139,12 +129,6 @@ impl App {
         {
             kept.given_title.clone_from(&entry.given);
         }
-    }
-}
-
-fn kept_to_longest(text: &mut String) {
-    if let Some((at, _)) = text.char_indices().nth(LONGEST) {
-        text.truncate(at);
     }
 }
 

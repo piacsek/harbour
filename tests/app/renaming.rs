@@ -293,6 +293,53 @@ fn the_text_stops_at_the_512_characters_a_title_keeps() {
     assert!(!shown.contains("ab"), "{shown}");
 }
 
+#[test]
+fn a_key_typed_after_left_goes_in_before_the_last_character() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+    screen.key(KeyCode::Left, KeyModifiers::NONE);
+
+    screen.type_text("x\r");
+
+    let shown = screen.draw();
+    assert!(shown.contains(" acme-home x1 "), "{shown}");
+}
+
+#[test]
+fn alt_backspace_takes_the_last_word() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+    screen.type_text(" fix");
+
+    screen.key(KeyCode::Backspace, KeyModifiers::ALT);
+
+    let shown = screen.draw();
+    assert!(shown.contains("Title: acme-home 1 "), "{shown}");
+    assert!(!shown.contains("acme-home 1 fi"), "{shown}");
+}
+
+#[test]
+fn home_puts_the_cursor_on_the_first_character() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+
+    screen.key(KeyCode::Home, KeyModifiers::NONE);
+
+    assert_eq!(screen.cursor(), Some(Position::new(38, 10)));
+}
+
+#[test]
+fn a_paste_goes_in_at_the_cursor() {
+    let mut screen = started(App::new(reading_agent()));
+    screen.prefixed('r');
+    screen.key(KeyCode::Home, KeyModifiers::NONE);
+
+    screen.app.paste("acme-");
+    let shown = screen.draw();
+
+    assert!(shown.contains("Title: acme-acme-home 1 "), "{shown}");
+}
+
 fn started(app: App) -> Screen {
     let mut screen = Screen::of(app);
     screen.press('n');
