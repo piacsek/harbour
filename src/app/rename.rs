@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Position, Rect};
@@ -8,7 +10,7 @@ use ratatui::widgets::Clear;
 use super::{App, draw};
 use crate::field::Field;
 use crate::rename;
-use crate::text::clean;
+use crate::text::{clean, folded};
 
 const LONGEST: usize = 512;
 const WIDEST: u16 = 60;
@@ -16,6 +18,7 @@ const WIDEST: u16 = 60;
 pub(super) struct Renaming {
     field: Field,
     before: String,
+    first: Cell<usize>,
 }
 
 impl App {
@@ -30,6 +33,7 @@ impl App {
         self.renaming = Some(Renaming {
             field: Field::new(&title, LONGEST),
             before: title,
+            first: Cell::new(0),
         });
     }
 
@@ -67,7 +71,7 @@ impl App {
         let Some(renaming) = &mut self.renaming else {
             return false;
         };
-        renaming.field.insert(&clean(text));
+        renaming.field.insert(&folded(text));
         true
     }
 
@@ -92,11 +96,13 @@ impl App {
                 ..screen
             },
         };
-        let (label, text, at) = rename::line(
+        let (label, text, at, first) = rename::line(
             renaming.field.text(),
             renaming.field.cursor(),
+            renaming.first.get(),
             usize::from(area.width),
         );
+        renaming.first.set(first);
         let at = u16::try_from(at).unwrap_or(area.width);
         frame.render_widget(Clear, area);
         frame.render_widget(

@@ -109,6 +109,27 @@ pub fn clean(text: &str) -> String {
     out
 }
 
+pub fn folded(text: &str) -> String {
+    let mut out = String::new();
+    let mut gap = false;
+    for grapheme in text.graphemes(true) {
+        let shown = visible(grapheme);
+        if shown.trim().is_empty() {
+            gap = true;
+            continue;
+        }
+        if gap {
+            out.push(' ');
+        }
+        gap = false;
+        out.push_str(&shown);
+    }
+    if gap {
+        out.push(' ');
+    }
+    out
+}
+
 fn visible(grapheme: &str) -> String {
     let chars: Vec<char> = grapheme.chars().collect();
     chars

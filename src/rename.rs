@@ -6,77 +6,90 @@ const LABEL: &str = "Title: ";
 const LABELLED: usize = 17;
 const ELLIPSIS: &str = "…";
 
-pub fn line(text: &str, cursor: usize, width: usize) -> (&'static str, String, usize) {
+pub fn line(
+    text: &str,
+    cursor: usize,
+    offset: usize,
+    width: usize,
+) -> (&'static str, String, usize, usize) {
     let label = if width >= LABELLED { LABEL } else { "" };
     let room = width.saturating_sub(columns(label));
-    let (shown, at) = scrolled(text, cursor, room);
-    (label, shown, columns(label) + at)
+    let (shown, at, offset) = scrolled(text, cursor, offset, room);
+    (label, shown, columns(label) + at, offset)
 }
 
-fn scrolled(text: &str, cursor: usize, room: usize) -> (String, usize) {
+fn scrolled(text: &str, cursor: usize, offset: usize, room: usize) -> (String, usize, usize) {
     let graphemes: Vec<&str> = text.graphemes(true).collect();
     let cursor = cursor.min(graphemes.len());
     let before = |at: usize| columns(&graphemes[..at].concat());
     if columns(text) < room {
-        return (text.to_string(), before(cursor));
+        return (text.to_string(), before(cursor), 0);
     }
-    if room < 2 {
-        return (String::new(), 0);
+    let view = View {
+        graphemes: &graphemes,
+        room,
+    };
+    let Some(first) = view.first(cursor, offset.min(cursor)) else {
+        return (String::new(), 0, 0);
+    };
+    let (end, whole) = view.end(first);
+    let mut shown = String::new();
+    if first > 0 {
+        shown.push_str(ELLIPSIS);
     }
-    let end_start = fitted_back(&graphemes, room - 2);
-    if cursor >= end_start {
-        let shown = format!("{ELLIPSIS}{}", graphemes[end_start..].concat());
-        return (
-            shown,
-            columns(ELLIPSIS) + before(cursor) - before(end_start),
-        );
+    shown.push_str(&graphemes[first..end].concat());
+    if !whole {
+        shown.push_str(ELLIPSIS);
     }
-    let start = fitted_from(&graphemes, 0, room - 1);
-    if cursor < start {
-        return (
-            format!("{}{ELLIPSIS}", graphemes[..start].concat()),
-            before(cursor),
-        );
-    }
-    centred(&graphemes, cursor, room - 2)
+    let at = columns(if first > 0 { ELLIPSIS } else { "" }) + before(cursor) - before(first);
+    (shown, at, first)
 }
 
-fn centred(graphemes: &[&str], cursor: usize, budget: usize) -> (String, usize) {
-    let own = columns(graphemes[cursor]);
-    if own > budget {
-        return (String::new(), 0);
-    }
-    let mut first = cursor;
-    let mut used = own;
-    while first > 0 && used + columns(graphemes[first - 1]) <= own + (budget - own) / 2 {
-        first -= 1;
-        used += columns(graphemes[first]);
-    }
-    let last = fitted_from(graphemes, cursor + 1, budget - used);
-    let left = graphemes[first..cursor].concat();
-    let shown = format!(
-        "{ELLIPSIS}{left}{}{ELLIPSIS}",
-        graphemes[cursor..last].concat()
-    );
-    (shown, columns(ELLIPSIS) + columns(&left))
+struct View<'a> {
+    graphemes: &'a [&'a str],
+    room: usize,
 }
 
-fn fitted_from(graphemes: &[&str], from: usize, budget: usize) -> usize {
-    let mut used = 0;
-    let mut at = from;
-    while at < graphemes.len() && used + columns(graphemes[at]) <= budget {
-        used += columns(graphemes[at]);
-        at += 1;
+impl View<'_> {
+    fn first(&self, cursor: usize, offset: usize) -> Option<usize> {
+        if self.shows(offset, cursor) {
+            let mut first = offset;
+            while first > 0 && self.end(first).1 && self.end(first - 1).1 {
+                first -= 1;
+            }
+            return Some(first);
+        }
+        let mut first = cursor;
+        if !self.shows(first, cursor) {
+            return None;
+        }
+        while first > 0 && self.shows(first - 1, cursor) {
+            first -= 1;
+        }
+        Some(first)
     }
-    at
-}
 
-fn fitted_back(graphemes: &[&str], budget: usize) -> usize {
-    let mut used = 0;
-    let mut at = graphemes.len();
-    while at > 0 && used + columns(graphemes[at - 1]) <= budget {
-        at -= 1;
-        used += columns(graphemes[at]);
+    fn shows(&self, first: usize, cursor: usize) -> bool {
+        let (end, whole) = self.end(first);
+        cursor < end || whole
     }
-    at
+
+    fn end(&self, first: usize) -> (usize, bool) {
+        let marked = if first > 0 { columns(ELLIPSIS) } else { 0 };
+        let Some(budget) = self.room.checked_sub(marked) else {
+            return (first, false);
+        };
+        let rest = columns(&self.graphemes[first..].concat());
+        if rest < budget {
+            return (self.graphemes.len(), true);
+        }
+        let budget = budget.saturating_sub(columns(ELLIPSIS));
+        let mut used = 0;
+        let mut end = first;
+        while end < self.graphemes.len() && used + columns(self.graphemes[end]) <= budget {
+            used += columns(self.graphemes[end]);
+            end += 1;
+        }
+        (end, false)
+    }
 }

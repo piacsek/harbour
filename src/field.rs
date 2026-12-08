@@ -29,8 +29,16 @@ impl Field {
     }
 
     pub fn insert(&mut self, text: &str) {
-        let room = self.longest.saturating_sub(self.text.chars().count());
-        let kept: String = text.chars().take(room).collect();
+        let mut room = self.longest.saturating_sub(self.text.chars().count());
+        let kept: String = text
+            .graphemes(true)
+            .take_while(|grapheme| {
+                let length = grapheme.chars().count();
+                let fits = length <= room;
+                room = room.saturating_sub(length);
+                fits
+            })
+            .collect();
         let at = self.byte_at(self.cursor);
         self.text.insert_str(at, &kept);
         self.cursor = self.text[..at + kept.len()].graphemes(true).count();
@@ -53,6 +61,7 @@ impl Field {
             KeyCode::Char('a') if ctrl => self.cursor = 0,
             KeyCode::Char('e') if ctrl => self.cursor = self.len(),
             KeyCode::Backspace => self.remove(self.cursor.saturating_sub(1), self.cursor),
+            KeyCode::Char('h') if ctrl => self.remove(self.cursor.saturating_sub(1), self.cursor),
             KeyCode::Delete => self.remove(self.cursor, self.cursor + 1),
             KeyCode::Char('u') if ctrl => self.remove(0, self.cursor),
             KeyCode::Char('k') if ctrl => self.remove(self.cursor, self.len()),

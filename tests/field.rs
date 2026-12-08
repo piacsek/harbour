@@ -316,6 +316,36 @@ fn another_alt_key_types_nothing() {
     assert_eq!(field.text(), "acme");
 }
 
+#[test]
+fn ctrl_h_takes_the_grapheme_before_the_cursor() {
+    let mut field = Field::new("acme", 512);
+
+    ctrl(&mut field, 'h');
+
+    assert_eq!(field.text(), "acm");
+    assert_eq!(field.cursor(), 3);
+}
+
+#[test]
+fn inserted_text_is_cut_by_whole_graphemes() {
+    let mut field = Field::new("acm", 4);
+
+    field.insert("e\u{301}");
+
+    assert_eq!(field.text(), "acm");
+}
+
+#[test]
+fn an_insert_that_merges_with_a_cluster_leaves_the_cursor_after_it() {
+    let mut field = Field::new("\u{1f1ef}\u{1f1f5}", 512);
+    press(&mut field, KeyCode::Home);
+
+    field.insert("\u{1f1fa}");
+
+    assert_eq!(field.text(), "\u{1f1fa}\u{1f1ef}\u{1f1f5}");
+    assert_eq!(field.cursor(), 1);
+}
+
 fn press(field: &mut Field, code: KeyCode) {
     field.key(KeyEvent::new(code, KeyModifiers::NONE));
 }
