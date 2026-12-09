@@ -1,14 +1,31 @@
+use std::cell::Cell;
+
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::logging::Input;
 use super::remember::Resumed;
 use super::{App, Entry, Question};
 use crate::editor::{Changes, Editor};
+use crate::field::Field;
 use crate::keymap::{Action, typed};
 use crate::keys::{self, Keyboard};
 use crate::session::Session;
 
 const HELP_QUERY_MOST: usize = 64;
+
+pub(super) struct HelpQuery {
+    pub(super) field: Field,
+    pub(super) first: Cell<usize>,
+}
+
+impl HelpQuery {
+    pub(super) fn new() -> Self {
+        Self {
+            field: Field::new("", HELP_QUERY_MOST),
+            first: Cell::new(0),
+        }
+    }
+}
 
 impl App {
     pub fn key(&mut self, key: KeyEvent) {
@@ -137,23 +154,14 @@ impl App {
         let Some(query) = &mut self.helping else {
             return false;
         };
+        let empty = query.field.text().is_empty();
         match key.code {
-            KeyCode::Esc if !query.is_empty() => query.clear(),
-            KeyCode::Backspace => {
-                query.pop();
-            }
-            KeyCode::Char('h') if key.modifiers == KeyModifiers::CONTROL => {
-                query.pop();
-            }
-            KeyCode::Char(_) if closing && query.is_empty() => {
+            KeyCode::Esc if !empty => query.field.clear(),
+            KeyCode::Char(_) if closing && empty => {
                 self.helping = None;
                 return true;
             }
-            KeyCode::Char(c) if typing => {
-                if query.chars().count() < HELP_QUERY_MOST {
-                    query.push(typed(key, c));
-                }
-            }
+            _ if query.field.edit(key) => {}
             _ => return false,
         }
         self.log_unforwarded();

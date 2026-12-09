@@ -143,27 +143,70 @@ fn no_mark_shows_nothing() {
 
 #[test]
 fn typing_shows_the_filter_then_its_keys_dimmed() {
-    let shown = typing("acme", 40);
+    let (shown, at, first) = typing("acme", 4, 0, 40);
 
     assert_eq!(text(&shown), "/acme · ⏎ keep · Esc clear");
     assert_eq!(shown.spans[0].style.add_modifier, Modifier::empty());
     assert_eq!(shown.spans[1].style.add_modifier, Modifier::DIM);
+    assert_eq!(at, 5);
+    assert_eq!(first, 0);
+}
+
+#[test]
+fn the_cursor_inside_the_filter_sits_on_its_character() {
+    let (_, at, _) = typing("acme", 2, 0, 40);
+
+    assert_eq!(at, 3);
 }
 
 #[test]
 fn narrow_typing_drops_the_keys_first() {
-    assert_eq!(text(&typing("acme", 20)), "/acme · ⏎ keep");
-    assert_eq!(text(&typing("acme", 10)), "/acme");
+    let (shown, _, _) = typing("acme", 4, 0, 20);
+
+    assert_eq!(text(&shown), "/acme · ⏎ keep");
 }
 
 #[test]
-fn a_filter_wider_than_the_room_is_cut_from_its_start() {
-    assert_eq!(text(&typing("acme-infrastructure", 10)), "/…tructure");
+fn without_room_for_a_key_the_whole_filter_shows_with_the_cursor_after_it() {
+    let (shown, at, _) = typing("acme", 4, 0, 10);
+
+    assert_eq!(text(&shown), "/acme");
+    assert_eq!(at, 5);
+}
+
+#[test]
+fn a_filter_wider_than_the_room_keeps_its_end_and_a_column_for_the_cursor() {
+    let (shown, at, first) = typing("acme-infrastructure", 19, 0, 10);
+
+    assert_eq!(text(&shown), "/…ructure");
+    assert_eq!(at, 9);
+    assert_eq!(first, 12);
+}
+
+#[test]
+fn a_cut_filter_keeps_its_view_while_the_cursor_moves_inside_it() {
+    let (shown, at, first) = typing("acme-infrastructure", 14, 12, 10);
+
+    assert_eq!(text(&shown), "/…ructure");
+    assert_eq!(at, 4);
+    assert_eq!(first, 12);
 }
 
 #[test]
 fn a_cjk_filter_is_cut_between_wide_characters() {
-    assert_eq!(text(&typing("测试修正", 6)), "/…修正");
+    let (shown, at, first) = typing("测试修正", 4, 0, 6);
+
+    assert_eq!(text(&shown), "/…正");
+    assert_eq!(at, 4);
+    assert_eq!(first, 3);
+}
+
+#[test]
+fn at_one_column_the_cursor_stays_on_the_line() {
+    let (shown, at, _) = typing("acme", 4, 0, 1);
+
+    assert_eq!(text(&shown), "/");
+    assert_eq!(at, 0);
 }
 
 #[test]

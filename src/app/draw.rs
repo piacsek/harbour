@@ -2,11 +2,12 @@ use std::time::Instant;
 
 use portable_pty::ExitStatus;
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Rect};
+use ratatui::layout::{Constraint, Position, Rect};
 use ratatui::style::{Color, Modifier, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph, Wrap};
 
+use super::key::HelpQuery;
 use super::{App, FOCUSED_BORDER, HINT, Question, UNFOCUSED_BORDER, remember, user_home};
 use crate::agent::Agent;
 use crate::card::{self, Card, Ended};
@@ -315,8 +316,7 @@ impl App {
             cursor = (None, 0);
         }
         if let Some(query) = &self.helping {
-            self.draw_help(frame, query);
-            cursor = (None, 0);
+            cursor = (self.draw_help(frame, query), 0);
         }
         if self.draw_changelog(frame) {
             cursor = (None, 0);
@@ -376,7 +376,8 @@ impl App {
         ]))
     }
 
-    fn draw_help(&self, frame: &mut Frame, query: &str) {
+    fn draw_help(&self, frame: &mut Frame, search: &HelpQuery) -> Option<Position> {
+        let query = search.field.text();
         let area = frame.area();
         let whole = help::lines(&self.keymap, self.accent, usize::from(area.width));
         let width = help::width(&whole);
@@ -403,10 +404,13 @@ impl App {
         );
         let inner = usize::from(shown.width.saturating_sub(2));
         let prefix = help::prefix_title(&self.keymap, self.accent);
-        let footer = if query.is_empty() {
-            help::footer(&self.keymap)
+        let (footer, at) = if query.is_empty() {
+            (help::footer(&self.keymap), None)
         } else {
-            help::search_footer(query, inner)
+            let (footer, at, first) =
+                help::search_footer(query, search.field.cursor(), search.first.get(), inner);
+            search.first.set(first);
+            (footer, Some(at))
         };
         let mut block = Block::bordered()
             .border_type(BorderType::Rounded)
@@ -414,11 +418,20 @@ impl App {
         if help::TITLE.len() + 1 + prefix.width() <= inner {
             block = block.title(prefix.right_aligned());
         }
-        if footer.width() <= inner {
+        let fits = footer.width() <= inner;
+        let cursor = at.filter(|_| fits).map(|at| {
+            let start = shown.x + 1 + u16::try_from(inner - footer.width()).unwrap_or(0);
+            Position::new(
+                start + u16::try_from(at).unwrap_or(0),
+                shown.bottom().saturating_sub(1),
+            )
+        });
+        if fits {
             block = block.title_bottom(footer.right_aligned());
         }
         frame.render_widget(Clear, shown);
         frame.render_widget(Paragraph::new(lines).block(block), shown);
+        cursor
     }
 }
 

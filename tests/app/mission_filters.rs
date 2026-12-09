@@ -3,6 +3,7 @@ use std::fs;
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::mission::{Marks, marks, nothing, typing};
 use harbour::state::State;
+use ratatui::layout::Position;
 use ratatui::style::Color;
 use ratatui::text::Line;
 
@@ -103,7 +104,7 @@ fn typing_a_filter_after_a_failure_shows_the_typing_line() {
 
     let shown = screen.draw();
     let last = shown.lines().last().unwrap_or_default();
-    assert!(last.contains(&text(&typing("api", 120))), "{shown}");
+    assert!(last.contains(&typed_line("api")), "{shown}");
 }
 
 #[test]
@@ -117,7 +118,7 @@ fn a_failure_while_typing_the_filter_leaves_the_typing_line() {
 
     let shown = screen.draw();
     let last = shown.lines().last().unwrap_or_default();
-    assert!(last.contains(&text(&typing("ap", 120))), "{shown}");
+    assert!(last.contains(&typed_line("ap")), "{shown}");
 }
 
 #[test]
@@ -130,7 +131,7 @@ fn ctrl_h_takes_the_last_character_of_the_filter_as_backspace_does() {
     screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
 
     let shown = screen.draw();
-    assert!(shown.contains(&text(&typing("home 3", 120))), "{shown}");
+    assert!(shown.contains(&typed_line("home 3")), "{shown}");
 }
 
 #[test]
@@ -184,7 +185,7 @@ fn while_typing_the_last_row_shows_the_filter_and_grid_keys_reach_it() {
 
     let shown = screen.draw();
     let last = shown.lines().last().unwrap_or_default();
-    assert!(last.contains(&text(&typing("ws1", 120))), "{shown}");
+    assert!(last.contains(&typed_line("ws1")), "{shown}");
     assert!(!shown.contains(&mission_footer()), "{shown}");
     let top = shown.lines().next().unwrap_or_default();
     assert!(!top.contains(&mark(waiting())), "{shown}");
@@ -200,7 +201,7 @@ fn backspace_takes_the_last_character_of_the_filter() {
     screen.key(KeyCode::Backspace, KeyModifiers::NONE);
 
     let shown = screen.draw();
-    assert!(shown.contains(&text(&typing("home 3", 120))), "{shown}");
+    assert!(shown.contains(&typed_line("home 3")), "{shown}");
     assert!(shown.contains("acme agent 3"), "{shown}");
 }
 
@@ -311,6 +312,85 @@ fn the_filter_combines_with_w() {
     assert!(!shown.contains("acme agent 2"), "{shown}");
 }
 
+#[test]
+fn a_letter_goes_in_at_the_cursor_of_the_filter() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+    screen.type_text("/home3");
+
+    screen.key(KeyCode::Left, KeyModifiers::NONE);
+    screen.press(' ');
+
+    let shown = screen.draw();
+    assert!(shown.contains(&typed_line("home 3")), "{shown}");
+}
+
+#[test]
+fn ctrl_w_takes_the_last_word_off_the_filter() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+    screen.type_text("/acme home");
+
+    screen.key(KeyCode::Char('w'), KeyModifiers::CONTROL);
+
+    let shown = screen.draw();
+    assert!(shown.contains(&typed_line("acme ")), "{shown}");
+}
+
+#[test]
+fn the_terminal_cursor_sits_after_the_filter() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+
+    screen.type_text("/home");
+
+    let shown = screen.draw();
+    assert_eq!(screen.cursor(), Some(after(&shown, "/home")));
+}
+
+#[test]
+fn the_terminal_cursor_follows_left_in_the_filter() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+    screen.type_text("/home");
+
+    screen.key(KeyCode::Left, KeyModifiers::NONE);
+
+    let shown = screen.draw();
+    assert_eq!(screen.cursor(), Some(after(&shown, "/hom")));
+}
+
+#[test]
+fn the_terminal_cursor_sits_after_the_filter_beside_the_waiting_mark() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = waiting_sessions(scratch.path(), 3);
+    wait(scratch.path(), 2);
+    mission(&mut screen);
+    screen.wait_for(&label(1, State::Blocked, "acme-home 2"));
+
+    screen.type_text("/home");
+
+    let shown = screen.draw();
+    assert_eq!(screen.cursor(), Some(after(&shown, "/home")));
+}
+
+#[test]
+fn enter_leaves_no_terminal_cursor_on_the_filter() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = sessions(scratch.path(), 3);
+    mission(&mut screen);
+    screen.type_text("/home");
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    screen.draw();
+    assert_eq!(screen.cursor(), None);
+}
+
 fn mark(shown: Marks) -> String {
     text(&marks(&Line::default(), &shown, Color::Cyan, 120))
 }
@@ -327,4 +407,15 @@ fn query(query: &str) -> Marks<'_> {
         query,
         ..Marks::default()
     }
+}
+
+fn typed_line(query: &str) -> String {
+    text(&typing(query, usize::MAX, 0, 120).0)
+}
+
+fn after(shown: &str, typed: &str) -> Position {
+    let row = shown.lines().count() - 1;
+    let line = shown.lines().nth(row).unwrap();
+    let x = line[..line.rfind(typed).unwrap()].chars().count() + typed.chars().count();
+    Position::new(u16::try_from(x).unwrap(), u16::try_from(row).unwrap())
 }

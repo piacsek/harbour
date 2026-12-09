@@ -5,10 +5,12 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::BorderType;
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::card::{Ended, exited};
 use crate::facts::Colors;
 use crate::keymap::{Action, Keymap};
+use crate::rename::scrolled;
 use crate::state::{Counts, State, named_title};
 use crate::text::{columns, fit};
 use crate::zoom::{Headline, info};
@@ -251,9 +253,15 @@ pub fn matches(query: &str, headline: &Headline) -> bool {
         || headline.repository.to_lowercase().contains(&query)
 }
 
-pub fn typing(query: &str, room: usize) -> Line<'static> {
+pub fn typing(
+    query: &str,
+    cursor: usize,
+    first: usize,
+    room: usize,
+) -> (Line<'static>, usize, usize) {
     let typed = format!("/{query}");
-    let shown = (0..=TYPING.len()).rev().find_map(|kept| {
+    let before: String = query.graphemes(true).take(cursor).collect();
+    let shown = (1..=TYPING.len()).rev().find_map(|kept| {
         let hints: String = TYPING[..kept]
             .iter()
             .map(|hint| format!(" · {hint}"))
@@ -261,9 +269,20 @@ pub fn typing(query: &str, room: usize) -> Line<'static> {
         (columns(&typed) + columns(&hints) <= room).then_some(hints)
     });
     let Some(hints) = shown else {
-        return Line::from(format!("/{}", cut_start(query, room.saturating_sub(1))));
+        let (shown, at, first) = scrolled(
+            query,
+            before.graphemes(true).count(),
+            first,
+            room.saturating_sub(1),
+        );
+        let at = (1 + at).min(room.saturating_sub(1));
+        return (Line::from(format!("/{shown}")), at, first);
     };
-    Line::from(vec![Span::from(typed), Span::styled(hints, Modifier::DIM)])
+    (
+        Line::from(vec![Span::from(typed), Span::styled(hints, Modifier::DIM)]),
+        1 + columns(&before),
+        0,
+    )
 }
 
 fn cut_start(text: &str, room: usize) -> String {

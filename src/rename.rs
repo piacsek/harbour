@@ -18,7 +18,7 @@ pub fn line(
     (label, shown, columns(label) + at, offset)
 }
 
-fn scrolled(text: &str, cursor: usize, offset: usize, room: usize) -> (String, usize, usize) {
+pub fn scrolled(text: &str, cursor: usize, offset: usize, room: usize) -> (String, usize, usize) {
     let graphemes: Vec<&str> = text.graphemes(true).collect();
     let cursor = cursor.min(graphemes.len());
     let before = |at: usize| columns(&graphemes[..at].concat());

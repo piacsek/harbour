@@ -338,7 +338,7 @@ fn the_query_shows_in_the_bottom_border() {
     let shown = screen.draw();
     let bottom = shown.lines().find(|line| line.contains('╰')).unwrap();
     assert!(
-        bottom.contains(&text(&help::search_footer("zoom", WIDE))),
+        bottom.contains(&text(&search_footer("zoom", WIDE))),
         "{shown}"
     );
 }
@@ -351,10 +351,7 @@ fn a_letter_typed_in_the_help_starts_no_session() {
     screen.press('n');
 
     let shown = screen.draw();
-    assert!(
-        shown.contains(&text(&help::search_footer("n", WIDE))),
-        "{shown}"
-    );
+    assert!(shown.contains(&text(&search_footer("n", WIDE))), "{shown}");
     assert!(!shown.contains(&format!("{} 1", directory())), "{shown}");
 }
 
@@ -380,7 +377,7 @@ fn backspace_takes_the_last_character_off_the_query() {
 
     let shown = screen.draw();
     assert!(
-        shown.contains(&text(&help::search_footer("zoom", WIDE))),
+        shown.contains(&text(&search_footer("zoom", WIDE))),
         "{shown}"
     );
 }
@@ -432,7 +429,7 @@ fn question_mark_with_a_query_is_typed() {
 
     let shown = screen.draw();
     assert!(
-        shown.contains(&text(&help::search_footer("zoom?", WIDE))),
+        shown.contains(&text(&search_footer("zoom?", WIDE))),
         "{shown}"
     );
 }
@@ -459,7 +456,7 @@ fn a_rebound_help_key_is_typed_once_a_query_is_there() {
 
     let shown = screen.draw();
     assert!(
-        shown.contains(&text(&help::search_footer("zoomH", WIDE))),
+        shown.contains(&text(&search_footer("zoomH", WIDE))),
         "{shown}"
     );
 }
@@ -501,7 +498,7 @@ fn ctrl_h_takes_the_last_character_off_the_query() {
 
     let shown = screen.draw();
     assert!(
-        shown.contains(&text(&help::search_footer("zoom", WIDE))),
+        shown.contains(&text(&search_footer("zoom", WIDE))),
         "{shown}"
     );
 }
@@ -557,7 +554,7 @@ fn the_footer_keeps_the_end_of_a_query_too_long_for_the_box() {
 
     let shown = screen.draw();
     let bottom = shown.lines().find(|line| line.contains('╰')).unwrap();
-    let footer = text(&help::search_footer("zoomzoomzoom", inside(&shown)));
+    let footer = text(&search_footer("zoomzoomzoom", inside(&shown)));
     assert!(bottom.contains(footer.trim()), "{shown}");
 }
 
@@ -570,7 +567,7 @@ fn the_query_stops_growing_at_64_characters() {
     screen.press('b');
 
     let shown = screen.draw();
-    let footer = text(&help::search_footer(&"a".repeat(64), inside(&shown)));
+    let footer = text(&search_footer(&"a".repeat(64), inside(&shown)));
     assert!(shown.contains(footer.trim()), "{shown}");
 }
 
@@ -669,4 +666,8 @@ fn glyph_at(shown: &str, text: &str) -> (u16, u16) {
         .unwrap();
     let x = line[..line.find(text).unwrap()].chars().count();
     (u16::try_from(x).unwrap(), u16::try_from(y).unwrap())
+}
+
+fn search_footer(query: &str, room: usize) -> ratatui::text::Line<'static> {
+    help::search_footer(query, usize::MAX, 0, room).0
 }
