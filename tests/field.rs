@@ -364,6 +364,102 @@ fn an_alt_key_works_in_capitals() {
     assert_eq!(field.cursor(), 5);
 }
 
+#[test]
+fn edit_takes_a_move_that_goes_nowhere() {
+    let mut field = Field::new("", 512);
+
+    let taken = field.edit(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
+
+    assert!(taken);
+}
+
+#[test]
+fn edit_takes_a_letter_past_the_longest_without_adding_it() {
+    let mut field = Field::new("acme", 4);
+
+    let taken = field.edit(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+
+    assert!(taken);
+    assert_eq!(field.text(), "acme");
+}
+
+#[test]
+fn edit_takes_a_word_delete() {
+    let mut field = Field::new("acme login", 512);
+
+    let taken = field.edit(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::CONTROL));
+
+    assert!(taken);
+    assert_eq!(field.text(), "acme ");
+}
+
+#[test]
+fn edit_leaves_enter() {
+    let mut field = Field::new("acme", 512);
+
+    let taken = field.edit(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+    assert!(!taken);
+}
+
+#[test]
+fn edit_leaves_up() {
+    let mut field = Field::new("acme", 512);
+
+    let taken = field.edit(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+
+    assert!(!taken);
+}
+
+#[test]
+fn edit_leaves_esc() {
+    let mut field = Field::new("acme", 512);
+
+    let taken = field.edit(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+    assert!(!taken);
+}
+
+#[test]
+fn edit_leaves_a_ctrl_key_it_does_not_know() {
+    let mut field = Field::new("acme", 512);
+
+    let taken = field.edit(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL));
+
+    assert!(!taken);
+    assert_eq!(field.text(), "acme");
+}
+
+#[test]
+fn edit_leaves_a_meta_key() {
+    let mut field = Field::new("acme", 512);
+
+    let taken = field.edit(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::META));
+
+    assert!(!taken);
+    assert_eq!(field.text(), "acme");
+}
+
+#[test]
+fn clear_empties_the_field_and_puts_the_cursor_at_the_start() {
+    let mut field = Field::new("acme login", 512);
+
+    field.clear();
+
+    assert_eq!(field.text(), "");
+    assert_eq!(field.cursor(), 0);
+}
+
+#[test]
+fn a_cleared_field_keeps_its_longest() {
+    let mut field = Field::new("acme", 4);
+    field.clear();
+
+    field.insert("acme login");
+
+    assert_eq!(field.text(), "acme");
+}
+
 fn press(field: &mut Field, code: KeyCode) {
     field.key(KeyEvent::new(code, KeyModifiers::NONE));
 }

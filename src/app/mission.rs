@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::time::{Instant, SystemTime};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -12,6 +13,7 @@ use super::previous::Card;
 use super::{App, remember};
 use crate::agent::Agent;
 use crate::card::Ended;
+use crate::field::Field;
 use crate::keymap::Action;
 use crate::keys;
 use crate::mission::{
@@ -23,11 +25,22 @@ use crate::text::fit;
 
 const QUERY_MOST: usize = 64;
 
-#[derive(Default)]
 pub(super) struct Filter {
     waiting: bool,
-    query: String,
+    query: Field,
+    first: Cell<usize>,
     typing: bool,
+}
+
+impl Default for Filter {
+    fn default() -> Self {
+        Self {
+            waiting: false,
+            query: Field::new("", QUERY_MOST),
+            first: Cell::new(0),
+            typing: false,
+        }
+    }
 }
 
 impl App {
@@ -76,35 +89,23 @@ impl App {
             .into_iter()
             .filter(|index| !filter.waiting || waits[*index].is_some())
             .filter(|index| {
-                filter.query.is_empty()
+                filter.query.text().is_empty()
                     || self
                         .headline_of(*index)
-                        .is_some_and(|headline| matches(&filter.query, &headline))
+                        .is_some_and(|headline| matches(filter.query.text(), &headline))
             })
             .collect()
     }
 
     fn filter_key(&mut self, key: KeyEvent) {
         let filter = &mut self.mission_filter;
-        let typed = !key
-            .modifiers
-            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
         match key.code {
             KeyCode::Esc => {
                 filter.query.clear();
                 filter.typing = false;
             }
             KeyCode::Enter => filter.typing = false,
-            KeyCode::Backspace => {
-                filter.query.pop();
-            }
-            KeyCode::Char('h') if key.modifiers == KeyModifiers::CONTROL => {
-                filter.query.pop();
-            }
-            KeyCode::Char(c) if typed && filter.query.chars().count() < QUERY_MOST => {
-                filter.query.push(c);
-            }
-            _ => {}
+            _ => filter.query.key(key),
         }
     }
 
@@ -279,7 +280,7 @@ impl App {
             return true;
         }
         match key.code {
-            KeyCode::Esc if !self.mission_filter.query.is_empty() => {
+            KeyCode::Esc if !self.mission_filter.query.text().is_empty() => {
                 self.mission_filter.query.clear();
             }
             KeyCode::Esc => self.mission = None,
@@ -310,7 +311,11 @@ impl App {
         true
     }
 
-    fn mission_bottom(&self, room: usize, hints: impl Fn(usize) -> Line<'static>) -> Line<'static> {
+    fn mission_bottom(
+        &self,
+        room: usize,
+        hints: impl FnOnce(usize) -> Line<'static>,
+    ) -> Line<'static> {
         if let Some(failed) = self.failed.as_ref().filter(|_| !self.mission_filter.typing) {
             return Line::from(fit(failed, room));
         }
@@ -344,7 +349,11 @@ impl App {
         let filter = &self.mission_filter;
         let shown_marks = Marks {
             waiting: filter.waiting,
-            query: if filter.typing { "" } else { &filter.query },
+            query: if filter.typing {
+                ""
+            } else {
+                filter.query.text()
+            },
             sidebar: self.mission_sidebar_order,
         };
         let mark = marks(&titled, &shown_marks, self.accent, room);
@@ -382,8 +391,32 @@ impl App {
             ..bottom
         };
         let bottom_room = usize::from(left.width);
+        let mut cursor = None;
         let bottom_line = if filter.typing {
-            self.mission_bottom(bottom_room, |room| typing(&filter.query, room))
+            let mut typed = (0, 0);
+            let line = self.mission_bottom(bottom_room, |room| {
+                let (line, at, first) = typing(
+                    filter.query.text(),
+                    filter.query.cursor(),
+                    filter.first.get(),
+                    room,
+                );
+                filter.first.set(first);
+                typed = (line.width(), at);
+                line
+            });
+            let (width, at) = typed;
+            let start = left
+                .width
+                .saturating_sub(u16::try_from(line.width()).unwrap_or(0))
+                / 2;
+            let marked = line.width().saturating_sub(width);
+            cursor = Some(Position::new(
+                (left.x + start + u16::try_from(marked + at).unwrap_or(0))
+                    .min(left.right().saturating_sub(1)),
+                left.y,
+            ));
+            line
         } else {
             self.mission_bottom(bottom_room, footer)
         };
@@ -394,7 +427,7 @@ impl App {
                 height: 1.min(grid.height),
                 ..grid
             };
-            frame.render_widget(nothing(&filter.query).centered(), middle);
+            frame.render_widget(nothing(filter.query.text()).centered(), middle);
         }
         frame.render_widget(paged.right_aligned(), bottom);
         let range = page(selected, shown.len());
@@ -415,7 +448,7 @@ impl App {
                 now,
             );
         }
-        Some((None, 0))
+        Some((cursor, 0))
     }
 
     fn draw_tile(

@@ -44,7 +44,16 @@ impl Field {
         self.cursor = self.text[..at + kept.len()].graphemes(true).count();
     }
 
+    pub fn clear(&mut self) {
+        self.text.clear();
+        self.cursor = 0;
+    }
+
     pub fn key(&mut self, key: KeyEvent) {
+        self.edit(key);
+    }
+
+    pub fn edit(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
         let code = match key.code {
@@ -72,8 +81,9 @@ impl Field {
             KeyCode::Char(c) if (key.modifiers - KeyModifiers::SHIFT).is_empty() => {
                 self.insert(typed(key, c).encode_utf8(&mut [0; 4]));
             }
-            _ => {}
+            _ => return false,
         }
+        true
     }
 
     fn remove(&mut self, from: usize, to: usize) {

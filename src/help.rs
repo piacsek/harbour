@@ -4,6 +4,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::footer;
 use crate::keymap::{Action, Keymap};
+use crate::rename;
 use crate::state;
 use crate::text;
 
@@ -184,36 +185,44 @@ pub fn found(keymap: &Keymap, accent: Color, room: usize, query: &str) -> Vec<Li
     }
 }
 
-pub fn search_footer(query: &str, room: usize) -> Line<'static> {
-    let query: String = query
-        .graphemes(true)
-        .map(|grapheme| match grapheme {
-            " " => grapheme.to_string(),
-            _ => text::clean(grapheme),
-        })
-        .collect();
-    let whole = format!(" / {query}\u{258f}  Esc clear \u{b7} Esc close ");
+pub fn search_footer(
+    query: &str,
+    cursor: usize,
+    first: usize,
+    room: usize,
+) -> (Line<'static>, usize, usize) {
+    let graphemes: Vec<&str> = query.graphemes(true).collect();
+    let cleaned = |graphemes: &[&str]| -> String {
+        graphemes
+            .iter()
+            .map(|grapheme| match *grapheme {
+                " " => (*grapheme).to_string(),
+                _ => text::clean(grapheme),
+            })
+            .collect()
+    };
+    let query = cleaned(&graphemes);
+    let before = cleaned(&graphemes[..cursor.min(graphemes.len())]);
+    let lead = " / ";
+    let whole = format!("{lead}{query}  Esc clear \u{b7} Esc close ");
     if text::columns(&whole) <= room {
-        return Line::from(whole);
+        return (
+            Line::from(whole),
+            text::columns(lead) + text::columns(&before),
+            0,
+        );
     }
-    let around = text::columns(" / \u{258f} ");
-    Line::from(format!(
-        " / {}\u{258f} ",
-        tail(&query, room.saturating_sub(around))
-    ))
-}
-
-fn tail(query: &str, room: usize) -> String {
-    let mut kept: Vec<&str> = Vec::new();
-    for grapheme in query.graphemes(true).rev() {
-        if text::columns(grapheme) + kept.iter().map(|each| text::columns(each)).sum::<usize>()
-            > room
-        {
-            break;
-        }
-        kept.push(grapheme);
-    }
-    kept.into_iter().rev().collect()
+    let (shown, at, first) = rename::scrolled(
+        &query,
+        before.graphemes(true).count(),
+        first,
+        room.saturating_sub(text::columns(lead) + 1),
+    );
+    (
+        Line::from(format!("{lead}{shown} ")),
+        text::columns(lead) + at,
+        first,
+    )
 }
 
 fn holds(row: &Row, word: &str) -> bool {

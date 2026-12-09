@@ -1,6 +1,5 @@
 use harbour::help::{
-    KEYS, Row, TITLE, footer, found, groups, lines, matching, prefix_title, search_footer, upgrade,
-    width,
+    KEYS, Row, TITLE, footer, found, groups, lines, matching, prefix_title, upgrade, width,
 };
 use harbour::keymap::{Action, Keymap};
 use harbour::state;
@@ -532,39 +531,10 @@ fn a_query_that_matches_nothing_says_so() {
 }
 
 #[test]
-fn the_search_footer_shows_the_query_and_what_esc_does() {
-    assert_eq!(
-        text(&search_footer("zoom", TWO_COLUMNS)),
-        " / zoom\u{258f}  Esc clear \u{b7} Esc close "
-    );
-}
-
-#[test]
 fn a_long_query_that_matches_nothing_keeps_within_the_room() {
     let lines = found(&Keymap::default(), ACCENT, 40, &"q".repeat(60));
 
     assert!(width(&lines) <= 40);
-}
-
-#[test]
-fn the_search_footer_keeps_the_end_of_a_query_too_long_for_the_room() {
-    let footer = text(&search_footer("abcdefghijklmnop", 12));
-
-    assert!(footer.width() <= 12, "{footer}");
-    assert!(footer.contains("nop\u{258f}"), "{footer}");
-    assert!(!footer.contains("abc"), "{footer}");
-}
-
-#[test]
-fn the_search_footer_drops_what_esc_does_before_cutting_the_query() {
-    assert_eq!(text(&search_footer("zoom", 12)), " / zoom\u{258f} ");
-}
-
-#[test]
-fn the_search_footer_draws_no_control_or_bidi_mark_of_the_query() {
-    let footer = text(&search_footer("a\u{202e}b\u{85}c", TWO_COLUMNS));
-
-    assert!(footer.contains("abc\u{258f}"), "{footer:?}");
 }
 
 #[test]

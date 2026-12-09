@@ -102,7 +102,7 @@ pub struct App {
     failed: Option<String>,
     asking: Option<Question>,
     closing: bool,
-    helping: Option<String>,
+    helping: Option<key::HelpQuery>,
     changelog: String,
     reading: Option<changelog::Reading>,
     quitting: bool,
