@@ -50,6 +50,7 @@ mod piped;
 mod prefix;
 mod previous;
 mod real_neovim;
+mod recent_directories;
 mod reconciling;
 mod refusing;
 mod remembering;

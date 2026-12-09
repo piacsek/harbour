@@ -14,13 +14,15 @@ use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
 
 use super::{App, draw, refusal, user_home};
 use crate::agent::Agent;
-use crate::new_session::{self, Checkout, Form};
+use crate::new_session::{self, Checkout, Form, Row};
 use crate::picker::Pick;
 use crate::text::columns;
 
 const WIDEST: u16 = 62;
 const TALLEST: u16 = 10;
 const LONGEST_FILE: usize = 64;
+const KEPT: usize = 3;
+const DIRECTORIES: &str = "directories";
 
 pub(super) struct NewSession {
     agents: Vec<(Agent, Vec<String>)>,
@@ -28,6 +30,7 @@ pub(super) struct NewSession {
     picking: Option<Agent>,
     last_directory: Option<PathBuf>,
     last_agent: Option<Agent>,
+    recent: Vec<PathBuf>,
     place: Option<PathBuf>,
     git: Vec<String>,
     reading: Option<(PathBuf, Arc<OnceLock<Checkout>>)>,
@@ -35,8 +38,9 @@ pub(super) struct NewSession {
 
 struct Open {
     directory: Option<PathBuf>,
+    recent: Vec<PathBuf>,
     chosen: usize,
-    on_agents: bool,
+    focused: Row,
     checkout: Arc<OnceLock<Checkout>>,
 }
 
@@ -48,6 +52,7 @@ impl NewSession {
             picking: None,
             last_directory: None,
             last_agent: None,
+            recent: Vec::new(),
             place: None,
             git: vec!["git".to_string()],
             reading: None,
@@ -70,6 +75,10 @@ impl App {
 
     pub fn with_agent_place(mut self, place: Option<PathBuf>) -> App {
         self.new_session.last_agent = place.as_deref().and_then(last_agent);
+        self.new_session.recent = place
+            .as_deref()
+            .map(|place| recent_directories(&place.with_file_name(DIRECTORIES)))
+            .unwrap_or_default();
         self.new_session.place = place;
         self
     }
@@ -110,7 +119,7 @@ impl App {
             self.pick_or_start(agents[0].0);
             return;
         }
-        if box_size(self.screen).is_none() {
+        if box_size(self.screen, 0).is_none() {
             return;
         }
         let wanted = self.new_session.last_agent.unwrap_or(Agent::ClaudeCode);
@@ -132,11 +141,19 @@ impl App {
             Some(directory) => self.checkout_of(directory),
             None => Arc::new(OnceLock::new()),
         };
+        let recent = self
+            .new_session
+            .recent
+            .iter()
+            .filter(|recent| Some(*recent) != directory.as_ref() && recent.is_dir())
+            .cloned()
+            .collect();
         self.failed = None;
         self.new_session.open = Some(Open {
             directory,
+            recent,
             chosen,
-            on_agents: false,
+            focused: Row::Directory,
             checkout,
         });
     }
@@ -165,18 +182,24 @@ impl App {
         if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
             return true;
         }
+        let shown = shown(open.recent.len(), self.screen);
+        let focused = visible(open.focused, shown);
         match key.code {
             KeyCode::Esc => self.new_session.open = None,
             KeyCode::Enter => self.start_chosen(),
-            KeyCode::Char('j') | KeyCode::Down | KeyCode::Tab => open.on_agents = true,
-            KeyCode::Char('k') | KeyCode::Up | KeyCode::BackTab => open.on_agents = false,
-            KeyCode::Char('h') | KeyCode::Left if open.on_agents => {
+            KeyCode::Char('j') | KeyCode::Down | KeyCode::Tab => {
+                open.focused = below(focused, shown);
+            }
+            KeyCode::Char('k') | KeyCode::Up | KeyCode::BackTab => {
+                open.focused = above(focused, shown);
+            }
+            KeyCode::Char('h') | KeyCode::Left if focused == Row::Agents => {
                 open.chosen = open.chosen.saturating_sub(1);
             }
-            KeyCode::Char('l') | KeyCode::Right if open.on_agents => {
+            KeyCode::Char('l') | KeyCode::Right if focused == Row::Agents => {
                 open.chosen = (open.chosen + 1).min(last);
             }
-            KeyCode::Char('l') | KeyCode::Right => {
+            KeyCode::Char('l') | KeyCode::Right if focused == Row::Directory => {
                 let agent = self.new_session.agents[open.chosen].0;
                 let before = self.started;
                 self.pick_or_start(agent);
@@ -193,7 +216,12 @@ impl App {
         let Some(open) = &self.new_session.open else {
             return;
         };
-        let Some(directory) = open.directory.clone() else {
+        let shown = shown(open.recent.len(), self.screen);
+        let chosen = match visible(open.focused, shown) {
+            Row::Recent(index) => open.recent.get(index),
+            Row::Directory | Row::Agents => open.directory.as_ref(),
+        };
+        let Some(directory) = chosen.cloned() else {
             return;
         };
         let agent = self.new_session.agents[open.chosen].0;
@@ -253,6 +281,16 @@ impl App {
 
     pub(super) fn started_in(&mut self, directory: &Path) {
         self.new_session.last_directory = Some(directory.to_path_buf());
+        if !keepable(directory) {
+            return;
+        }
+        let recent = &mut self.new_session.recent;
+        recent.retain(|recent| recent != directory);
+        recent.insert(0, directory.to_path_buf());
+        recent.truncate(KEPT);
+        if let Some(place) = &self.new_session.place {
+            keep_directories(&place.with_file_name(DIRECTORIES), recent);
+        }
     }
 
     fn start_new(&mut self, agent: Agent, directory: &Path) {
@@ -277,7 +315,8 @@ impl App {
             return false;
         };
         let screen = frame.area();
-        let Some((width, height)) = box_size(screen) else {
+        let shown = shown(open.recent.len(), screen);
+        let Some((width, height)) = box_size(screen, shown) else {
             self.new_session.open = None;
             return false;
         };
@@ -303,13 +342,18 @@ impl App {
             .directory
             .as_deref()
             .map(|directory| new_session::label(directory, user_home().as_deref()));
+        let recent: Vec<String> = open.recent[..shown]
+            .iter()
+            .map(|directory| new_session::label(directory, user_home().as_deref()))
+            .collect();
         let checkout = open.checkout.get().cloned().unwrap_or(Checkout::Unknown);
         let form = Form {
             directory: label.as_deref(),
             checkout: &checkout,
             agents: &glyphs,
+            recent: &recent,
             chosen: open.chosen,
-            on_agents: open.on_agents,
+            focused: visible(open.focused, shown),
             folder: new_session::folder(self.nerd_font),
         };
         let lines = new_session::lines(&form, usize::from(inner.width), self.accent);
@@ -320,10 +364,38 @@ impl App {
     }
 }
 
-fn box_size(screen: Rect) -> Option<(u16, u16)> {
+fn box_size(screen: Rect, shown: usize) -> Option<(u16, u16)> {
     let width = WIDEST.min(screen.width.saturating_sub(4));
-    let height = TALLEST.min(screen.height);
+    let rows = u16::try_from(shown).unwrap_or(u16::MAX);
+    let height = TALLEST.saturating_add(rows).min(screen.height);
     (width >= 3 && height >= 3).then_some((width, height))
+}
+
+fn shown(recent: usize, screen: Rect) -> usize {
+    recent.min(usize::from(screen.height.saturating_sub(TALLEST)))
+}
+
+fn visible(focused: Row, shown: usize) -> Row {
+    match focused {
+        Row::Recent(index) if index >= shown => Row::Directory,
+        row => row,
+    }
+}
+
+fn below(focused: Row, shown: usize) -> Row {
+    match focused {
+        Row::Directory if shown > 0 => Row::Recent(0),
+        Row::Recent(index) if index + 1 < shown => Row::Recent(index + 1),
+        _ => Row::Agents,
+    }
+}
+
+fn above(focused: Row, shown: usize) -> Row {
+    match focused {
+        Row::Agents if shown > 0 => Row::Recent(shown - 1),
+        Row::Recent(index) if index > 0 => Row::Recent(index - 1),
+        _ => Row::Directory,
+    }
 }
 
 fn read_checkout(git: &[String], directory: &Path) -> Arc<OnceLock<Checkout>> {
@@ -363,8 +435,40 @@ fn last_agent(place: &Path) -> Option<Agent> {
 }
 
 fn keep_agent(place: &Path, agent: Agent) {
+    keep(place, format!("{}\n", agent.program()));
+}
+
+fn recent_directories(place: &Path) -> Vec<PathBuf> {
+    let Ok(text) = fs::read_to_string(place) else {
+        return Vec::new();
+    };
+    let directories: Vec<PathBuf> = text.lines().take(KEPT).map(PathBuf::from).collect();
+    if directories.iter().all(|directory| keepable(directory)) {
+        directories
+    } else {
+        Vec::new()
+    }
+}
+
+fn keepable(directory: &Path) -> bool {
+    directory.is_absolute()
+        && directory
+            .to_str()
+            .is_some_and(|text| !text.contains(['\n', '\r']))
+}
+
+fn keep_directories(place: &Path, directories: &[PathBuf]) {
+    let text: String = directories
+        .iter()
+        .filter_map(|directory| directory.to_str())
+        .map(|directory| format!("{directory}\n"))
+        .collect();
+    keep(place, text);
+}
+
+fn keep(place: &Path, text: String) {
     if let Some(folder) = place.parent() {
         let _ = DirBuilder::new().recursive(true).mode(0o700).create(folder);
     }
-    let _ = fs::write(place, format!("{}\n", agent.program()));
+    let _ = fs::write(place, text);
 }
