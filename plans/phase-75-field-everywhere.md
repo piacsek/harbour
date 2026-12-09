@@ -84,4 +84,23 @@ Phases 71 to 74, `scripts/sweep-report.sh`. No issue filed; each finding decline
 - Metrics: rounds 2, 3, 1, 3 and reviewer tokens 115k to 158k per round show no drift; 74's
   longer wall time follows its size.
 
+### What shipped
+
+- `Field::edit` (says whether it took a key) and `Field::clear` (`tests/field.rs`);
+  `rename::scrolled` public. The help query is a `HelpQuery` (`Field` and first shown grapheme);
+  Mission Control's `Filter::query` a `Field`.
+- `help::search_footer` and `mission::typing` take a cursor and a first grapheme and give back
+  the cursor's column and the new first grapheme; the help's `▏` gave way to the terminal cursor.
+  The footer tests moved to `tests/search_footer.rs`, since `tests/help.rs` sits near its cap.
+- Red runs: `tests/field.rs` failed to compile (no `edit`, `clear`); `tests/search_footer.rs` and
+  `tests/mission/filters.rs` failed to compile on the old signatures; `tests/app/help_editing.rs`
+  12 of 13 red (Left closed the help, no cursor), `tests/app/mission_filters.rs` 5 of 6 red. Green
+  on their first run, `an_empty_query_draws_no_terminal_cursor` and
+  `enter_leaves_no_terminal_cursor_on_the_filter` were made red by drawing a cursor in those
+  states, then restored.
+- `docs/keys-search.png` rerendered (no `▏`); its shot waits for `/ zoom  Esc clear`. `kind: feat`
+  fragment.
+
 ## Hurdles
+
+- `api-shape` `Field::key` returns nothing and the help must tell an editing key from one that closes it, while `src/app/rename.rs` was off limits; `edit` was added beside `key` → code
