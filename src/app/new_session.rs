@@ -24,6 +24,8 @@ const LONGEST_FILE: usize = 64;
 const KEPT: usize = 3;
 const DIRECTORIES: &str = "directories";
 
+type Exists = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
+
 pub(super) struct NewSession {
     agents: Vec<(Agent, Vec<String>)>,
     open: Option<Open>,
@@ -33,12 +35,13 @@ pub(super) struct NewSession {
     recent: Vec<PathBuf>,
     place: Option<PathBuf>,
     git: Vec<String>,
+    exists: Exists,
     reading: Option<(PathBuf, Arc<OnceLock<Checkout>>)>,
 }
 
 struct Open {
     directory: Option<PathBuf>,
-    recent: Vec<PathBuf>,
+    recent: Arc<OnceLock<Vec<PathBuf>>>,
     chosen: usize,
     focused: Row,
     checkout: Arc<OnceLock<Checkout>>,
@@ -55,6 +58,7 @@ impl NewSession {
             recent: Vec::new(),
             place: None,
             git: vec!["git".to_string()],
+            exists: Arc::new(Path::is_dir),
             reading: None,
         }
     }
@@ -85,6 +89,14 @@ impl App {
 
     pub fn with_notice(mut self, notice: Option<String>) -> App {
         self.failed = notice;
+        self
+    }
+
+    pub fn with_directory_check(
+        mut self,
+        exists: impl Fn(&Path) -> bool + Send + Sync + 'static,
+    ) -> App {
+        self.new_session.exists = Arc::new(exists);
         self
     }
 
@@ -141,13 +153,14 @@ impl App {
             Some(directory) => self.checkout_of(directory),
             None => Arc::new(OnceLock::new()),
         };
-        let recent = self
+        let candidates = self
             .new_session
             .recent
             .iter()
-            .filter(|recent| Some(*recent) != directory.as_ref() && recent.is_dir())
+            .filter(|recent| Some(*recent) != directory.as_ref())
             .cloned()
             .collect();
+        let recent = read_recent(&self.new_session.exists, candidates);
         self.failed = None;
         self.new_session.open = Some(Open {
             directory,
@@ -182,8 +195,8 @@ impl App {
         if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
             return true;
         }
-        let shown = shown(open.recent.len(), self.screen);
-        let focused = visible(open.focused, shown);
+        let shown = shown(recent_of(open).len(), self.screen);
+        let focused = open.focused;
         match key.code {
             KeyCode::Esc => self.new_session.open = None,
             KeyCode::Enter => self.start_chosen(),
@@ -216,9 +229,8 @@ impl App {
         let Some(open) = &self.new_session.open else {
             return;
         };
-        let shown = shown(open.recent.len(), self.screen);
-        let chosen = match visible(open.focused, shown) {
-            Row::Recent(index) => open.recent.get(index),
+        let chosen = match open.focused {
+            Row::Recent(index) => recent_of(open).get(index),
             Row::Directory | Row::Agents => open.directory.as_ref(),
         };
         let Some(directory) = chosen.cloned() else {
@@ -306,6 +318,9 @@ impl App {
     }
 
     pub(super) fn draw_new_session(&mut self, frame: &mut Frame) -> bool {
+        if let Some(open) = &mut self.new_session.open {
+            open.focused = visible(open.focused, shown(recent_of(open).len(), frame.area()));
+        }
         let Some(open) = self
             .new_session
             .open
@@ -315,7 +330,7 @@ impl App {
             return false;
         };
         let screen = frame.area();
-        let shown = shown(open.recent.len(), screen);
+        let shown = shown(recent_of(open).len(), screen);
         let Some((width, height)) = box_size(screen, shown) else {
             self.new_session.open = None;
             return false;
@@ -342,7 +357,7 @@ impl App {
             .directory
             .as_deref()
             .map(|directory| new_session::label(directory, user_home().as_deref()));
-        let recent: Vec<String> = open.recent[..shown]
+        let recent: Vec<String> = recent_of(open)[..shown]
             .iter()
             .map(|directory| new_session::label(directory, user_home().as_deref()))
             .collect();
@@ -353,7 +368,7 @@ impl App {
             agents: &glyphs,
             recent: &recent,
             chosen: open.chosen,
-            focused: visible(open.focused, shown),
+            focused: open.focused,
             folder: new_session::folder(self.nerd_font),
         };
         let lines = new_session::lines(&form, usize::from(inner.width), self.accent);
@@ -369,6 +384,25 @@ fn box_size(screen: Rect, shown: usize) -> Option<(u16, u16)> {
     let rows = u16::try_from(shown).unwrap_or(u16::MAX);
     let height = TALLEST.saturating_add(rows).min(screen.height);
     (width >= 3 && height >= 3).then_some((width, height))
+}
+
+fn read_recent(exists: &Exists, candidates: Vec<PathBuf>) -> Arc<OnceLock<Vec<PathBuf>>> {
+    let recent = Arc::new(OnceLock::new());
+    let answer = Arc::clone(&recent);
+    let exists = Arc::clone(exists);
+    thread::spawn(move || {
+        let _ = answer.set(
+            candidates
+                .into_iter()
+                .filter(|directory| exists(directory))
+                .collect(),
+        );
+    });
+    recent
+}
+
+fn recent_of(open: &Open) -> &[PathBuf] {
+    open.recent.get().map_or(&[], Vec::as_slice)
 }
 
 fn shown(recent: usize, screen: Rect) -> usize {

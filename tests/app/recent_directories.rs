@@ -1,11 +1,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::new_session;
 
 use crate::new_session::{both, line_with, mode, started};
-use crate::{directory, home, in_order, settled};
+use crate::{deadline, directory, home, in_order, settled};
 
 #[test]
 fn the_recent_directories_show_under_the_directory_most_recent_first() {
@@ -225,6 +227,49 @@ fn a_focused_recent_row_hidden_by_a_resize_leaves_enter_on_the_directory() {
         line_with(shown, "acme-docs").contains('❯')
     });
     screen.resize(120, 11);
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    let shown = screen.wait_for(&format!("{} 2", directory()));
+    assert!(!shown.contains("acme-docs 1"), "{shown}");
+}
+
+#[test]
+fn a_slow_directory_check_does_not_hold_the_window_up() {
+    let scratch = tempfile::tempdir().unwrap();
+    let web = made(scratch.path(), "acme-web");
+    let place = recent(scratch.path(), &[&web]);
+    let mut screen = started(both().with_agent_place(Some(place)).with_directory_check(
+        |directory: &Path| {
+            thread::sleep(5 * deadline());
+            directory.is_dir()
+        },
+    ));
+    let before = Instant::now();
+
+    screen.press('n');
+    let shown = screen.wait_for(new_session::TITLE);
+
+    assert!(before.elapsed() < deadline(), "{shown}");
+    assert!(!shown.contains("acme-web"), "{shown}");
+}
+
+#[test]
+fn a_focused_recent_row_hidden_by_a_resize_stays_unfocused_when_it_comes_back() {
+    let scratch = tempfile::tempdir().unwrap();
+    let web = made(scratch.path(), "acme-web");
+    let docs = made(scratch.path(), "acme-docs");
+    let place = recent(scratch.path(), &[&web, &docs]);
+    let mut screen = started(both().with_agent_place(Some(place)));
+    screen.press('n');
+    screen.wait_for(new_session::TITLE);
+    screen.press('j');
+    screen.press('j');
+    screen.wait_until("the second recent row focused", |shown| {
+        line_with(shown, "acme-docs").contains('❯')
+    });
+    screen.resize(120, 11);
+    screen.resize(120, 20);
 
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
 

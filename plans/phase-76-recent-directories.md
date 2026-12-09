@@ -29,9 +29,11 @@ starts the chosen agent there.
 - The list lives in memory too, so the demo (no state folder) shows its own recent directories
   in `docs/new-session.png`.
 - Which recent directories show is fixed when the window opens: the window's own directory and
-  any that is no longer a directory are left out. How many show follows the screen: the box
+  any that is no longer a directory are left out. The check runs on a thread of its own, as the
+  git read does, and the rows appear once it answers (review round 1). How many show follows the screen: the box
   grows by one row per recent directory while the screen's height beyond 10 holds it.
-- A focused recent row that a resize hides counts as the directory row.
+- A focused recent row that a resize hides moves the focus to the directory row, where it stays
+  when the row comes back (review round 1).
 - Enter on the agent row starts in the directory row's directory, as before.
 - The recent-directory tests are their own file, `tests/app/recent_directories.rs`, reusing the
   helpers of `tests/app/new_session.rs`, to stay under the 700-line cap.
@@ -50,7 +52,13 @@ starts the chosen agent there.
   one does nothing.
 - `directories` in the state folder keeps the last 3 start directories across restarts.
 - `docs/new-session.png` shows the demo's recent directories.
+- Review round 1: one must (the existence check ran on the UI thread, so a hung mount could
+  freeze harbour; now off-thread behind `App::with_directory_check`) and two nits (the fragment
+  promised 3 rows where 2 usually show; a resize that hid the focused row kept it for when the
+  row came back), all fixed in one commit. Declined: two instances overwriting each other's
+  `directories` file, as with `agent`, and pruning deleted directories from the file on read.
 
 ## Hurdles
 
 - `tooling` The new in-process tests pushed `tests/app/new_session.rs` past the 700-line cap; they moved to `tests/app/recent_directories.rs` → code
+- `review-loop` Round 1 found the recent directories' existence check on the UI thread, where a hung mount would freeze harbour → code
