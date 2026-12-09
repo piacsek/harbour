@@ -29,16 +29,6 @@ fn left_keeps_the_help_open() {
 }
 
 #[test]
-fn left_on_an_empty_query_keeps_the_help_open() {
-    let mut screen = opened("");
-
-    screen.key(KeyCode::Left, KeyModifiers::NONE);
-
-    let shown = screen.draw();
-    assert!(shown.contains(help::TITLE), "{shown}");
-}
-
-#[test]
 fn ctrl_w_takes_the_last_word_off_the_query() {
     let mut screen = opened("side swap");
 
@@ -158,6 +148,26 @@ fn a_cjk_query_puts_the_cursor_after_its_last_character() {
             u16::try_from(row).unwrap()
         ))
     );
+}
+
+#[test]
+fn ctrl_k_with_no_query_closes_the_help() {
+    let mut screen = opened("");
+
+    screen.key(KeyCode::Char('k'), KeyModifiers::CONTROL);
+
+    let shown = screen.draw();
+    assert!(!shown.contains(help::TITLE), "{shown}");
+}
+
+#[test]
+fn left_with_no_query_closes_the_help() {
+    let mut screen = opened("");
+
+    screen.key(KeyCode::Left, KeyModifiers::NONE);
+
+    let shown = screen.draw();
+    assert!(!shown.contains(help::TITLE), "{shown}");
 }
 
 fn opened(query: &str) -> Screen {

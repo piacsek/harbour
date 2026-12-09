@@ -155,13 +155,17 @@ impl App {
             return false;
         };
         let empty = query.field.text().is_empty();
+        let editing = !empty
+            || typing && matches!(key.code, KeyCode::Char(_))
+            || key.code == KeyCode::Backspace
+            || is_ctrl(key, 'h');
         match key.code {
             KeyCode::Esc if !empty => query.field.clear(),
             KeyCode::Char(_) if closing && empty => {
                 self.helping = None;
                 return true;
             }
-            _ if query.field.edit(key) => {}
+            _ if editing && query.field.edit(key) => {}
             _ => return false,
         }
         self.log_unforwarded();
