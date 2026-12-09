@@ -28,12 +28,20 @@ pub enum Checkout {
     Unreadable,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Row {
+    Directory,
+    Recent(usize),
+    Agents,
+}
+
 pub struct Form<'a> {
     pub directory: Option<&'a str>,
     pub checkout: &'a Checkout,
+    pub recent: &'a [String],
     pub agents: &'a [(Agent, &'a str)],
     pub chosen: usize,
-    pub on_agents: bool,
+    pub focused: Row,
     pub folder: &'a str,
 }
 
@@ -82,20 +90,43 @@ pub fn folder(nerd_font: bool) -> &'static str {
 
 pub fn lines(form: &Form, width: usize, accent: Color) -> Vec<Line<'static>> {
     let [top, tabs, bottom] = agent_rows(form, width, accent);
-    vec![
+    let mut lines = vec![
         Line::default(),
         directory_row(form, width, accent),
         checkout_row(form, width),
-        Line::default(),
-        top,
-        tabs,
-        bottom,
-        Line::default(),
-    ]
+    ];
+    lines.extend(form.recent.iter().enumerate().map(|(index, path)| {
+        recent_row(
+            form,
+            path,
+            form.focused == Row::Recent(index),
+            width,
+            accent,
+        )
+    }));
+    lines.extend([Line::default(), top, tabs, bottom, Line::default()]);
+    lines
+}
+
+fn recent_row(
+    form: &Form,
+    path: &str,
+    focused: bool,
+    width: usize,
+    accent: Color,
+) -> Line<'static> {
+    let marker = if focused { MARKER } else { " " };
+    let room = width.saturating_sub(INDENT.len() + MARGIN);
+    Line::from(vec![
+        Span::raw("  "),
+        Span::styled(marker, accent),
+        Span::raw(format!(" {} {}", form.folder, fit_end(path, room))),
+    ])
 }
 
 fn directory_row(form: &Form, width: usize, accent: Color) -> Line<'static> {
-    let marker = if form.on_agents { " " } else { MARKER };
+    let focused = form.focused == Row::Directory;
+    let marker = if focused { MARKER } else { " " };
     let mut spans = vec![
         Span::raw("  "),
         Span::styled(marker, accent),
@@ -106,7 +137,7 @@ fn directory_row(form: &Form, width: usize, accent: Color) -> Line<'static> {
         spans.push(Span::raw(NO_DIRECTORY).dim());
         return Line::from(spans);
     };
-    let hinted = !form.on_agents && width >= lead + NARROWEST_PATH + columns(PICK) + MARGIN + GAP;
+    let hinted = focused && width >= lead + NARROWEST_PATH + columns(PICK) + MARGIN + GAP;
     let room = if hinted {
         width - lead - columns(PICK) - MARGIN - GAP
     } else {
@@ -141,7 +172,8 @@ fn checkout_row(form: &Form, width: usize) -> Line<'static> {
 
 fn agent_rows(form: &Form, width: usize, accent: Color) -> [Line<'static>; 3] {
     let mut top = vec![Span::raw(INDENT)];
-    let mut tabs = if form.on_agents {
+    let on_agents = form.focused == Row::Agents;
+    let mut tabs = if on_agents {
         vec![
             Span::raw("  "),
             Span::styled(MARKER, accent),
@@ -175,7 +207,7 @@ fn agent_rows(form: &Form, width: usize, accent: Color) -> [Line<'static>; 3] {
         }
         used += inner + 2;
     }
-    if form.on_agents && width >= used + GAP + columns(SWITCH) + MARGIN {
+    if on_agents && width >= used + GAP + columns(SWITCH) + MARGIN {
         tabs.push(Span::raw(
             " ".repeat(width - MARGIN - columns(SWITCH) - used),
         ));

@@ -447,13 +447,13 @@ fn a_key_with_ctrl_held_does_nothing_in_the_window() {
     assert!(shown.contains(new_session::TITLE), "{shown}");
 }
 
-fn both() -> App {
+pub(crate) fn both() -> App {
     App::new(claude())
         .with_agents(vec![(Agent::ClaudeCode, claude()), (Agent::Codex, codex())])
         .with_git(script("exec sleep 600"))
 }
 
-fn started(app: App) -> Screen {
+pub(crate) fn started(app: App) -> Screen {
     let mut screen = Screen::of(app);
     screen.press('n');
     screen.wait_for(new_session::TITLE);
@@ -471,7 +471,7 @@ fn codex() -> Vec<String> {
     script("echo 'acme codex ready'; exec sleep 600")
 }
 
-fn line_with(shown: &str, text: &str) -> String {
+pub(crate) fn line_with(shown: &str, text: &str) -> String {
     shown
         .lines()
         .find(|line| line.contains(text))
@@ -488,7 +488,7 @@ fn below_path(shown: &str) -> String {
     lines[at + 1].to_string()
 }
 
-fn mode(folder: &Path) -> u32 {
+pub(crate) fn mode(folder: &Path) -> u32 {
     use std::os::unix::fs::PermissionsExt;
     fs::metadata(folder).unwrap().permissions().mode() & 0o777
 }

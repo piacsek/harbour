@@ -82,7 +82,8 @@ file under `plans/`; its time and tokens are a row of [`plans/metrics.md`](plans
 | 72 | [Typing in the help screen narrows it to matching actions](plans/phase-72-help-search.md) | [v0.60.0](https://github.com/piacsek/harbour/releases/tag/v0.60.0) |
 | 73 | [The sidebar says when a newer harbour release is out](plans/phase-73-update-notice.md) | [v0.61.0](https://github.com/piacsek/harbour/releases/tag/v0.61.0) |
 | 74 | [Starting a session asks where and with which agent in one small window](plans/phase-74-new-session.md) | [v0.63.0](https://github.com/piacsek/harbour/releases/tag/v0.63.0) |
-| 75 | [The help search and the Mission Control filter edit anywhere in what you typed](plans/phase-75-field-everywhere.md) | |
+| 75 | [The help search and the Mission Control filter edit anywhere in what you typed](plans/phase-75-field-everywhere.md) | [v0.64.0](https://github.com/piacsek/harbour/releases/tag/v0.64.0) |
+| 76 | [The new session window offers the directories you used recently](plans/phase-76-recent-directories.md) | |
 
 ## Backlog
 

@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use harbour::agent::Agent;
-use harbour::new_session::{self, Checkout, Form};
+use harbour::new_session::{self, Checkout, Form, Row};
 use ratatui::style::{Color, Modifier};
 use ratatui::text::Line;
 
@@ -303,9 +303,10 @@ fn with_icons_the_glyphs_given_show() {
     let iconed = Form {
         directory: Some("~/acme"),
         checkout: &Checkout::Unknown,
+        recent: &[],
         agents: &glyphs,
         chosen: 0,
-        on_agents: false,
+        focused: Row::Directory,
         folder: "F",
     };
 
@@ -325,6 +326,70 @@ fn without_icons_each_agent_and_the_folder_have_their_own_mark() {
 }
 
 #[test]
+fn the_recent_directories_sit_under_the_checkout_and_grow_the_rows() {
+    let checkout = clean();
+    let recent = ["~/acme/web".to_string(), "/srv/acme".to_string()];
+    let mut with_recent = form(Some("~/acme"), &checkout, false);
+    with_recent.recent = &recent;
+
+    let lines = drawn(&with_recent, 60);
+
+    assert_eq!(lines.len(), 10);
+    assert_eq!(lines[2], "      main · clean");
+    assert_eq!(lines[3], "    ▸ ~/acme/web");
+    assert_eq!(lines[4], "    ▸ /srv/acme");
+    assert_eq!(lines[5], "");
+    assert_eq!(lines[7], "      │ ✻ claude │  >_ codex  ");
+    assert_eq!(lines[9], "");
+}
+
+#[test]
+fn a_focused_recent_row_has_the_marker_and_no_hint() {
+    let checkout = clean();
+    let recent = ["~/acme/web".to_string(), "/srv/acme".to_string()];
+    let mut focused = form(Some("~/acme"), &checkout, false);
+    focused.recent = &recent;
+    focused.focused = Row::Recent(1);
+
+    let lines = drawn(&focused, 60);
+
+    assert_eq!(lines[1], "    ▸ ~/acme");
+    assert_eq!(lines[3], "    ▸ ~/acme/web");
+    assert_eq!(lines[4], "  ❯ ▸ /srv/acme");
+    assert_eq!(lines[7], "      │ ✻ claude │  >_ codex  ");
+}
+
+#[test]
+fn the_marker_on_a_recent_row_takes_the_accent() {
+    let checkout = clean();
+    let recent = ["~/acme/web".to_string()];
+    let mut focused = form(Some("~/acme"), &checkout, false);
+    focused.recent = &recent;
+    focused.focused = Row::Recent(0);
+
+    let rendered = new_session::lines(&focused, 60, Color::Red);
+
+    assert!(
+        rendered[3]
+            .spans
+            .iter()
+            .any(|span| span.content == "❯" && span.style.fg == Some(Color::Red))
+    );
+}
+
+#[test]
+fn a_long_recent_path_loses_its_start() {
+    let checkout = clean();
+    let recent = ["~/projects/acme/services/billing-api".to_string()];
+    let mut long = form(Some("~/acme"), &checkout, false);
+    long.recent = &recent;
+
+    let lines = drawn(&long, 20);
+
+    assert_eq!(lines[3], "    ▸ …billing-api");
+}
+
+#[test]
 fn the_title_and_the_footer() {
     assert_eq!(new_session::TITLE, " ✦ new session ");
     assert_eq!(new_session::FOOTER, " j k move · ⏎ start · Esc cancel ");
@@ -336,9 +401,14 @@ fn form<'a>(directory: Option<&'a str>, checkout: &'a Checkout, on_agents: bool)
     Form {
         directory,
         checkout,
+        recent: &[],
         agents: &PLAIN,
         chosen: 0,
-        on_agents,
+        focused: if on_agents {
+            Row::Agents
+        } else {
+            Row::Directory
+        },
         folder: "▸",
     }
 }
