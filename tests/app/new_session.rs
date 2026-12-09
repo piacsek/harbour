@@ -164,7 +164,7 @@ fn esc_in_the_picker_comes_back_to_the_window_unchanged() {
     screen.press('j');
     screen.press('l');
     screen.press('k');
-    screen.wait_for("▸ ▸ l pick a directory");
+    screen.wait_for("❯ ▸ l pick a directory");
 
     screen.press('l');
     screen.wait_for("acme picker");
@@ -175,7 +175,7 @@ fn esc_in_the_picker_comes_back_to_the_window_unchanged() {
         line_with(&shown, ">_ codex").contains("│ >_ codex │"),
         "{shown}"
     );
-    assert!(shown.contains("▸ ▸ l pick a directory"), "{shown}");
+    assert!(shown.contains("❯ ▸ l pick a directory"), "{shown}");
 }
 
 #[test]
@@ -190,7 +190,7 @@ fn a_picked_directory_starts_the_chosen_agent_there_at_once() {
     screen.press('j');
     screen.press('l');
     screen.press('k');
-    screen.wait_for("▸ ▸ l pick a directory");
+    screen.wait_for("❯ ▸ l pick a directory");
 
     screen.press('l');
 
