@@ -14,7 +14,7 @@ fn typing_in_the_demos_help_narrows_it_to_the_matching_actions() {
 
     server.send_keys(&["z", "o", "o", "m"]);
 
-    let footer = text(&help::search_footer("zoom", 160));
+    let footer = text(&help::search_footer("zoom", 4, 0, 160).0);
     let zoom = help::KEYS[2].1[0].2;
     let started = help::KEYS[0].1[0].2;
     let screen = server.wait_for_screen_showing_without(footer.trim(), started);

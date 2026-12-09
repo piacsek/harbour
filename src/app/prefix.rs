@@ -184,7 +184,7 @@ impl App {
             Action::Wider => self.resize_again(true),
             Action::Usage => self.open_usage(),
             Action::Changelog => self.show_changelog(),
-            Action::Help => self.helping = Some(String::new()),
+            Action::Help => self.helping = Some(super::key::HelpQuery::new()),
             Action::Quit => self.quit(),
             Action::SendPrefix => {
                 self.forward(self.keymap.prefix_key());

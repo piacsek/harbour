@@ -25,6 +25,7 @@ mod handing;
 mod handoff;
 mod handoff_socket;
 mod help;
+mod help_editing;
 mod help_upgrade;
 mod hints;
 mod input;

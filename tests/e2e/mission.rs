@@ -154,7 +154,7 @@ fn slash_in_the_demo_filters_the_tiles_and_escape_clears_it() {
     server.wait_for_screen_all(&["Publish the acme-api crate", "Fix the flaky retry test"]);
 
     server.send_keys(&["/", "RETRY"]);
-    let typed = text(&mission::typing("RETRY", 160));
+    let typed = text(&mission::typing("RETRY", 5, 0, 160).0);
     let screen = server.wait_for_screen_showing_without(&typed, "Publish the acme-api crate");
     assert!(screen.contains("Fix the flaky retry test"), "{screen}");
 
