@@ -100,7 +100,14 @@ Phases 71 to 74, `scripts/sweep-report.sh`. No issue filed; each finding decline
   states, then restored.
 - `docs/keys-search.png` rerendered (no `▏`); its shot waits for `/ zoom  Esc clear`. `kind: feat`
   fragment.
+- Review round 1: with no query, every key `Field` takes (C-k, Left, C-a) kept the help open, so
+  C-k no longer closed it while C-j did. With an empty query only a typed key, Backspace and C-h
+  reach the field now; `ctrl_k_with_no_query_closes_the_help` and
+  `left_with_no_query_closes_the_help` failed before the fix (the test that Left kept an empty
+  help open was dropped). `src/AGENTS.md` now says where the cursor sits under the help and on
+  the filter line. `origin/main` (#327) merged in.
 
 ## Hurdles
 
 - `api-shape` `Field::key` returns nothing and the help must tell an editing key from one that closes it, while `src/app/rename.rs` was off limits; `edit` was added beside `key` → code
+- `review-loop` Round 1 found keys `Field` takes kept the empty help open, so C-k no longer closed it while C-j did → code
