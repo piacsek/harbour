@@ -62,6 +62,7 @@ impl App {
         match key.code {
             KeyCode::Esc => self.renaming = None,
             KeyCode::Enter => self.save_rename(),
+            _ if self.keymap.is_prefix(key) => {}
             _ => renaming.field.key(key),
         }
         true
