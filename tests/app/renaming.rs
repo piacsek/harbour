@@ -182,6 +182,26 @@ fn a_prefix_the_line_edits_with_leaves_the_title_and_the_cursor_as_they_were() {
 }
 
 #[test]
+fn the_prefix_with_alt_held_leaves_the_title_and_the_cursor_as_they_were() {
+    let mut screen =
+        started(App::new(reading_agent()).with_keymap(Keymap::default().with_prefix('u')));
+    screen.key(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    screen.press('r');
+    screen.type_text(" fix");
+    screen.key(KeyCode::Left, KeyModifiers::NONE);
+    screen.key(KeyCode::Left, KeyModifiers::NONE);
+
+    screen.key(
+        KeyCode::Char('u'),
+        KeyModifiers::CONTROL | KeyModifiers::ALT,
+    );
+    screen.press('-');
+
+    let shown = screen.draw();
+    assert!(shown.contains("Title: acme-home 1 f-ix"), "{shown}");
+}
+
+#[test]
 fn a_paste_is_added_folded_to_one_line() {
     let mut screen = started(App::new(reading_agent()));
     screen.prefixed('r');

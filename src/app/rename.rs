@@ -1,6 +1,6 @@
 use std::cell::Cell;
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Position, Rect};
 use ratatui::style::Stylize;
@@ -62,7 +62,10 @@ impl App {
         match key.code {
             KeyCode::Esc => self.renaming = None,
             KeyCode::Enter => self.save_rename(),
-            _ if self.keymap.is_prefix(key) => {}
+            _ if self.keymap.is_prefix(KeyEvent {
+                modifiers: key.modifiers - KeyModifiers::ALT,
+                ..key
+            }) => {}
             _ => renaming.field.key(key),
         }
         true
