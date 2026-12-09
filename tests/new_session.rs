@@ -107,7 +107,7 @@ fn the_focused_directory_row_has_the_marker_the_path_and_the_pick_hint() {
 
     assert_eq!(
         lines[1],
-        "  ▸ ▸ ~/projects/acme                             l pick ›  "
+        "  ❯ ▸ ~/projects/acme                             l pick ›  "
     );
 }
 
@@ -159,7 +159,7 @@ fn an_unreadable_checkout_leaves_its_line_empty() {
 fn without_a_directory_the_row_asks_to_pick_one() {
     let lines = drawn(&form(None, &Checkout::Unknown, false), 60);
 
-    assert_eq!(lines[1], "  ▸ ▸ l pick a directory");
+    assert_eq!(lines[1], "  ❯ ▸ l pick a directory");
     assert_eq!(lines[2], "");
 }
 
@@ -203,7 +203,26 @@ fn the_focused_agent_row_shows_its_hint() {
 
     assert_eq!(
         lines[5],
-        "      │ ✻ claude │  >_ codex                           h l  "
+        "  ❯   │ ✻ claude │  >_ codex                           h l  "
+    );
+}
+
+#[test]
+fn only_the_focused_tabs_row_has_the_marker_in_the_accent() {
+    let checkout = clean();
+    let mut chosen = form(Some("~/acme"), &checkout, true);
+    chosen.chosen = 1;
+
+    let rendered = new_session::lines(&chosen, 30, Color::Red);
+    let lines = drawn(&chosen, 30);
+
+    assert_eq!(lines[1], "    ▸ ~/acme");
+    assert_eq!(lines[5], "  ❯     ✻ claude  │ >_ codex │");
+    assert!(
+        rendered[5]
+            .spans
+            .iter()
+            .any(|span| span.content == "❯" && span.style.fg == Some(Color::Red))
     );
 }
 
@@ -254,28 +273,28 @@ fn a_long_path_loses_its_start_and_keeps_the_hint() {
         40,
     );
 
-    assert_eq!(lines[1], "  ▸ ▸ …/services/billing-api  l pick ›  ");
+    assert_eq!(lines[1], "  ❯ ▸ …/services/billing-api  l pick ›  ");
 }
 
 #[test]
 fn a_narrow_row_drops_the_hint_before_the_path() {
     let lines = drawn(&form(Some("~/projects/acme"), &clean(), false), 28);
 
-    assert_eq!(lines[1], "  ▸ ▸ ~/projects/acme");
+    assert_eq!(lines[1], "  ❯ ▸ ~/projects/acme");
 }
 
 #[test]
 fn a_cjk_path_is_cut_at_a_whole_character() {
     let lines = drawn(&form(Some("~/東京/会議の準備"), &clean(), false), 20);
 
-    assert_eq!(lines[1], "  ▸ ▸ …/会議の準備");
+    assert_eq!(lines[1], "  ❯ ▸ …/会議の準備");
 }
 
 #[test]
 fn the_agent_hint_goes_when_the_tabs_leave_no_room() {
     let lines = drawn(&form(Some("~/acme"), &clean(), true), 30);
 
-    assert_eq!(lines[5], "      │ ✻ claude │  >_ codex  ");
+    assert_eq!(lines[5], "  ❯   │ ✻ claude │  >_ codex  ");
 }
 
 #[test]
@@ -292,7 +311,7 @@ fn with_icons_the_glyphs_given_show() {
 
     let lines = drawn(&iconed, 60);
 
-    assert!(lines[1].starts_with("  ▸ F ~/acme"));
+    assert!(lines[1].starts_with("  ❯ F ~/acme"));
     assert_eq!(lines[5], "      │ C claude │  X codex  ");
 }
 
