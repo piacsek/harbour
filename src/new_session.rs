@@ -9,7 +9,8 @@ use crate::text::{columns, fit, fit_end};
 pub const TITLE: &str = " ✦ new session ";
 pub const FOOTER: &str = " j k move · ⏎ start · Esc cancel ";
 pub const FOLDER: &str = "\u{F024B}";
-const MARKER: &str = "▸";
+const MARKER: &str = "❯";
+const PLAIN_FOLDER: &str = "▸";
 const INDENT: &str = "      ";
 const PICK: &str = "l pick ›";
 const NO_DIRECTORY: &str = "l pick a directory";
@@ -76,7 +77,7 @@ pub fn glyph(agent: Agent, icon: Option<&str>) -> &str {
 }
 
 pub fn folder(nerd_font: bool) -> &'static str {
-    if nerd_font { FOLDER } else { MARKER }
+    if nerd_font { FOLDER } else { PLAIN_FOLDER }
 }
 
 pub fn lines(form: &Form, width: usize, accent: Color) -> Vec<Line<'static>> {
@@ -140,7 +141,15 @@ fn checkout_row(form: &Form, width: usize) -> Line<'static> {
 
 fn agent_rows(form: &Form, width: usize, accent: Color) -> [Line<'static>; 3] {
     let mut top = vec![Span::raw(INDENT)];
-    let mut tabs = vec![Span::raw(INDENT)];
+    let mut tabs = if form.on_agents {
+        vec![
+            Span::raw("  "),
+            Span::styled(MARKER, accent),
+            Span::raw("   "),
+        ]
+    } else {
+        vec![Span::raw(INDENT)]
+    };
     let mut bottom = vec![Span::raw(INDENT)];
     let mut used = INDENT.len();
     for (index, (agent, glyph)) in form.agents.iter().enumerate() {
