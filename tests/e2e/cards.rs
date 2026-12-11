@@ -108,29 +108,6 @@ fn with_both_agents_on_path_n_asks_which_and_starts_codex() {
 
 #[test]
 #[ignore]
-fn a_recent_directory_from_an_earlier_run_starts_a_session_there() {
-    let home = tempfile::tempdir().unwrap();
-    let web = home.path().join("acme-web");
-    std::fs::create_dir(&web).unwrap();
-    let state = home.path().join(".local/state/harbour");
-    std::fs::create_dir_all(&state).unwrap();
-    std::fs::write(state.join("directories"), format!("{}\n", web.display())).unwrap();
-    codex_on_path(home.path());
-    std::os::unix::fs::symlink(AGENT, Path::new(&tools(home.path())).join("claude")).unwrap();
-    let server = Server::start("recent-directory", 160, 24);
-    server.run(home.path(), &[], &[]);
-    server.wait_for_screen("press n to start one");
-    server.send_keys(&["n"]);
-    server.wait_for_screen("~/acme-web");
-
-    server.send_keys(&["j", "Enter"]);
-
-    let screen = server.wait_for_screen("acme agent in acme-web");
-    assert!(screen.contains("acme agent in acme-web"), "{screen}");
-}
-
-#[test]
-#[ignore]
 fn a_codex_session_asking_for_a_permission_shows_it_waits_through_harbours_hook() {
     let home = tempfile::tempdir().unwrap();
     let codex = home.path().join("acme-codex");

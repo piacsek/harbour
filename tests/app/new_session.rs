@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::agent::Agent;
@@ -447,13 +447,58 @@ fn a_key_with_ctrl_held_does_nothing_in_the_window() {
     assert!(shown.contains(new_session::TITLE), "{shown}");
 }
 
-pub(crate) fn both() -> App {
+#[test]
+fn a_directories_file_adds_no_row_to_the_window() {
+    let state = tempfile::tempdir().unwrap();
+    let mut screen = started(both().with_agent_place(Some(with_directories(state.path()))));
+
+    screen.press('n');
+
+    let shown = settled(&mut screen, |shown| shown.contains("acme-web"));
+    assert!(!shown.contains("acme-web"), "{shown}");
+}
+
+#[test]
+fn j_from_the_directory_lands_on_the_agents_whatever_the_directories_file_holds() {
+    let state = tempfile::tempdir().unwrap();
+    let mut screen = started(both().with_agent_place(Some(with_directories(state.path()))));
+    screen.press('n');
+    settled(&mut screen, |shown| shown.contains("acme-web"));
+
+    screen.press('j');
+
+    let shown = settled(&mut screen, |shown| shown.contains("h l"));
+    assert!(shown.contains("h l"), "{shown}");
+}
+
+#[test]
+fn the_window_is_ten_rows_tall_on_a_tall_screen() {
+    let state = tempfile::tempdir().unwrap();
+    let mut screen = started(both().with_agent_place(Some(with_directories(state.path()))));
+    screen.resize(120, 40);
+
+    screen.press('n');
+
+    let shown = settled(&mut screen, |shown| window_height(shown) != 10);
+    assert_eq!(window_height(&shown), 10, "{shown}");
+}
+
+#[test]
+fn a_start_writes_no_directories_file() {
+    let state = tempfile::tempdir().unwrap();
+
+    let _screen = started(both().with_agent_place(Some(state.path().join("agent"))));
+
+    assert!(!state.path().join("directories").exists());
+}
+
+fn both() -> App {
     App::new(claude())
         .with_agents(vec![(Agent::ClaudeCode, claude()), (Agent::Codex, codex())])
         .with_git(script("exec sleep 600"))
 }
 
-pub(crate) fn started(app: App) -> Screen {
+fn started(app: App) -> Screen {
     let mut screen = Screen::of(app);
     screen.press('n');
     screen.wait_for(new_session::TITLE);
@@ -471,7 +516,7 @@ fn codex() -> Vec<String> {
     script("echo 'acme codex ready'; exec sleep 600")
 }
 
-pub(crate) fn line_with(shown: &str, text: &str) -> String {
+fn line_with(shown: &str, text: &str) -> String {
     shown
         .lines()
         .find(|line| line.contains(text))
@@ -488,7 +533,7 @@ fn below_path(shown: &str) -> String {
     lines[at + 1].to_string()
 }
 
-pub(crate) fn mode(folder: &Path) -> u32 {
+fn mode(folder: &Path) -> u32 {
     use std::os::unix::fs::PermissionsExt;
     fs::metadata(folder).unwrap().permissions().mode() & 0o777
 }
@@ -498,4 +543,24 @@ fn reads(count: &Path) -> usize {
         .unwrap_or_default()
         .lines()
         .count()
+}
+
+fn with_directories(state: &Path) -> PathBuf {
+    let web = state.join("acme-web");
+    fs::create_dir(&web).unwrap();
+    fs::write(state.join("directories"), format!("{}\n", web.display())).unwrap();
+    state.join("agent")
+}
+
+fn window_height(shown: &str) -> usize {
+    let lines: Vec<&str> = shown.lines().collect();
+    let top = lines
+        .iter()
+        .position(|line| line.contains(new_session::TITLE))
+        .unwrap_or_default();
+    let bottom = lines
+        .iter()
+        .position(|line| line.contains(new_session::FOOTER))
+        .unwrap_or_default();
+    bottom.saturating_sub(top) + 1
 }
