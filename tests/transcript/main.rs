@@ -385,6 +385,73 @@ fn a_subagent_file_older_than_the_session_or_not_an_object_is_not_counted() {
     assert_eq!(transcript.facts().subagents, 1);
 }
 
+#[test]
+fn a_subagent_whose_result_reached_the_transcript_is_not_counted() {
+    let projects = tempfile::tempdir().unwrap();
+    let file = transcript_file(projects.path(), "-home-acme-api");
+    subagent(&file, "agent-a1", r#"{"requestShape":"foreground"}"#);
+    subagent(&file, "agent-a2", r#"{"requestShape":"foreground"}"#);
+    subagent(&file, "agent-a3", r#"{"requestShape":"foreground"}"#);
+    append(
+        &file,
+        &agent_result(r#"{"status":"forked","agentId":"a1"}"#),
+    );
+    append(
+        &file,
+        &agent_result(r#"{"status":"completed","agentId":"a2"}"#),
+    );
+    let mut transcript = Transcript::new(projects.path(), ID);
+
+    transcript.read();
+
+    assert_eq!(transcript.facts().subagents, 1);
+}
+
+#[test]
+fn a_subagent_only_launched_is_still_counted() {
+    let projects = tempfile::tempdir().unwrap();
+    let file = transcript_file(projects.path(), "-home-acme-api");
+    subagent(&file, "agent-a1", r#"{"requestShape":"background"}"#);
+    subagent(&file, "agent-a2", r#"{"requestShape":"background"}"#);
+    append(
+        &file,
+        &agent_result(r#"{"isAsync":true,"status":"async_launched","agentId":"a1"}"#),
+    );
+    append(
+        &file,
+        &agent_result(r#"{"background":true,"status":"forked","agentId":"a2"}"#),
+    );
+    let mut transcript = Transcript::new(projects.path(), ID);
+
+    transcript.read();
+
+    assert_eq!(transcript.facts().subagents, 2);
+}
+
+#[test]
+fn a_subagent_seen_ending_stays_uncounted_on_later_reads() {
+    let projects = tempfile::tempdir().unwrap();
+    let file = transcript_file(projects.path(), "-home-acme-api");
+    subagent(&file, "agent-a1", r#"{"requestShape":"foreground"}"#);
+    append(&file, r#"{"type":"ai-title","aiTitle":"Many hands"}"#);
+    let mut transcript = Transcript::new(projects.path(), ID);
+    transcript.read();
+    let before = transcript.facts().subagents;
+
+    append(
+        &file,
+        &agent_result(r#"{"status":"forked","agentId":"a1"}"#),
+    );
+    transcript.read();
+    let ended = transcript.facts().subagents;
+    subagent(&file, "agent-a1", r#"{"requestShape":"foreground"}"#);
+    transcript.read();
+
+    assert_eq!(before, 1);
+    assert_eq!(ended, 0);
+    assert_eq!(transcript.facts().subagents, 0);
+}
+
 pub(crate) fn transcript_file(projects: &Path, folder: &str) -> PathBuf {
     let folder = projects.join(folder);
     fs::create_dir_all(&folder).unwrap();
@@ -408,6 +475,12 @@ fn write_raw(file: &Path, text: &str) {
 fn tool(name: &str, input: &str) -> String {
     format!(
         r#"{{"type":"assistant","message":{{"content":[{{"type":"tool_use","name":"{name}","input":{input}}}]}}}}"#
+    )
+}
+
+fn agent_result(result: &str) -> String {
+    format!(
+        r#"{{"type":"user","message":{{"content":[{{"type":"tool_result","content":"done"}}]}},"toolUseResult":{result}}}"#
     )
 }
 

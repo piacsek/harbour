@@ -229,10 +229,14 @@ impl Transcript {
         let Some(path) = self.found() else {
             return;
         };
+        self.read_lines(&path);
         if let Some(folder) = self.agent.subagents(&path) {
             self.facts.subagents = self.running(&folder);
         }
-        let Ok(mut file) = File::open(&path) else {
+    }
+
+    fn read_lines(&mut self, path: &Path) {
+        let Ok(mut file) = File::open(path) else {
             self.lost();
             return;
         };
@@ -262,7 +266,7 @@ impl Transcript {
             return;
         }
         if self.agent == Agent::Codex && fresh && start > 0 {
-            rollout::head(&path, TAIL, &mut self.facts);
+            rollout::head(path, TAIL, &mut self.facts);
         }
         self.offset = start + bytes.len() as u64;
         self.take_lines(&bytes, start);
@@ -456,6 +460,9 @@ impl Transcript {
         if let Some(directory) = text("cwd") {
             self.facts.directory = Some(PathBuf::from(directory));
         }
+        if let Some(agent) = ended_agent(fields) {
+            self.done.insert(format!("agent-{agent}.meta.json").into());
+        }
         match fields.get("type").and_then(Value::as_str) {
             Some("ai-title") => {
                 if let Some(title) = text("aiTitle") {
@@ -577,6 +584,18 @@ fn task_completed(path: &Path) -> io::Result<Option<bool>> {
         }
         _ => None,
     })
+}
+
+fn ended_agent(fields: &Map<String, Value>) -> Option<&str> {
+    let result = fields.get("toolUseResult")?.as_object()?;
+    let ended = matches!(
+        result.get("status").and_then(Value::as_str),
+        Some("forked" | "completed")
+    );
+    if !ended || result.get("background") == Some(&Value::Bool(true)) {
+        return None;
+    }
+    result.get("agentId")?.as_str()
 }
 
 enum Meta {

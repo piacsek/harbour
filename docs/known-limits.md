@@ -85,8 +85,14 @@ good; a finding on one still counts as must when it shows new impact.
 - **tmux's `#{pane_current_path}` follows only when harbour leads its pane's foreground process
   group**: typed at a shell prompt, or a pane command or wrapper script ending with
   `exec harbour`, which `harbour --help` says (`plans/phase-11-follow-selected-session.md`).
-- **A subagent whose meta file never says `"finished": true` counts as running** until its session
-  exits, as one interrupted inside a live session may (unverified) (`plans/phase-8-session-card.md`).
+- **A subagent's count can stay wrong** (`src/transcript.rs`). These count as running until their
+  session exits when their meta file never says `"finished": true`: one started by another
+  subagent, whose result lands in its parent's transcript, which harbour does not read; a
+  background one stopped or killed before it ends, which Claude Code reports in a task
+  notification, not in a `toolUseResult`; and a foreground one whose result line harbour never
+  reads, since a first read starts at the transcript's last MiB and a line over a MiB is skipped
+  (a restart after a MiB more was written, or a result line over a MiB). A subagent resumed after
+  it finished or ended is not counted again, since such a one is never read again.
 - **No tag ruleset guards `v*` tags**: the owner can still push or delete one by hand
   (`.github/AGENTS.md`).
 - **A Nix outage blocks merges that touch the flake's inputs once the ruleset requires
