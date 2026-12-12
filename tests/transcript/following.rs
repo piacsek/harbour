@@ -1,4 +1,7 @@
 use std::fs;
+use std::io::Write;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::sleep;
 use std::time::{Duration, SystemTime};
 
@@ -173,6 +176,128 @@ fn a_rollout_written_after_the_followed_one_is_left_while_the_card_shares_its_di
     sleep(Duration::from_millis(300));
     append(&old, &event("task_started"));
     transcript.alone(false);
+
+    transcript.read_now();
+
+    assert_eq!(transcript.path(), Some(mine.as_path()));
+}
+
+#[test]
+fn a_card_resumed_back_to_a_conversation_it_left_follows_it_again() {
+    let codex = Codex::new();
+    let old = codex.rollout(
+        "2026/11/01",
+        THIRD,
+        &[&meta(&codex, THIRD), &user("acme old task")],
+    );
+    sleep(Duration::from_millis(300));
+    let mut transcript =
+        Transcript::rollout(&codex.sessions(), &codex.directory()).since(SystemTime::now());
+    let mine = codex.rollout(
+        "2026/12/04",
+        FIRST,
+        &[&meta(&codex, FIRST), &user("acme new task")],
+    );
+    transcript.read_now();
+    sleep(Duration::from_millis(300));
+    append(&old, &event("task_started"));
+    transcript.read_now();
+    sleep(Duration::from_millis(300));
+    append(&mine, &event("task_started"));
+
+    transcript.read_now();
+
+    assert_eq!(transcript.path(), Some(mine.as_path()));
+}
+
+#[test]
+fn a_card_whose_rollout_grows_while_it_looks_keeps_its_turn() {
+    let codex = Codex::new();
+    let mine = codex.rollout(
+        "2026/12/04",
+        FIRST,
+        &[&meta(&codex, FIRST), &event("task_started")],
+    );
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    let since = transcript.record().and_then(|record| record.status_since);
+    let writing = Arc::new(AtomicBool::new(true));
+    let writer = {
+        let writing = Arc::clone(&writing);
+        let mine = mine.clone();
+        std::thread::spawn(move || {
+            let mut file = fs::OpenOptions::new().append(true).open(mine).unwrap();
+            while writing.load(Ordering::Relaxed) {
+                writeln!(file, "{}", event("token_count")).unwrap();
+            }
+        })
+    };
+
+    for _ in 0..300 {
+        transcript.read_now();
+    }
+    writing.store(false, Ordering::Relaxed);
+    writer.join().unwrap();
+
+    assert_eq!(
+        transcript.record().and_then(|record| record.status_since),
+        since
+    );
+}
+
+#[test]
+fn a_conversation_born_after_the_followed_one_and_before_the_resume_is_left() {
+    let codex = Codex::new();
+    let old = codex.rollout(
+        "2026/11/01",
+        THIRD,
+        &[&meta(&codex, THIRD), &user("acme old task")],
+    );
+    sleep(Duration::from_millis(300));
+    let other = codex.rollout(
+        "2026/12/04",
+        SECOND,
+        &[&meta(&codex, SECOND), &user("another terminal's")],
+    );
+    sleep(Duration::from_millis(300));
+    let mut transcript = Transcript::rollout(&codex.sessions(), &codex.directory())
+        .since(SystemTime::now())
+        .resuming(THIRD);
+    transcript.read_now();
+    sleep(Duration::from_millis(300));
+    append(&other, &event("task_started"));
+
+    transcript.read_now();
+
+    assert_eq!(transcript.path(), Some(old.as_path()));
+}
+
+#[test]
+fn a_resumed_conversation_past_the_newest_thirty_days_is_not_followed() {
+    let codex = Codex::new();
+    codex.rollout(
+        "2026/11/01",
+        THIRD,
+        &[&meta(&codex, THIRD), &user("acme old task")],
+    );
+    let old = codex
+        .sessions()
+        .join("2026/11/01")
+        .join(format!("rollout-2026-12-04T09-15-00-{THIRD}.jsonl"));
+    for day in 1..30 {
+        fs::create_dir_all(codex.sessions().join(format!("2026/12/{day:02}"))).unwrap();
+    }
+    sleep(Duration::from_millis(300));
+    let mut transcript =
+        Transcript::rollout(&codex.sessions(), &codex.directory()).since(SystemTime::now());
+    let mine = codex.rollout(
+        "2026/12/30",
+        FIRST,
+        &[&meta(&codex, FIRST), &user("acme new task")],
+    );
+    transcript.read_now();
+    sleep(Duration::from_millis(300));
+    append(&old, &event("task_started"));
 
     transcript.read_now();
 

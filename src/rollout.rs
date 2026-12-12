@@ -10,6 +10,7 @@ use crate::registry::Status;
 use crate::transcript::{Facts, shown};
 
 const DAYS: usize = 2;
+const WRITTEN_DAYS: usize = 30;
 const FILE_CLOCK: Duration = Duration::from_millis(50);
 const FIRST_LINE: u64 = 256 * 1024;
 
@@ -30,12 +31,13 @@ pub(crate) struct Search<'a> {
     pub(crate) sessions: &'a Path,
     pub(crate) directory: &'a Path,
     pub(crate) skipped: &'a [PathBuf],
+    pub(crate) removed: &'a [PathBuf],
 }
 
 impl Search<'_> {
     pub(crate) fn first(&self, since: SystemTime, rejected: &mut Rejected) -> Option<Found> {
         let fresh = |born: SystemTime| born + FILE_CLOCK >= since;
-        let found = self.found(&days(self.sessions), rejected, |meta| {
+        let found = self.found(&days(self.sessions, DAYS), rejected, true, |meta| {
             meta.created().ok().is_none_or(fresh)
         });
         found
@@ -45,7 +47,7 @@ impl Search<'_> {
     }
 
     pub(crate) fn newer(&self, than: SystemTime, rejected: &mut Rejected) -> Option<Found> {
-        let found = self.found(&days(self.sessions), rejected, |meta| {
+        let found = self.found(&days(self.sessions, DAYS), rejected, true, |meta| {
             meta.created().ok().is_none_or(|created| created > than)
         });
         found
@@ -54,17 +56,29 @@ impl Search<'_> {
             .max_by_key(|found| found.born)
     }
 
-    pub(crate) fn written(&self, after: SystemTime, rejected: &mut Rejected) -> Option<Found> {
-        let found = self.found(&every_day(self.sessions), rejected, |meta| {
-            meta.modified().is_ok_and(|modified| modified > after)
-        });
-        found.into_iter().max_by_key(|found| found.modified)
+    pub(crate) fn written(
+        &self,
+        after: SystemTime,
+        rejected: &mut Rejected,
+        taken: impl Fn(&Found) -> bool,
+    ) -> Option<Found> {
+        let found = self.found(
+            &days(self.sessions, WRITTEN_DAYS),
+            rejected,
+            false,
+            |meta| meta.modified().is_ok_and(|modified| modified > after),
+        );
+        found
+            .into_iter()
+            .filter(taken)
+            .max_by_key(|found| found.modified)
     }
 
     fn found(
         &self,
         days: &[PathBuf],
         rejected: &mut Rejected,
+        removed: bool,
         wanted: impl Fn(&fs::Metadata) -> bool,
     ) -> Vec<Found> {
         let directory =
@@ -80,7 +94,8 @@ impl Search<'_> {
                 .file_name()
                 .to_str()
                 .is_some_and(|name| name.starts_with("rollout-") && name.ends_with(".jsonl"));
-            if !named || rejected.never.contains(&path) || self.skipped.contains(&path) {
+            let skipped = self.skipped.contains(&path) || (removed && self.removed.contains(&path));
+            if !named || rejected.never.contains(&path) || skipped {
                 continue;
             }
             let Some(meta) = entry.metadata().ok().filter(fs::Metadata::is_file) else {
@@ -169,6 +184,14 @@ pub(crate) fn head(path: &Path, limit: u64, facts: &mut Facts) {
     facts.title = facts.title.take().or(head.title);
     facts.branch = facts.branch.take().or(head.branch);
     facts.directory = facts.directory.take().or(head.directory);
+}
+
+pub(crate) fn born_at(path: &Path) -> Option<SystemTime> {
+    let created = fs::metadata(path).and_then(|meta| meta.created()).ok();
+    created.or_else(|| match first_line(path) {
+        Line::Whole(line) => born(None, &line),
+        Line::Unfinished => None,
+    })
 }
 
 pub fn born(created: Option<SystemTime>, first_line: &Value) -> Option<SystemTime> {
@@ -314,13 +337,13 @@ fn civil_days(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + of_cycle - 719_468
 }
 
-fn days(sessions: &Path) -> Vec<PathBuf> {
+fn days(sessions: &Path, count: usize) -> Vec<PathBuf> {
     let mut days = Vec::new();
     for year in newest(sessions) {
         for month in newest(&year) {
             for day in newest(&month) {
                 days.push(day);
-                if days.len() == DAYS {
+                if days.len() == count {
                     return days;
                 }
             }

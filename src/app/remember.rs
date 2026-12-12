@@ -211,8 +211,13 @@ impl App {
                 .as_deref()
                 .map(|projects| Transcript::new(projects, &id).since(started_at)),
             Agent::Codex => self.rollouts.as_deref().map(|sessions| {
+                let followed = entry
+                    .transcript
+                    .as_ref()
+                    .map_or(&[][..], Transcript::followed);
                 Transcript::rollout(sessions, &entry.directory)
                     .since(started_at)
+                    .carrying(followed)
                     .resuming(&id)
             }),
         };

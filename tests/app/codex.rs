@@ -197,6 +197,36 @@ fn a_card_left_alone_by_a_tidied_card_keeps_its_own_rollout() {
 }
 
 #[test]
+fn a_new_card_follows_a_removed_cards_conversation_resumed_in_it() {
+    let codex = tempfile::tempdir().unwrap();
+    let first = codex.path().join("first");
+    let left = rollout_path(codex.path(), FIRST);
+    let resuming = format!(
+        "mkdir '{first}' 2>/dev/null && {{ echo 'acme codex ready'; exec sleep 600; }}; \
+         sleep 0.1; printf '{{\"type\":\"event_msg\",\"payload\":{{\"type\":\"task_started\"}}}}\\n' >> '{left}'; \
+         echo 'acme codex resumed'; exec sleep 600",
+        first = first.display(),
+        left = left.display()
+    );
+    let mut screen = Screen::of(codex_app(codex.path(), &resuming));
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    rollout(codex.path(), FIRST, "acme removed conversation");
+    screen.wait_for("acme removed conversation");
+    screen.press('X');
+    screen.wait_for("End and remove? y/n");
+    screen.press('y');
+    screen.wait_until("the card removed", |shown| {
+        !shown.contains("acme removed conversation")
+    });
+
+    screen.press('n');
+
+    let shown = screen.wait_for("acme removed conversation");
+    assert!(shown.contains("acme codex resumed"), "{shown}");
+}
+
+#[test]
 fn usage_with_only_codex_on_path_says_codex_has_no_report() {
     let codex = tempfile::tempdir().unwrap();
     let mut screen = Screen::of(codex_app(codex.path(), CODEX_AGENT));
@@ -232,6 +262,12 @@ fn row_of(shown: &str, title: &str) -> usize {
         .lines()
         .position(|line| crate::inside(line).contains(title))
         .unwrap()
+}
+
+fn rollout_path(codex: &Path, id: &str) -> std::path::PathBuf {
+    codex.join(format!(
+        "sessions/2026/12/04/rollout-2026-12-04T09-15-00-{id}.jsonl"
+    ))
 }
 
 fn rollout(codex: &Path, id: &str, title: &str) {
