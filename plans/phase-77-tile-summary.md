@@ -99,6 +99,14 @@ adds it first, for Claude Code transcripts and Codex rollouts alike.
 
 ## Outcome
 
+- Claude Code transcripts and Codex rollouts keep their last tool call (`Facts::tool`): the
+  tool's name, then its command or path when it has one.
+- A Mission Control tile under 30 columns or 6 rows, outside the zoom, shows its title, its
+  state with its time and its last tool call in place of the session's screen; a stopped card's
+  third line stays empty, since a stopped card reads no transcript.
+- The demo's sessions each ran a tool last; `docs/mission-small.png` shows the demo's tiles at
+  80 by 17.
+
 ## Hurdles
 
-- none recorded
+- `api-shape` Codex 0.156.1 writes every tool call as a script inside one `exec` custom call, not the `shell` function call of its protocol, so the name and command come from the script's first `tools.` call → code

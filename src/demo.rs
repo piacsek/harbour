@@ -99,6 +99,7 @@ pub fn working(registry: &Path) -> Vec<String> {
                 r#"{"type":"ai-title","aiTitle":"Fix the flaky retry test"}"#,
                 r#"{"type":"pr-link","prNumber":128}"#,
                 r#"{"type":"last-prompt","lastPrompt":"fix the flaky retry test in acme/api"}"#,
+                r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cargo test retry"}}]}}"#,
             ],
             subagents: 2,
             tasks: &[
@@ -124,7 +125,10 @@ pub fn blocked(registry: &Path) -> Vec<String> {
             branch: "release-0.4.1",
             record: r#""status":"waiting","waitingFor":"permission prompt""#,
             minutes: 1,
-            transcript: &[r#"{"type":"ai-title","aiTitle":"Publish the acme-api crate"}"#],
+            transcript: &[
+                r#"{"type":"ai-title","aiTitle":"Publish the acme-api crate"}"#,
+                r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cargo publish -p acme-api"}}]}}"#,
+            ],
             subagents: 0,
             tasks: &[],
         },
@@ -145,6 +149,7 @@ pub fn idle(registry: &Path) -> Vec<String> {
                 r#"{"type":"ai-title","aiTitle":"Bump acme-web to the new client"}"#,
                 r#"{"type":"last-prompt","lastPrompt":"bump acme/web to the new api client"}"#,
                 r#"{"type":"pr-link","prNumber":131}"#,
+                r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"src/api/client.ts"}}]}}"#,
             ],
             subagents: 0,
             tasks: &["completed", "completed", "completed", "completed"],
@@ -198,6 +203,7 @@ file="$day/rollout-2026-12-04T09-15-00-3f6a9c2e-7b14-4d58-a0e3-9c5b2d7f1e84.json
 mkdir -p "$day"
 printf '{"type":"session_meta","payload":{"id":"3f6a9c2e-7b14-4d58-a0e3-9c5b2d7f1e84","cwd":"%s","source":"cli","originator":"acme","git":{"branch":"json-output"}}}\n' "$(pwd -P)" > "$file"
 printf '{"type":"event_msg","payload":{"type":"task_started"}}\n' >> "$file"
+printf '%s\n' '{"type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\"cmd\":\"cargo test -p acme-cli\"}","call_id":"acme-1"}}' >> "$file"
 printf '{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"UserMessage","content":[{"type":"text","text":"Add a --json flag to acme-cli"}]}}}\n' >> "$file"
 printf '\033[1m>_ acme codex\033[0m in ~/%s\n\n' "${PWD##*/}"
 printf '\033[2m>\033[0m Add a --json flag to acme-cli\n\n'

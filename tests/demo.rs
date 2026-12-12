@@ -112,6 +112,33 @@ fn the_demo_shows_a_session_with_open_tasks_and_one_with_every_task_done() {
 }
 
 #[test]
+fn each_demo_session_shows_the_tool_it_ran_last() {
+    let scratch = tempfile::tempdir().unwrap();
+    let registry = Registry::create_in(scratch.path()).unwrap();
+    let root = registry.path();
+
+    let working = tool_of(
+        root,
+        &demo::working(root),
+        "6f0c2a9e-31d4-4b7a-9e58-0d2c7f41a3b6",
+    );
+    let blocked = tool_of(
+        root,
+        &demo::blocked(root),
+        "b83e5d17-c0a2-4f69-8d14-7e9a2b6c05f1",
+    );
+    let idle = tool_of(
+        root,
+        &demo::idle(root),
+        "1d9f4c62-8e07-4a3b-b5c1-f2a6e8d03c97",
+    );
+
+    assert_eq!(working.as_deref(), Some("Bash cargo test retry"));
+    assert_eq!(blocked.as_deref(), Some("Bash cargo publish -p acme-api"));
+    assert_eq!(idle.as_deref(), Some("Edit src/api/client.ts"));
+}
+
+#[test]
 fn the_demos_working_session_runs_two_subagents() {
     let scratch = tempfile::tempdir().unwrap();
     let registry = Registry::create_in(scratch.path()).unwrap();
@@ -155,6 +182,10 @@ fn the_demos_codex_session_writes_a_working_rollout_of_its_checkout() {
         Some("Add a --json flag to acme-cli")
     );
     assert_eq!(
+        transcript.facts().tool.as_deref(),
+        Some("exec_command cargo test -p acme-cli")
+    );
+    assert_eq!(
         transcript.record().map(|record| record.status),
         Some(Status::Busy)
     );
@@ -188,6 +219,13 @@ fn subagents_of(registry: &Path, command: &[String], id: &str) -> usize {
     child.kill().unwrap();
     child.wait().unwrap();
     transcript.facts().subagents
+}
+
+fn tool_of(registry: &Path, command: &[String], id: &str) -> Option<String> {
+    transcript_cwd(registry, command, id);
+    let mut transcript = Transcript::new(&Agent::ClaudeCode.transcripts(registry), id);
+    transcript.read();
+    transcript.facts().tool.clone()
 }
 
 fn tasks_of(registry: &Path, command: &[String], id: &str) -> Option<Tasks> {
