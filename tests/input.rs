@@ -231,12 +231,8 @@ fn an_escape_at_the_end_of_a_full_read_waits_for_the_rest() {
 }
 
 #[test]
-fn an_escape_before_another_reads_as_esc_and_the_rest_as_after_an_escape() {
+fn two_escapes_read_as_two_escs() {
     assert_eq!(parsed(b"\x1b\x1b"), [key(KeyCode::Esc), key(KeyCode::Esc)]);
-    assert_eq!(
-        parsed(b"\x1b\x1b[D"),
-        [key(KeyCode::Esc), key(KeyCode::Left)]
-    );
     assert_eq!(
         parsed(b"\x1b\x1ba"),
         [
@@ -247,23 +243,69 @@ fn an_escape_before_another_reads_as_esc_and_the_rest_as_after_an_escape() {
 }
 
 #[test]
-fn alt_o_and_alt_bracket_ending_a_read_read_as_alt_keys() {
-    assert_eq!(parsed(b"\x1bO"), [with(KeyCode::Char('O'), ALT_SHIFT)]);
+fn an_escape_before_a_key_sequence_reads_as_alt_with_that_key() {
     assert_eq!(
-        parsed(b"\x1b["),
-        [with(KeyCode::Char('['), KeyModifiers::ALT)]
+        parsed(b"\x1b\x1b[D"),
+        [with(KeyCode::Left, KeyModifiers::ALT)]
+    );
+    assert_eq!(
+        parsed(b"\x1b\x1bOP"),
+        [with(KeyCode::F(1), KeyModifiers::ALT)]
     );
 }
 
 #[test]
-fn a_key_after_alt_o_ending_a_read_still_reads() {
+fn alt_o_ending_a_read_reads_once_the_next_read_times_out() {
     let mut input = Input::default();
 
-    let first = input.feed(b"\x1bO", false);
-    let second = input.feed(b"x", false);
+    let ending = read_once(&mut input, b"\x1bO");
+    let timed_out = read_once(&mut input, b"");
+    let later = read_once(&mut input, b"x");
 
-    assert_eq!(first, [with(KeyCode::Char('O'), ALT_SHIFT)]);
-    assert_eq!(second, [key(KeyCode::Char('x'))]);
+    assert_eq!(ending, []);
+    assert_eq!(timed_out, [with(KeyCode::Char('O'), ALT_SHIFT)]);
+    assert_eq!(later, [key(KeyCode::Char('x'))]);
+}
+
+#[test]
+fn alt_bracket_ending_a_read_reads_once_the_next_read_times_out() {
+    let mut input = Input::default();
+
+    let ending = read_once(&mut input, b"\x1b[");
+    let timed_out = read_once(&mut input, b"");
+
+    assert_eq!(ending, []);
+    assert_eq!(timed_out, [with(KeyCode::Char('['), KeyModifiers::ALT)]);
+}
+
+#[test]
+fn an_arrow_split_after_its_second_byte_reads_whole() {
+    let mut input = Input::default();
+
+    let first = read_once(&mut input, b"\x1b[");
+    let second = read_once(&mut input, b"A");
+
+    assert_eq!(first, []);
+    assert_eq!(second, [key(KeyCode::Up)]);
+}
+
+#[test]
+fn a_mouse_report_split_after_its_second_byte_reads_whole() {
+    let mut input = Input::default();
+
+    let first = read_once(&mut input, b"\x1b[");
+    let second = read_once(&mut input, b"<0;5;3M");
+
+    assert_eq!(first, []);
+    assert_eq!(
+        second,
+        [mouse(
+            MouseEventKind::Down(MouseButton::Left),
+            4,
+            2,
+            KeyModifiers::NONE
+        )]
+    );
 }
 
 #[test]

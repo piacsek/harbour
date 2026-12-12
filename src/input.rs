@@ -40,7 +40,7 @@ impl Input {
         loop {
             let read = read(&mut chunk, wait)?;
             if read == 0 && !wait.is_zero() {
-                events.extend(self.settle(false));
+                events.extend(self.flush());
             }
             events.extend(self.feed(&chunk[..read], read == CHUNK));
             if read == 0 || (read < CHUNK && self.buffer.is_empty()) {
@@ -54,10 +54,11 @@ impl Input {
         let mut events = Vec::new();
         for (index, byte) in bytes.iter().enumerate() {
             if !self.buffer.is_empty()
+                && self.buffer != [0x1b]
                 && !self.buffer.starts_with(PASTE_START)
                 && (*byte == 0x1b || self.buffer.len() >= PENDING_CAP)
             {
-                events.extend(self.settle(false));
+                events.extend(self.flush());
                 self.buffer.clear();
             }
             self.buffer.push(*byte);
@@ -66,8 +67,42 @@ impl Input {
         events
     }
 
-    fn settle(&mut self, more: bool) -> Option<Event> {
-        match parse(&self.buffer, more) {
+    fn settle(&mut self, more: bool) -> Vec<Event> {
+        let mut events = Vec::new();
+        if let [0x1b, 0x1b, rest @ ..] = self.buffer.as_slice()
+            && match rest {
+                [] => !more,
+                [b'O' | b'[', ..] => false,
+                _ => true,
+            }
+        {
+            self.buffer.remove(0);
+            events.push(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
+        }
+        let step = parse(&self.buffer, more);
+        events.extend(self.apply(step));
+        events
+    }
+
+    fn flush(&mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        if matches!(
+            self.buffer.as_slice(),
+            [0x1b, 0x1b] | [0x1b, 0x1b, b'O' | b'[']
+        ) {
+            self.buffer.remove(0);
+            events.push(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
+        }
+        let step = match self.buffer.as_slice() {
+            [0x1b, second @ (b'O' | b'[')] => alt(parse(&[*second], false)),
+            buffer => parse(buffer, false),
+        };
+        events.extend(self.apply(step));
+        events
+    }
+
+    fn apply(&mut self, step: Step) -> Option<Event> {
+        match step {
             Step::Wait => None,
             Step::Skip => {
                 self.buffer.clear();
@@ -102,7 +137,7 @@ fn parse(buffer: &[u8], more: bool) -> Step {
         [] => Step::Wait,
         [0x1b] if more => Step::Wait,
         [0x1b] => key(KeyCode::Esc),
-        [0x1b, b'O' | b'['] if more => Step::Wait,
+        [0x1b, b'O' | b'['] => Step::Wait,
         [0x1b, b'O', last, ..] => match last {
             b'D' => key(KeyCode::Left),
             b'C' => key(KeyCode::Right),
@@ -114,13 +149,7 @@ fn parse(buffer: &[u8], more: bool) -> Step {
             _ => Step::Skip,
         },
         [0x1b, b'[', _, ..] => csi(buffer),
-        [0x1b, rest @ ..] => match parse(rest, more) {
-            Step::Emit(Event::Key(mut alt)) => {
-                alt.modifiers |= KeyModifiers::ALT;
-                Step::Emit(Event::Key(alt))
-            }
-            step => step,
-        },
+        [0x1b, rest @ ..] => alt(parse(rest, more)),
         [b'\r', ..] => key(KeyCode::Enter),
         [b'\t', ..] => key(KeyCode::Tab),
         [0x7f, ..] => key(KeyCode::Backspace),
@@ -467,6 +496,16 @@ fn utf8(buffer: &[u8]) -> Step {
                 Step::Skip
             }
         }
+    }
+}
+
+fn alt(step: Step) -> Step {
+    match step {
+        Step::Emit(Event::Key(mut key)) => {
+            key.modifiers |= KeyModifiers::ALT;
+            Step::Emit(Event::Key(key))
+        }
+        step => step,
     }
 }
 
