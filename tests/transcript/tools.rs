@@ -1,6 +1,9 @@
 use harbour::transcript::Transcript;
 
+use crate::rollout::Codex;
 use crate::{ID, append, transcript_file};
+
+const ROLLOUT: &str = "7c2d9e41-5a8b-4f3c-9d6e-1b0a2c3d4e5f";
 
 #[test]
 fn a_shell_call_shows_its_name_and_command() {
@@ -97,6 +100,98 @@ fn no_call_yet_is_no_tool() {
     assert_eq!(tool, None);
 }
 
+#[test]
+fn a_codex_shell_call_shows_its_name_and_command() {
+    let words = codex_tool(&[&function(
+        "shell",
+        r#"{"command":["bash","-lc","cargo test"],"workdir":"/home/acme/api"}"#,
+    )]);
+    let line = codex_tool(&[&function("exec_command", r#"{"cmd":"git status"}"#)]);
+    let string = codex_tool(&[&function("shell", r#"{"command":"cargo build"}"#)]);
+
+    assert_eq!(words.as_deref(), Some("shell bash -lc cargo test"));
+    assert_eq!(line.as_deref(), Some("exec_command git status"));
+    assert_eq!(string.as_deref(), Some("shell cargo build"));
+}
+
+#[test]
+fn a_codex_call_with_no_command_shows_its_name_alone() {
+    let other = codex_tool(&[&function(
+        "request_user_input_async",
+        r#"{"prompt":"acme?"}"#,
+    )]);
+    let unparsed = codex_tool(&[&function("shell", "not json")]);
+
+    assert_eq!(other.as_deref(), Some("request_user_input_async"));
+    assert_eq!(unparsed.as_deref(), Some("shell"));
+}
+
+#[test]
+fn a_codex_script_shows_the_first_tool_it_calls_and_its_command() {
+    let command = codex_tool(&[&custom(
+        "exec",
+        r#"text(await tools.exec_command({cmd:"git log -3", yield_time_ms:1000}))"#,
+    )]);
+    let templated = codex_tool(&[&custom(
+        "exec",
+        "text(await tools.exec_command({cmd:`git log`}))",
+    )]);
+    let clock = codex_tool(&[&custom("exec", "text(await tools.clock__curr_time({}))")]);
+    let bare = codex_tool(&[&custom("exec", "text(1 + 1)")]);
+
+    assert_eq!(command.as_deref(), Some("exec_command git log -3"));
+    assert_eq!(templated.as_deref(), Some("exec_command"));
+    assert_eq!(clock.as_deref(), Some("clock__curr_time"));
+    assert_eq!(bare.as_deref(), Some("exec"));
+}
+
+#[test]
+fn a_codex_patch_shows_the_first_file_it_touches() {
+    let patch = "*** Begin Patch\n*** Update File: src/retry.rs\n@@\n-a\n+b\n*** Add File: src/clock.rs\n+x\n*** End Patch";
+
+    let tool = codex_tool(&[&custom("apply_patch", patch)]);
+
+    assert_eq!(tool.as_deref(), Some("apply_patch src/retry.rs"));
+}
+
+#[test]
+fn any_other_codex_custom_call_shows_its_name_alone() {
+    let tool = codex_tool(&[&custom("acme_lookup", "retry")]);
+
+    assert_eq!(tool.as_deref(), Some("acme_lookup"));
+}
+
+#[test]
+fn a_later_codex_call_replaces_the_last_and_its_output_keeps_it() {
+    let tool = codex_tool(&[
+        &function("exec_command", r#"{"cmd":"cargo build"}"#),
+        &function("exec_command", r#"{"cmd":"cargo test"}"#),
+        r#"{"type":"response_item","payload":{"type":"function_call_output","call_id":"acme-1","output":"ok"}}"#,
+    ]);
+
+    assert_eq!(tool.as_deref(), Some("exec_command cargo test"));
+}
+
+#[test]
+fn a_codex_rollout_rewritten_shorter_forgets_its_last_call() {
+    let codex = Codex::new();
+    let file = codex.rollout(
+        "2026/12/04",
+        ROLLOUT,
+        &[
+            &codex.meta("cli", None),
+            &function("exec_command", r#"{"cmd":"cargo test"}"#),
+        ],
+    );
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    std::fs::write(&file, format!("{}\n", codex.meta("cli", None))).unwrap();
+
+    transcript.read_now();
+
+    assert_eq!(transcript.facts().tool, None);
+}
+
 fn last_tool(lines: &[&str]) -> Option<String> {
     let projects = tempfile::tempdir().unwrap();
     let file = transcript_file(projects.path(), "-home-acme-api");
@@ -112,4 +207,31 @@ fn call(name: &str, input: &str) -> String {
     format!(
         r#"{{"type":"assistant","message":{{"content":[{{"type":"tool_use","id":"acme-1","name":"{name}","input":{input}}}]}}}}"#
     )
+}
+
+fn codex_tool(lines: &[&str]) -> Option<String> {
+    let codex = Codex::new();
+    let meta = codex.meta("cli", None);
+    let mut all = vec![meta.as_str()];
+    all.extend_from_slice(lines);
+    codex.rollout("2026/12/04", ROLLOUT, &all);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    transcript.facts().tool.clone()
+}
+
+fn function(name: &str, arguments: &str) -> String {
+    serde_json::json!({
+        "type": "response_item",
+        "payload": {"type": "function_call", "name": name, "arguments": arguments, "call_id": "acme-1"},
+    })
+    .to_string()
+}
+
+fn custom(name: &str, input: &str) -> String {
+    serde_json::json!({
+        "type": "response_item",
+        "payload": {"type": "custom_tool_call", "name": name, "input": input, "call_id": "acme-1", "status": "completed"},
+    })
+    .to_string()
 }
