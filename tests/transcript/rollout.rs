@@ -351,7 +351,7 @@ fn a_rollout_found_again_after_it_was_lost_starts_its_facts_afresh() {
     let gone = transcript.facts().title.clone();
     codex.rollout(
         "2026/12/04",
-        SECOND,
+        FIRST,
         &[&codex.meta("cli", None), &user("found card")],
     );
 

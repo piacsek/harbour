@@ -112,6 +112,7 @@ pub struct App {
     registry: Option<PathBuf>,
     transcripts: Option<PathBuf>,
     rollouts: Option<PathBuf>,
+    left_rollouts: Vec<PathBuf>,
     naming: bool,
     read_at: Option<Instant>,
     summary: Option<Summary>,
@@ -274,6 +275,7 @@ impl App {
             registry: None,
             transcripts: None,
             rollouts: None,
+            left_rollouts: Vec::new(),
             naming: false,
             read_at: None,
             summary: None,
@@ -507,6 +509,7 @@ impl App {
     fn remove_selected(&mut self) {
         let mut removed = self.sessions.remove(self.selected);
         removed.reservation = None;
+        self.keep_rollouts_of(&removed);
         self.forget(&removed);
         self.selected = self.selected.min(self.sessions.len().saturating_sub(1));
         self.pane_focused = false;

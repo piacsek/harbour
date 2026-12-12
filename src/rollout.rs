@@ -23,6 +23,7 @@ pub(crate) struct Found {
     pub(crate) path: PathBuf,
     pub(crate) born: SystemTime,
     pub(crate) id: Option<String>,
+    pub(crate) modified: Option<SystemTime>,
 }
 
 pub(crate) struct Search<'a> {
@@ -33,20 +34,43 @@ pub(crate) struct Search<'a> {
 
 impl Search<'_> {
     pub(crate) fn first(&self, since: SystemTime, rejected: &mut Rejected) -> Option<Found> {
-        let found = self.fresh(rejected, |born| born + FILE_CLOCK >= since);
-        found.into_iter().min_by_key(|found| found.born)
+        let fresh = |born: SystemTime| born + FILE_CLOCK >= since;
+        let found = self.found(&days(self.sessions), rejected, |meta| {
+            meta.created().ok().is_none_or(fresh)
+        });
+        found
+            .into_iter()
+            .filter(|found| fresh(found.born))
+            .min_by_key(|found| found.born)
     }
 
     pub(crate) fn newer(&self, than: SystemTime, rejected: &mut Rejected) -> Option<Found> {
-        let found = self.fresh(rejected, |born| born > than);
-        found.into_iter().max_by_key(|found| found.born)
+        let found = self.found(&days(self.sessions), rejected, |meta| {
+            meta.created().ok().is_none_or(|created| created > than)
+        });
+        found
+            .into_iter()
+            .filter(|found| found.born > than)
+            .max_by_key(|found| found.born)
     }
 
-    fn fresh(&self, rejected: &mut Rejected, fresh: impl Fn(SystemTime) -> bool) -> Vec<Found> {
-        let wanted =
+    pub(crate) fn written(&self, after: SystemTime, rejected: &mut Rejected) -> Option<Found> {
+        let found = self.found(&every_day(self.sessions), rejected, |meta| {
+            meta.modified().is_ok_and(|modified| modified > after)
+        });
+        found.into_iter().max_by_key(|found| found.modified)
+    }
+
+    fn found(
+        &self,
+        days: &[PathBuf],
+        rejected: &mut Rejected,
+        wanted: impl Fn(&fs::Metadata) -> bool,
+    ) -> Vec<Found> {
+        let directory =
             fs::canonicalize(self.directory).unwrap_or_else(|_| self.directory.to_path_buf());
         let mut found = Vec::new();
-        for entry in days(self.sessions)
+        for entry in days
             .iter()
             .filter_map(|day| fs::read_dir(day).ok())
             .flat_map(|entries| entries.flatten())
@@ -62,8 +86,7 @@ impl Search<'_> {
             let Some(meta) = entry.metadata().ok().filter(fs::Metadata::is_file) else {
                 continue;
             };
-            let created = meta.created().ok();
-            if created.is_some_and(|created| !fresh(created)) {
+            if !wanted(&meta) {
                 continue;
             }
             let stamp = (meta.len(), meta.modified().ok());
@@ -74,15 +97,18 @@ impl Search<'_> {
                 Line::Unfinished => {
                     rejected.unfinished.insert(path, stamp);
                 }
-                Line::Whole(line) => match born(created, &line) {
-                    Some(born) if opens_in(&line, &wanted) => {
-                        if fresh(born) {
-                            let id = line
-                                .get("payload")
-                                .and_then(|payload| text(payload.get("id")))
-                                .map(str::to_string);
-                            found.push(Found { path, born, id });
-                        }
+                Line::Whole(line) => match born(meta.created().ok(), &line) {
+                    Some(born) if opens_in(&line, &directory) => {
+                        let id = line
+                            .get("payload")
+                            .and_then(|payload| text(payload.get("id")))
+                            .map(str::to_string);
+                        found.push(Found {
+                            path,
+                            born,
+                            id,
+                            modified: stamp.1,
+                        });
                     }
                     _ => {
                         rejected.never.insert(path);
@@ -106,10 +132,8 @@ pub fn existing(sessions: &Path) -> Option<HashSet<String>> {
 
 fn rollouts(sessions: &Path) -> Option<impl Iterator<Item = (PathBuf, String)>> {
     fs::read_dir(sessions).ok()?;
-    let files = newest(sessions)
+    let files = every_day(sessions)
         .into_iter()
-        .flat_map(|year| newest(&year))
-        .flat_map(|month| newest(&month))
         .filter_map(|day| fs::read_dir(day).ok())
         .flat_map(|entries| entries.flatten())
         .filter_map(|entry| {
@@ -303,6 +327,14 @@ fn days(sessions: &Path) -> Vec<PathBuf> {
         }
     }
     days
+}
+
+fn every_day(sessions: &Path) -> Vec<PathBuf> {
+    newest(sessions)
+        .iter()
+        .flat_map(|year| newest(year))
+        .flat_map(|month| newest(&month))
+        .collect()
 }
 
 fn newest(folder: &Path) -> Vec<PathBuf> {

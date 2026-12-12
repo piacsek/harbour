@@ -26,9 +26,7 @@ const TAKES_A_VALUE: [&str; 18] = [
 ];
 
 pub fn resume(command: &[String], session_id: &str) -> Vec<String> {
-    let program = command
-        .iter()
-        .position(|word| Path::new(word).file_name() == Some("codex".as_ref()));
+    let program = program(command);
     let mut resumed = match program {
         None => command.to_vec(),
         Some(at) => {
@@ -41,11 +39,17 @@ pub fn resume(command: &[String], session_id: &str) -> Vec<String> {
     resumed
 }
 
+pub(crate) fn program(command: &[String]) -> Option<usize> {
+    command.iter().position(|word| {
+        !word.contains('=') && Path::new(word).file_name() == Some("codex".as_ref())
+    })
+}
+
 fn options(words: &[String]) -> Vec<String> {
     let mut kept = Vec::new();
     let mut words = words.iter().peekable();
     while let Some(word) = words.next() {
-        if !word.starts_with('-') {
+        if !word.starts_with('-') || word == "--" {
             break;
         }
         let flag = word.split_once('=').map_or(word.as_str(), |(flag, _)| flag);

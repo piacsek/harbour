@@ -9,7 +9,7 @@ use harbour::editor::Program;
 use harbour::state::State;
 use ratatui::style::Color;
 
-use crate::{Screen, directory, home, script};
+use crate::{Screen, directory, home, script, settled};
 
 const FILE_CLOCK_TICK: Duration = Duration::from_millis(100);
 const FIRST: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -139,6 +139,61 @@ fn a_new_conversation_in_a_codex_card_shows_its_newer_rollout() {
 
     assert!(shown.contains("acme second conversation"), "{shown}");
     assert!(!shown.contains("acme first conversation"), "{shown}");
+}
+
+#[test]
+fn a_card_left_alone_by_a_removed_card_keeps_its_own_rollout() {
+    let codex = tempfile::tempdir().unwrap();
+    let silent = "echo 'acme codex ready'; exec sleep 600";
+    let mut screen = Screen::of(codex_app(codex.path(), silent));
+    screen.press('n');
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    rollout(codex.path(), FIRST, "acme earlier card");
+    sleep(FILE_CLOCK_TICK);
+    rollout(codex.path(), SECOND, "acme later card");
+    screen.wait_for_all(&["acme earlier card", "acme later card"]);
+
+    screen.press('X');
+    screen.wait_for("End and remove? y/n");
+    screen.press('y');
+
+    let shown = settled(&mut screen, |shown| shown.contains("acme later card"));
+    assert!(shown.contains("acme earlier card"), "{shown}");
+    assert!(!shown.contains("acme later card"), "{shown}");
+}
+
+#[test]
+fn a_card_left_alone_by_a_tidied_card_keeps_its_own_rollout() {
+    let codex = tempfile::tempdir().unwrap();
+    let go = codex.path().join("go");
+    let first = codex.path().join("first");
+    let ending = format!(
+        "echo 'acme codex ready'; mkdir '{first}' 2>/dev/null && exec sleep 600; \
+         while [ ! -e '{go}' ]; do sleep 0.05; done; exit 0",
+        first = first.display(),
+        go = go.display()
+    );
+    let app = codex_app(codex.path(), &ending)
+        .with_tidy_after(Duration::from_millis(100))
+        .with_tidy_every(Duration::from_millis(50));
+    let mut screen = Screen::of(app);
+    screen.press('n');
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    rollout(codex.path(), FIRST, "acme earlier card");
+    sleep(FILE_CLOCK_TICK);
+    rollout(codex.path(), SECOND, "acme later card");
+    screen.wait_for_all(&["acme earlier card", "acme later card"]);
+    screen.press('k');
+    fs::write(&go, "").unwrap();
+
+    screen.wait_for("exited");
+    screen.wait_until("the exited card tidied", |shown| !shown.contains("exited"));
+
+    let shown = settled(&mut screen, |shown| shown.contains("acme later card"));
+    assert!(shown.contains("acme earlier card"), "{shown}");
+    assert!(!shown.contains("acme later card"), "{shown}");
 }
 
 #[test]

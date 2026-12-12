@@ -200,7 +200,11 @@ good; a finding on one still counts as must when it shows new impact.
   them in start order, so the one whose `codex` wrote first goes to the card started first.
   A card moves to a newer rollout of its directory (`/new`, a resume inside its pane) only
   while it is the only running Codex card there; two cards sharing a directory keep the
-  rollouts they first took (`plans/phase-62-codex-cards.md`).
+  rollouts they first took (`plans/phase-62-codex-cards.md`). Alone, it also takes, within
+  5 s, a rollout of its directory in any day folder written after both its own last write and
+  the card's start, since a resumed conversation is taken to append to its old rollout (not
+  seen without running Codex): a Codex in another terminal in that directory that writes while
+  the card's own is quiet takes the card, which goes back once its own writes again.
 - **Harbour cannot tell when a Codex conversation is open elsewhere**: Codex keeps no registry
   of running sessions harbour could read, so Enter resumes a stopped Codex card even while that
   conversation runs in another terminal, and two Codex processes then append to one rollout
