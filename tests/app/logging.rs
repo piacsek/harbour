@@ -117,6 +117,26 @@ fn j_with_shift_is_logged_as_the_move() {
 }
 
 #[test]
+fn g_is_logged_by_its_name() {
+    let (app, lines) = logged(App::new(reading_agent()));
+    let mut screen = Screen::of(app);
+
+    screen.press('g');
+
+    only(&read(&lines), r#" key name="g""#);
+}
+
+#[test]
+fn capital_g_is_logged_by_its_name() {
+    let (app, lines) = logged(App::new(reading_agent()));
+    let mut screen = Screen::of(app);
+
+    screen.key(KeyCode::Char('G'), KeyModifiers::SHIFT);
+
+    only(&read(&lines), r#" key name="G""#);
+}
+
+#[test]
 fn a_control_key_harbour_acts_on_is_logged_with_its_modifier() {
     let (app, lines) = logged(App::new(reading_agent()));
     let mut screen = Screen::of(app);

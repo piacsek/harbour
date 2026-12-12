@@ -47,6 +47,7 @@ harbour config      # the settings file's path and where each setting comes from
 | `C-/ C-/` | previous session |
 | `C-/ m` | every session as a tile |
 | `j k` | select down / up |
+| `gg G` | select first / last |
 | `J K` | move card down / up |
 | `⏎  C-l` | focus or resume |
 | `C-l` | editor, from Claude Code |

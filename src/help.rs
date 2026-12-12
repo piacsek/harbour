@@ -38,6 +38,7 @@ pub const KEYS: &[Group] = &[
         "MOVE",
         &[
             (Keys::Fixed, "j k", "select down / up"),
+            (Keys::Fixed, "gg G", "select first / last"),
             (Keys::Fixed, "J K", "move card down / up"),
             (Keys::Fixed, "⏎  C-l", "focus or resume"),
             (Keys::Fixed, "C-l", "editor, from Claude Code"),

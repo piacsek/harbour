@@ -78,11 +78,12 @@ fn the_session_keys_take_a_row_each() {
 #[test]
 fn the_move_keys_pair_what_reads_as_one_action() {
     assert_eq!(keys(1, 0), ("j k", "select down / up"));
-    assert_eq!(keys(1, 1), ("J K", "move card down / up"));
-    assert_eq!(keys(1, 2), ("⏎  C-l", "focus or resume"));
-    assert_eq!(keys(1, 3), ("C-l", "editor, from Claude Code"));
-    assert_eq!(keys(1, 4), ("C-h", "back to sidebar / Claude Code"));
-    assert_eq!(keys(1, 5), ("C-/ h l", "sidebar / pane"));
+    assert_eq!(keys(1, 1), ("gg G", "select first / last"));
+    assert_eq!(keys(1, 2), ("J K", "move card down / up"));
+    assert_eq!(keys(1, 3), ("⏎  C-l", "focus or resume"));
+    assert_eq!(keys(1, 4), ("C-l", "editor, from Claude Code"));
+    assert_eq!(keys(1, 5), ("C-h", "back to sidebar / Claude Code"));
+    assert_eq!(keys(1, 6), ("C-/ h l", "sidebar / pane"));
 }
 
 #[test]
@@ -166,8 +167,8 @@ fn a_group_with_every_key_unbound_drops_its_heading() {
 fn a_pair_with_its_first_key_unbound_shows_the_second_alone() {
     let groups = groups(&Keymap::default().bind(Action::Sidebar, None));
 
-    assert_eq!(groups[1].1[5].keys, "l");
-    assert_eq!(groups[1].1[5].what, "focus the pane");
+    assert_eq!(groups[1].1[6].keys, "l");
+    assert_eq!(groups[1].1[6].what, "focus the pane");
 }
 
 #[test]
@@ -259,7 +260,7 @@ fn two_columns_stack_each_sides_groups_without_aligning_their_headings() {
 
     assert_eq!(
         lines[11],
-        format!("  ⏎  C-l focus or resume{}OTHER", " ".repeat(18))
+        format!("  J K    move card down / up{}OTHER", " ".repeat(14))
     );
 }
 
@@ -306,15 +307,15 @@ fn the_box_is_as_wide_as_its_widest_line_with_a_margin_and_borders() {
 fn one_column_stacks_every_group_in_order() {
     let lines = texts(&lines(&Keymap::default(), ACCENT, ONE_COLUMN));
 
-    assert_eq!(lines.len(), 34);
+    assert_eq!(lines.len(), 35);
     assert_eq!(lines[0], "  SESSIONS");
     assert_eq!(lines[1], "  n      start: directory and agent");
     assert_eq!(lines[7], "");
     assert_eq!(lines[8], "  MOVE");
-    assert_eq!(lines[16], "  LAYOUT");
-    assert_eq!(lines[22], "  FIND & EDIT");
-    assert_eq!(lines[27], "  OTHER");
-    assert_eq!(lines[31], "  q      quit (asks if busy)");
+    assert_eq!(lines[17], "  LAYOUT");
+    assert_eq!(lines[23], "  FIND & EDIT");
+    assert_eq!(lines[28], "  OTHER");
+    assert_eq!(lines[32], "  q      quit (asks if busy)");
 }
 
 #[test]
@@ -322,7 +323,7 @@ fn a_key_after_the_prefix_is_bold_in_the_accent() {
     let lines = lines(&Keymap::default(), ACCENT, ONE_COLUMN);
 
     assert_eq!(
-        styled(&lines[17], "z"),
+        styled(&lines[18], "z"),
         Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)
     );
 }
