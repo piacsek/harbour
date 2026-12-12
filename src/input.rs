@@ -16,6 +16,13 @@ const PASTE_START: &[u8] = b"\x1b[200~";
 #[derive(Default)]
 pub struct Input {
     buffer: Vec<u8>,
+    escaped: bool,
+}
+
+pub enum Got {
+    Bytes(usize),
+    TimedOut,
+    Interrupted,
 }
 
 enum Step {
@@ -31,17 +38,21 @@ impl Input {
 
     pub fn read_with(
         &mut self,
-        mut read: impl FnMut(&mut [u8], Duration) -> io::Result<usize>,
+        mut read: impl FnMut(&mut [u8], Duration) -> io::Result<Got>,
         timeout: Duration,
     ) -> io::Result<Vec<Event>> {
         let mut chunk = [0; CHUNK];
         let mut events = Vec::new();
         let mut wait = timeout;
         loop {
-            let read = read(&mut chunk, wait)?;
-            if read == 0 && !wait.is_zero() {
-                events.extend(self.flush());
-            }
+            let read = match read(&mut chunk, wait)? {
+                Got::Bytes(read) => read,
+                Got::TimedOut if !wait.is_zero() => {
+                    events.extend(self.flush());
+                    0
+                }
+                Got::TimedOut | Got::Interrupted => 0,
+            };
             events.extend(self.feed(&chunk[..read], read == CHUNK));
             if read == 0 || (read < CHUNK && self.buffer.is_empty()) {
                 return Ok(events);
@@ -53,81 +64,71 @@ impl Input {
     pub fn feed(&mut self, bytes: &[u8], full: bool) -> Vec<Event> {
         let mut events = Vec::new();
         for (index, byte) in bytes.iter().enumerate() {
-            if !self.buffer.is_empty()
-                && self.buffer != [0x1b]
-                && !self.buffer.starts_with(PASTE_START)
-                && (*byte == 0x1b || self.buffer.len() >= PENDING_CAP)
-            {
-                events.extend(self.flush());
-                self.buffer.clear();
+            if *byte == 0x1b && self.buffer == [0x1b] {
+                if self.escaped {
+                    events.push(esc());
+                }
+                self.escaped = true;
+            } else {
+                if !self.buffer.is_empty()
+                    && !self.buffer.starts_with(PASTE_START)
+                    && (*byte == 0x1b || self.buffer.len() >= PENDING_CAP)
+                {
+                    events.extend(self.flush());
+                    events.extend(self.emit(Step::Skip));
+                }
+                self.buffer.push(*byte);
             }
-            self.buffer.push(*byte);
             events.extend(self.settle(index + 1 < bytes.len() || full));
         }
         events
     }
 
     fn settle(&mut self, more: bool) -> Vec<Event> {
-        let mut events = Vec::new();
-        if let [0x1b, 0x1b, rest @ ..] = self.buffer.as_slice()
-            && match rest {
-                [] => !more,
-                [b'O' | b'[', ..] => false,
-                _ => true,
-            }
-        {
-            self.buffer.remove(0);
-            events.push(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
-        }
         let step = parse(&self.buffer, more);
-        events.extend(self.apply(step));
-        events
+        self.emit(step)
     }
 
     fn flush(&mut self) -> Vec<Event> {
-        let mut events = Vec::new();
-        if matches!(
-            self.buffer.as_slice(),
-            [0x1b, 0x1b] | [0x1b, 0x1b, b'O' | b'[']
-        ) {
-            self.buffer.remove(0);
-            events.push(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
-        }
         let step = match self.buffer.as_slice() {
             [0x1b, second @ (b'O' | b'[')] => alt(parse(&[*second], false)),
             buffer => parse(buffer, false),
         };
-        events.extend(self.apply(step));
-        events
+        self.emit(step)
     }
 
-    fn apply(&mut self, step: Step) -> Option<Event> {
-        match step {
-            Step::Wait => None,
-            Step::Skip => {
-                self.buffer.clear();
-                None
+    fn emit(&mut self, step: Step) -> Vec<Event> {
+        let event = match step {
+            Step::Wait => return Vec::new(),
+            Step::Skip => None,
+            Step::Emit(event) => Some(event),
+        };
+        let sequence = matches!(self.buffer.as_slice(), [0x1b, b'[' | b'O', _, ..]);
+        self.buffer.clear();
+        let escaped = std::mem::take(&mut self.escaped);
+        match event {
+            Some(Event::Key(mut key)) if escaped && sequence => {
+                key.modifiers |= KeyModifiers::ALT;
+                vec![Event::Key(key)]
             }
-            Step::Emit(event) => {
-                self.buffer.clear();
-                Some(event)
-            }
+            event => escaped.then(esc).into_iter().chain(event).collect(),
         }
     }
 }
 
-fn read_fd(fd: BorrowedFd, chunk: &mut [u8], timeout: Duration) -> io::Result<usize> {
+fn read_fd(fd: BorrowedFd, chunk: &mut [u8], timeout: Duration) -> io::Result<Got> {
     let timeout = PollTimeout::try_from(timeout).unwrap_or(PollTimeout::MAX);
     let mut watched = [PollFd::new(fd, PollFlags::POLLIN)];
     match nix::poll::poll(&mut watched, timeout) {
-        Ok(0) | Err(Errno::EINTR) => return Ok(0),
+        Ok(0) => return Ok(Got::TimedOut),
+        Err(Errno::EINTR) => return Ok(Got::Interrupted),
         Ok(_) => {}
         Err(error) => return Err(error.into()),
     }
     match nix::unistd::read(fd.as_raw_fd(), chunk) {
         Ok(0) => Err(io::ErrorKind::UnexpectedEof.into()),
-        Ok(read) => Ok(read),
-        Err(Errno::EINTR | Errno::EAGAIN) => Ok(0),
+        Ok(read) => Ok(Got::Bytes(read)),
+        Err(Errno::EINTR | Errno::EAGAIN) => Ok(Got::Interrupted),
         Err(error) => Err(error.into()),
     }
 }
@@ -507,6 +508,10 @@ fn alt(step: Step) -> Step {
         }
         step => step,
     }
+}
+
+fn esc() -> Event {
+    Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE))
 }
 
 fn key(code: KeyCode) -> Step {

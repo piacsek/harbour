@@ -5,7 +5,7 @@ use std::time::Duration;
 use crossterm::event::{
     Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use harbour::input::Input;
+use harbour::input::{Got, Input};
 
 #[test]
 fn legacy_keys_read_as_before() {
@@ -255,11 +255,21 @@ fn an_escape_before_a_key_sequence_reads_as_alt_with_that_key() {
 }
 
 #[test]
+fn a_paste_right_after_an_escape_reads_as_esc_then_the_whole_paste() {
+    let text = format!("{}\r{}", "acme ".repeat(10), "acme ".repeat(10));
+    let bytes = [b"\x1b".as_slice(), &pasted(&text)].concat();
+
+    let events = parsed(&bytes);
+
+    assert_eq!(events, [key(KeyCode::Esc), Event::Paste(text)]);
+}
+
+#[test]
 fn alt_o_ending_a_read_reads_once_the_next_read_times_out() {
     let mut input = Input::default();
 
     let ending = read_once(&mut input, b"\x1bO");
-    let timed_out = read_once(&mut input, b"");
+    let timed_out = timed_out(&mut input);
     let later = read_once(&mut input, b"x");
 
     assert_eq!(ending, []);
@@ -272,7 +282,7 @@ fn alt_bracket_ending_a_read_reads_once_the_next_read_times_out() {
     let mut input = Input::default();
 
     let ending = read_once(&mut input, b"\x1b[");
-    let timed_out = read_once(&mut input, b"");
+    let timed_out = timed_out(&mut input);
 
     assert_eq!(ending, []);
     assert_eq!(timed_out, [with(KeyCode::Char('['), KeyModifiers::ALT)]);
@@ -286,6 +296,21 @@ fn an_arrow_split_after_its_second_byte_reads_whole() {
     let second = read_once(&mut input, b"A");
 
     assert_eq!(first, []);
+    assert_eq!(second, [key(KeyCode::Up)]);
+}
+
+#[test]
+fn an_arrow_split_by_an_interrupted_read_reads_whole() {
+    let mut input = Input::default();
+
+    let first = read_once(&mut input, b"\x1b[");
+    let interrupted = input
+        .read_with(|_, _| Ok(Got::Interrupted), Duration::from_millis(30))
+        .unwrap();
+    let second = read_once(&mut input, b"A");
+
+    assert_eq!(first, []);
+    assert_eq!(interrupted, []);
     assert_eq!(second, [key(KeyCode::Up)]);
 }
 
@@ -325,7 +350,7 @@ fn an_escape_ending_a_full_read_reads_as_esc_once_the_next_read_times_out() {
     let full = [vec![b'a'; 1023], vec![0x1b]].concat();
 
     read_once(&mut input, &full);
-    let timed_out = read_once(&mut input, b"");
+    let timed_out = timed_out(&mut input);
     let later = read_once(&mut input, b"x");
 
     assert_eq!(timed_out, [key(KeyCode::Esc)]);
@@ -521,9 +546,9 @@ fn read_in_pieces(bytes: &[u8], size: usize) -> Vec<Event> {
     Input::default()
         .read_with(
             |chunk, _| {
-                Ok(pieces.next().map_or(0, |piece| {
+                Ok(pieces.next().map_or(Got::TimedOut, |piece| {
                     chunk[..piece.len()].copy_from_slice(piece);
-                    piece.len()
+                    Got::Bytes(piece.len())
                 }))
             },
             Duration::ZERO,
@@ -536,12 +561,18 @@ fn read_once(input: &mut Input, bytes: &[u8]) -> Vec<Event> {
     input
         .read_with(
             |chunk, _| {
-                Ok(pieces.next().map_or(0, |piece| {
+                Ok(pieces.next().map_or(Got::TimedOut, |piece| {
                     chunk[..piece.len()].copy_from_slice(piece);
-                    piece.len()
+                    Got::Bytes(piece.len())
                 }))
             },
             Duration::from_millis(30),
         )
+        .unwrap()
+}
+
+fn timed_out(input: &mut Input) -> Vec<Event> {
+    input
+        .read_with(|_, _| Ok(Got::TimedOut), Duration::from_millis(30))
         .unwrap()
 }
