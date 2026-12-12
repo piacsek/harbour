@@ -149,6 +149,7 @@ fn a_card_whose_command_resumes_a_conversation_follows_it_once_written() {
     let mut transcript =
         Transcript::rollout(&codex.sessions(), &codex.directory()).since(SystemTime::now());
     transcript.read_now();
+    sleep(Duration::from_millis(300));
     append(&old, &event("task_started"));
 
     transcript.read_now();
