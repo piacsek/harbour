@@ -26,6 +26,7 @@ pub(super) struct Logging {
     focus: Option<Focus>,
     failed: Option<String>,
     quit: bool,
+    checked: usize,
 }
 
 #[derive(PartialEq)]
@@ -68,6 +69,10 @@ impl App {
     pub fn with_log(mut self, log: Log) -> App {
         self.logging.log = log;
         self
+    }
+
+    pub fn lives_checked(&self) -> usize {
+        self.logging.checked
     }
 
     pub fn with_slow_frame(mut self, slow: Duration) -> App {
@@ -204,6 +209,9 @@ impl App {
 
     pub(super) fn log_changes(&mut self) {
         self.note_selection();
+        if !self.logging.log.is_on() {
+            return;
+        }
         self.log_lives();
         let entry = self.sessions.get(self.selected);
         let selected = entry.map(selection);
@@ -278,6 +286,7 @@ impl App {
     }
 
     fn log_lives(&mut self) {
+        self.logging.checked += 1;
         let log = &self.logging.log;
         let program = self.command.first().map_or("", String::as_str);
         let editor_program = self.editor.as_ref().map_or("", |editor| editor.name());

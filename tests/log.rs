@@ -1,5 +1,6 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -184,6 +185,51 @@ fn a_finished_log_holds_every_line_written_before_it_finished() {
 
     let text = fs::read_to_string(own_file(&dir)).unwrap();
     assert!(text.ends_with(" input to=picker bytes=1999\n"), "{text}");
+}
+
+#[test]
+fn a_log_finished_after_a_panic_ends_with_a_panic_line_after_every_line_before_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let dir = private_folder(scratch.path());
+    let log = Log::open(&dir);
+    let app_log = log.clone();
+
+    let ran = panic::catch_unwind(AssertUnwindSafe(|| {
+        log.finish_after(5 * deadline(), move || {
+            for line in 0..2000 {
+                app_log.write(|| format!("input to=picker bytes={line}"));
+            }
+            panic!("acme fault");
+        })
+    }));
+
+    assert!(ran.is_err());
+    let text = fs::read_to_string(own_file(&dir)).unwrap();
+    let mut last = text.lines().rev();
+    assert!(last.next().unwrap().ends_with(" panic"), "{text}");
+    assert!(
+        last.next()
+            .unwrap()
+            .ends_with(" input to=picker bytes=1999"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_log_finished_after_a_run_without_a_panic_writes_no_panic_line() {
+    let scratch = tempfile::tempdir().unwrap();
+    let dir = private_folder(scratch.path());
+    let log = Log::open(&dir);
+    let app_log = log.clone();
+
+    let ran = log.finish_after(5 * deadline(), move || {
+        app_log.write(|| "quit sessions=0".to_string());
+        7
+    });
+
+    assert_eq!(ran, 7);
+    let text = fs::read_to_string(own_file(&dir)).unwrap();
+    assert!(text.ends_with(" quit sessions=0\n"), "{text}");
 }
 
 #[test]
