@@ -12,7 +12,7 @@ use crate::facts::Colors;
 use crate::keymap::{Action, Keymap};
 use crate::rename::scrolled;
 use crate::state::{Counts, State, named_title};
-use crate::text::{columns, fit};
+use crate::text::{clean, columns, fit};
 use crate::zoom::{Headline, info};
 
 pub const MOST: usize = 9;
@@ -35,6 +35,7 @@ const CUT: &str = "…";
 const CHIP_GAP: &str = "   ";
 const WIDE_OF: (usize, usize) = (3, 4);
 const STATUS_ROWS: usize = 4;
+const SMALL: (u16, u16) = (30, 6);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Move {
@@ -438,4 +439,51 @@ fn prompt(row: &str) -> bool {
     let row = row.trim();
     let row = row.strip_prefix('│').unwrap_or(row).trim_start();
     row.starts_with(['>', '❯', '!', '#'])
+}
+
+pub fn small(tile: Rect) -> bool {
+    tile.width < SMALL.0 || tile.height < SMALL.1
+}
+
+pub fn summary(
+    headline: &Headline,
+    ended: Option<&Ended>,
+    tool: Option<&str>,
+    room: usize,
+) -> Vec<Line<'static>> {
+    vec![
+        Line::from(fit(&headline.title, room)),
+        state_line(headline, ended, room),
+        Line::from(tool.map(|tool| fit(&clean(tool), room)).unwrap_or_default()),
+    ]
+}
+
+fn state_line(headline: &Headline, ended: Option<&Ended>, room: usize) -> Line<'static> {
+    if room == 0 {
+        return Line::default();
+    }
+    let (word, style) = match (ended, headline.state) {
+        (Some(Ended::Stopped(_)), _) => ("stopped".to_string(), Style::new()),
+        (Some(Ended::Exited(code)), _) => exited(code),
+        (None, State::Working) => ("working".to_string(), Style::new()),
+        (None, State::Blocked) => ("waiting on you".to_string(), Style::new()),
+        (None, State::Idle) => ("idle".to_string(), Style::new()),
+        (None, State::Exited) => ("exited".to_string(), Style::new()),
+        (None, State::Unknown) => ("unknown".to_string(), Style::new()),
+    };
+    let state = headline.state;
+    let mut spans = vec![Span::styled(state.glyph(), state.style())];
+    if room < 3 {
+        return Line::from(spans);
+    }
+    let worded = 2 + columns(&word);
+    spans.push(Span::from(" "));
+    spans.push(Span::styled(fit(&word, room - 2), style));
+    if let Some(age) = &headline.age
+        && worded + 1 + columns(age) <= room
+    {
+        spans.push(Span::from(" "));
+        spans.push(Span::styled(age.clone(), Modifier::DIM));
+    }
+    Line::from(spans)
 }

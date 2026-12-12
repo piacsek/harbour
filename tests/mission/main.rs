@@ -18,6 +18,7 @@ use ratatui::widgets::BorderType;
 mod filters;
 mod input_box;
 mod pages;
+mod summary;
 
 #[test]
 fn one_or_two_sessions_sit_side_by_side() {
