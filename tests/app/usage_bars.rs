@@ -128,6 +128,10 @@ fn t_or_shift_t_while_the_report_loads_shows_its_text_as_it_arrives() {
         upper.contains("Current week (all models): 90% used"),
         "{upper}"
     );
+    assert!(!lower.contains(" t bars "), "{lower}");
+    assert!(!lower.contains("reading usage…"), "{lower}");
+    assert!(!upper.contains(" t bars "), "{upper}");
+    assert!(!upper.contains("reading usage…"), "{upper}");
 }
 
 #[test]
