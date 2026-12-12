@@ -520,7 +520,13 @@ impl Reader<'_> {
                 matches!(action, Action::New | Action::End | Action::Close)
                     && matches!(c, 'j' | 'J' | 'k' | 'K')
             }) {
-                let what = format!("{:?} moves the selection in the sidebar", c.to_string());
+                let moves = match c {
+                    'j' => "the selection down",
+                    'k' => "the selection up",
+                    'J' => "the card down",
+                    _ => "the card up",
+                };
+                let what = format!("{:?} moves {moves}", c.to_string());
                 return Err(self.refusal(&span, &key, &what));
             }
             written.push((span, key, action, bound));

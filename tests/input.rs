@@ -19,7 +19,6 @@ fn legacy_keys_read_as_before() {
     assert_eq!(parsed(b"\t"), [key(KeyCode::Tab)]);
     assert_eq!(parsed(b"\x7f"), [key(KeyCode::Backspace)]);
     assert_eq!(parsed(b"\x1b"), [key(KeyCode::Esc)]);
-    assert_eq!(parsed(b"\x1b\x1b"), [key(KeyCode::Esc)]);
     assert_eq!(
         parsed(b"\x1b[Z"),
         [with(KeyCode::BackTab, KeyModifiers::SHIFT)]
@@ -232,6 +231,66 @@ fn an_escape_at_the_end_of_a_full_read_waits_for_the_rest() {
 }
 
 #[test]
+fn an_escape_before_another_reads_as_esc_and_the_rest_as_after_an_escape() {
+    assert_eq!(parsed(b"\x1b\x1b"), [key(KeyCode::Esc), key(KeyCode::Esc)]);
+    assert_eq!(
+        parsed(b"\x1b\x1b[D"),
+        [key(KeyCode::Esc), key(KeyCode::Left)]
+    );
+    assert_eq!(
+        parsed(b"\x1b\x1ba"),
+        [
+            key(KeyCode::Esc),
+            with(KeyCode::Char('a'), KeyModifiers::ALT)
+        ]
+    );
+}
+
+#[test]
+fn alt_o_and_alt_bracket_ending_a_read_read_as_alt_keys() {
+    assert_eq!(parsed(b"\x1bO"), [with(KeyCode::Char('O'), ALT_SHIFT)]);
+    assert_eq!(
+        parsed(b"\x1b["),
+        [with(KeyCode::Char('['), KeyModifiers::ALT)]
+    );
+}
+
+#[test]
+fn a_key_after_alt_o_ending_a_read_still_reads() {
+    let mut input = Input::default();
+
+    let first = input.feed(b"\x1bO", false);
+    let second = input.feed(b"x", false);
+
+    assert_eq!(first, [with(KeyCode::Char('O'), ALT_SHIFT)]);
+    assert_eq!(second, [key(KeyCode::Char('x'))]);
+}
+
+#[test]
+fn alt_o_at_the_end_of_a_full_read_waits_for_the_rest() {
+    let mut input = Input::default();
+
+    let first = input.feed(b"\x1bO", true);
+    let second = input.feed(b"A", false);
+
+    assert_eq!(first, []);
+    assert_eq!(second, [key(KeyCode::Up)]);
+}
+
+#[test]
+fn an_escape_ending_a_full_read_reads_as_esc_once_the_next_read_times_out() {
+    let mut input = Input::default();
+    let full = [vec![b'a'; 1023], vec![0x1b]].concat();
+
+    read_once(&mut input, &full);
+    let timed_out = read_once(&mut input, b"");
+    let later = read_once(&mut input, b"x");
+
+    assert_eq!(timed_out, [key(KeyCode::Esc)]);
+    assert_eq!(later, [key(KeyCode::Char('x'))]);
+}
+
+#[test]
 fn a_bracketed_paste_reads_as_one_paste() {
     assert_eq!(
         parsed(b"\x1b[200~acme\r\x1b[27;2;13~\x1b[201~"),
@@ -384,6 +443,7 @@ fn keys_that_arrived_before_the_hangup_are_read_first() {
 
 const CTRL_SHIFT: KeyModifiers = KeyModifiers::CONTROL.union(KeyModifiers::SHIFT);
 const ALT_CTRL: KeyModifiers = KeyModifiers::ALT.union(KeyModifiers::CONTROL);
+const ALT_SHIFT: KeyModifiers = KeyModifiers::ALT.union(KeyModifiers::SHIFT);
 
 fn parsed(bytes: &[u8]) -> Vec<Event> {
     Input::default().feed(bytes, false)
@@ -425,6 +485,21 @@ fn read_in_pieces(bytes: &[u8], size: usize) -> Vec<Event> {
                 }))
             },
             Duration::ZERO,
+        )
+        .unwrap()
+}
+
+fn read_once(input: &mut Input, bytes: &[u8]) -> Vec<Event> {
+    let mut pieces = [bytes].into_iter();
+    input
+        .read_with(
+            |chunk, _| {
+                Ok(pieces.next().map_or(0, |piece| {
+                    chunk[..piece.len()].copy_from_slice(piece);
+                    piece.len()
+                }))
+            },
+            Duration::from_millis(30),
         )
         .unwrap()
 }

@@ -39,6 +39,9 @@ impl Input {
         let mut wait = timeout;
         loop {
             let read = read(&mut chunk, wait)?;
+            if read == 0 && !wait.is_zero() {
+                events.extend(self.settle(false));
+            }
             events.extend(self.feed(&chunk[..read], read == CHUNK));
             if read == 0 || (read < CHUNK && self.buffer.is_empty()) {
                 return Ok(events);
@@ -54,19 +57,27 @@ impl Input {
                 && !self.buffer.starts_with(PASTE_START)
                 && (*byte == 0x1b || self.buffer.len() >= PENDING_CAP)
             {
+                events.extend(self.settle(false));
                 self.buffer.clear();
             }
             self.buffer.push(*byte);
-            match parse(&self.buffer, index + 1 < bytes.len() || full) {
-                Step::Wait => {}
-                Step::Skip => self.buffer.clear(),
-                Step::Emit(event) => {
-                    events.push(event);
-                    self.buffer.clear();
-                }
-            }
+            events.extend(self.settle(index + 1 < bytes.len() || full));
         }
         events
+    }
+
+    fn settle(&mut self, more: bool) -> Option<Event> {
+        match parse(&self.buffer, more) {
+            Step::Wait => None,
+            Step::Skip => {
+                self.buffer.clear();
+                None
+            }
+            Step::Emit(event) => {
+                self.buffer.clear();
+                Some(event)
+            }
+        }
     }
 }
 
@@ -91,7 +102,7 @@ fn parse(buffer: &[u8], more: bool) -> Step {
         [] => Step::Wait,
         [0x1b] if more => Step::Wait,
         [0x1b] => key(KeyCode::Esc),
-        [0x1b, b'O'] => Step::Wait,
+        [0x1b, b'O' | b'['] if more => Step::Wait,
         [0x1b, b'O', last, ..] => match last {
             b'D' => key(KeyCode::Left),
             b'C' => key(KeyCode::Right),
@@ -102,7 +113,7 @@ fn parse(buffer: &[u8], more: bool) -> Step {
             b'P'..=b'S' => key(KeyCode::F(1 + last - b'P')),
             _ => Step::Skip,
         },
-        [0x1b, b'[', ..] => csi(buffer),
+        [0x1b, b'[', _, ..] => csi(buffer),
         [0x1b, rest @ ..] => match parse(rest, more) {
             Step::Emit(Event::Key(mut alt)) => {
                 alt.modifiers |= KeyModifiers::ALT;
@@ -124,9 +135,7 @@ fn parse(buffer: &[u8], more: bool) -> Step {
 }
 
 fn csi(buffer: &[u8]) -> Step {
-    let Some(&third) = buffer.get(2) else {
-        return Step::Wait;
-    };
+    let third = buffer[2];
     let last = buffer[buffer.len() - 1];
     match third {
         b'[' => match buffer.get(3) {
