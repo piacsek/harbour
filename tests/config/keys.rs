@@ -335,7 +335,7 @@ fn a_sidebar_key_on_j_is_refused() {
     assert_eq!(
         refusal(home.path()),
         format!(
-            "{}:2: keys.new: \"j\" moves the selection in the sidebar",
+            "{}:2: keys.new: \"j\" moves the selection down",
             path.display()
         )
     );
@@ -348,8 +348,19 @@ fn a_sidebar_key_on_k_is_refused() {
 
     assert_eq!(
         refusal(home.path()),
+        format!("{}:2: keys.end: \"K\" moves the card up", path.display())
+    );
+}
+
+#[test]
+fn a_sidebar_key_on_lowercase_k_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let path = write_config(home.path(), "[keys]\nend = \"k\"\n");
+
+    assert_eq!(
+        refusal(home.path()),
         format!(
-            "{}:2: keys.end: \"K\" moves the selection in the sidebar",
+            "{}:2: keys.end: \"k\" moves the selection up",
             path.display()
         )
     );
@@ -363,7 +374,7 @@ fn close_on_j_is_refused() {
     assert_eq!(
         refusal(home.path()),
         format!(
-            "{}:2: keys.close: \"j\" moves the selection in the sidebar",
+            "{}:2: keys.close: \"j\" moves the selection down",
             path.display()
         )
     );
@@ -377,7 +388,7 @@ fn close_on_capital_j_is_refused() {
     assert_eq!(
         refusal(home.path()),
         format!(
-            "{}:2: keys.close: \"J\" moves the selection in the sidebar",
+            "{}:2: keys.close: \"J\" moves the card down",
             path.display()
         )
     );

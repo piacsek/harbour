@@ -122,20 +122,23 @@ impl App {
         if self.forward(key) {
             return;
         }
+        let typing = KeyModifiers::SHIFT.contains(acted.modifiers);
         match acted.code {
             _ if is_ctrl(acted, 'l') => self.focus_or_resume(),
             _ if is_ctrl(acted, 'm') => self.focus_or_resume(),
             _ if is_ctrl(key, 'c') => self.quit(),
             KeyCode::Enter => self.focus_or_resume(),
-            KeyCode::Char(c) if self.keymap.action_on(c) == Some(Action::New) => self.new_session(),
-            KeyCode::Char(c) if self.keymap.action_on(c) == Some(Action::End) => {
+            KeyCode::Char(c) if typing && self.keymap.action_on(c) == Some(Action::New) => {
+                self.new_session()
+            }
+            KeyCode::Char(c) if typing && self.keymap.action_on(c) == Some(Action::End) => {
                 self.end_or_remove()
             }
-            KeyCode::Char(c) if self.keymap.action_on(c) == Some(Action::Close) => {
+            KeyCode::Char(c) if typing && self.keymap.action_on(c) == Some(Action::Close) => {
                 self.close_or_remove()
             }
-            KeyCode::Char(c) if typed(acted, c) == 'J' => self.move_card(true),
-            KeyCode::Char(c) if typed(acted, c) == 'K' => self.move_card(false),
+            KeyCode::Char(c) if typing && typed(acted, c) == 'J' => self.move_card(true),
+            KeyCode::Char(c) if typing && typed(acted, c) == 'K' => self.move_card(false),
             KeyCode::Char('j') => {
                 self.select((self.selected + 1).min(self.sessions.len().saturating_sub(1)))
             }

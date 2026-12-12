@@ -18,6 +18,12 @@ pub struct Input {
     buffer: Vec<u8>,
 }
 
+pub enum Got {
+    Bytes(usize),
+    TimedOut,
+    Interrupted,
+}
+
 enum Step {
     Wait,
     Skip,
@@ -31,14 +37,22 @@ impl Input {
 
     pub fn read_with(
         &mut self,
-        mut read: impl FnMut(&mut [u8], Duration) -> io::Result<usize>,
+        mut read: impl FnMut(&mut [u8], Duration) -> io::Result<Got>,
         timeout: Duration,
     ) -> io::Result<Vec<Event>> {
         let mut chunk = [0; CHUNK];
         let mut events = Vec::new();
         let mut wait = timeout;
         loop {
-            let read = read(&mut chunk, wait)?;
+            let read = match read(&mut chunk, wait)? {
+                Got::Bytes(read) => read,
+                Got::TimedOut if !wait.is_zero() && self.buffer == [0x1b] => {
+                    self.buffer.clear();
+                    events.push(esc());
+                    0
+                }
+                Got::TimedOut | Got::Interrupted => 0,
+            };
             events.extend(self.feed(&chunk[..read], read == CHUNK));
             if read == 0 || (read < CHUNK && self.buffer.is_empty()) {
                 return Ok(events);
@@ -54,6 +68,9 @@ impl Input {
                 && !self.buffer.starts_with(PASTE_START)
                 && (*byte == 0x1b || self.buffer.len() >= PENDING_CAP)
             {
+                if self.buffer == [0x1b] {
+                    events.push(esc());
+                }
                 self.buffer.clear();
             }
             self.buffer.push(*byte);
@@ -70,18 +87,19 @@ impl Input {
     }
 }
 
-fn read_fd(fd: BorrowedFd, chunk: &mut [u8], timeout: Duration) -> io::Result<usize> {
+fn read_fd(fd: BorrowedFd, chunk: &mut [u8], timeout: Duration) -> io::Result<Got> {
     let timeout = PollTimeout::try_from(timeout).unwrap_or(PollTimeout::MAX);
     let mut watched = [PollFd::new(fd, PollFlags::POLLIN)];
     match nix::poll::poll(&mut watched, timeout) {
-        Ok(0) | Err(Errno::EINTR) => return Ok(0),
+        Ok(0) => return Ok(Got::TimedOut),
+        Err(Errno::EINTR) => return Ok(Got::Interrupted),
         Ok(_) => {}
         Err(error) => return Err(error.into()),
     }
     match nix::unistd::read(fd.as_raw_fd(), chunk) {
         Ok(0) => Err(io::ErrorKind::UnexpectedEof.into()),
-        Ok(read) => Ok(read),
-        Err(Errno::EINTR | Errno::EAGAIN) => Ok(0),
+        Ok(read) => Ok(Got::Bytes(read)),
+        Err(Errno::EINTR | Errno::EAGAIN) => Ok(Got::Interrupted),
         Err(error) => Err(error.into()),
     }
 }
@@ -459,6 +477,10 @@ fn utf8(buffer: &[u8]) -> Step {
             }
         }
     }
+}
+
+fn esc() -> Event {
+    Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE))
 }
 
 fn key(code: KeyCode) -> Step {
