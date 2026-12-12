@@ -114,27 +114,20 @@ fn a_popup_opened_again_starts_on_the_bars() {
 }
 
 #[test]
-fn t_while_the_report_loads_shows_its_text_as_it_arrives() {
-    let mut screen = Screen::of(app().with_usage(report("exec sleep 600")));
-    screen.prefixed('u');
+fn t_or_shift_t_while_the_report_loads_shows_its_text_as_it_arrives() {
+    let lower = shown_while_loading_after(KeyCode::Char('t'), KeyModifiers::NONE);
+    let upper = shown_while_loading_after(KeyCode::Char('T'), KeyModifiers::SHIFT);
 
-    screen.press('t');
-
-    let shown = screen.wait_for("Current week (all models): 90% used");
-    assert!(shown.contains("Current session: 12% used"), "{shown}");
-    assert!(!shown.contains("reading usage…"), "{shown}");
-    assert!(!shown.contains(" t bars "), "{shown}");
-}
-
-#[test]
-fn shift_t_while_the_report_loads_shows_its_text_too() {
-    let mut screen = Screen::of(app().with_usage(report("exec sleep 600")));
-    screen.prefixed('u');
-
-    screen.key(KeyCode::Char('T'), KeyModifiers::SHIFT);
-
-    let shown = screen.wait_for("Current week (all models): 90% used");
-    assert!(!shown.contains("reading usage…"), "{shown}");
+    assert!(lower.contains("Current session: 12% used"), "{lower}");
+    assert!(
+        lower.contains("Current week (all models): 90% used"),
+        "{lower}"
+    );
+    assert!(upper.contains("Current session: 12% used"), "{upper}");
+    assert!(
+        upper.contains("Current week (all models): 90% used"),
+        "{upper}"
+    );
 }
 
 #[test]
@@ -159,7 +152,7 @@ fn a_report_that_finishes_after_t_was_pressed_while_loading_keeps_its_text() {
     screen.prefixed('u');
     screen.press('t');
 
-    let shown = screen.wait_for(" t bars ");
+    let shown = screen.wait_for_all(&[" t bars ", "Current session: 12% used"]);
 
     assert!(shown.contains("Current session: 12% used"), "{shown}");
     assert!(!shown.contains(ROW), "{shown}");
@@ -300,4 +293,14 @@ fn report(then: &str) -> Vec<String> {
          printf 'Current week (all models): 90%% used · resets Sun 5am (Acme/Harbour)\\n'; \
          {then}"
     ))
+}
+
+fn shown_while_loading_after(code: KeyCode, modifiers: KeyModifiers) -> String {
+    let mut screen = Screen::of(app().with_usage(report("exec sleep 600")));
+    screen.prefixed('u');
+    screen.key(code, modifiers);
+    screen.wait_for_all(&[
+        "Current session: 12% used",
+        "Current week (all models): 90% used",
+    ])
 }

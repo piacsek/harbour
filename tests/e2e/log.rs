@@ -5,6 +5,8 @@ use std::time::{Duration, Instant};
 
 use harbour::tui::SESSION_COMMAND;
 
+use crate::timing::deadline;
+
 use crate::Server;
 
 const TITLED_AGENT: &str = concat!(
@@ -70,7 +72,7 @@ fn the_log_never_holds_what_was_typed_pasted_or_a_title() {
 }
 
 pub(crate) fn wait_for_log(home: &Path, text: &str) -> String {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         let last = newest_log(home);
         if last.contains(text) {
@@ -78,7 +80,7 @@ pub(crate) fn wait_for_log(home: &Path, text: &str) -> String {
         }
         assert!(
             Instant::now() < deadline,
-            "waited 10 s for {text:?} in harbour's log, which held:\n{last}"
+            "waited for {text:?} in harbour's log, which held:\n{last}"
         );
         sleep(Duration::from_millis(50));
     }

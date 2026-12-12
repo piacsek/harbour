@@ -8,6 +8,7 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::cursor::Shape;
 use ratatui::layout::Position;
 
+use crate::deadline;
 use crate::sidebar_name;
 use crate::{Screen, frames, needs_a_terminal, script};
 
@@ -121,7 +122,7 @@ fn focused(agent: Vec<String>) -> Screen {
 }
 
 fn cursor_changed(screen: &mut Screen, before: Option<Position>) -> Option<Position> {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         screen.draw();
         let now = screen.cursor();
@@ -130,7 +131,7 @@ fn cursor_changed(screen: &mut Screen, before: Option<Position>) -> Option<Posit
         }
         assert!(
             Instant::now() < deadline,
-            "waited 5 s for the cursor to leave {before:?}"
+            "waited for the cursor to leave {before:?}"
         );
         sleep(Duration::from_millis(20));
     }

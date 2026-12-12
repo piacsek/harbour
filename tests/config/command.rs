@@ -9,7 +9,7 @@ use crate::{config_path, write_config};
 fn harbour_config_names_the_file_and_every_default() {
     let home = tempfile::tempdir().unwrap();
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert_eq!(
         stdout(&output),
@@ -29,7 +29,7 @@ fn harbour_config_shows_what_the_file_sets() {
         "editor = [\"nvim\", \"--clean\"]\neditor_dir = \"exact\"\npicker_list = [\"/bin/sh\", \"-c\", \"acme-jump -s\"]\nsidebar_width = 40\naccent = \"#d7875f\"\nnerd_font = true\nclaude_icon = \"clawd\"\nhints = false\ncheck_updates = false\nprefix = \"C-]\"\ntidy_after = \"off\"\n[keys]\nzoom = \"f\"\nusage = \"none\"\n",
     );
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert_eq!(
         stdout(&output),
@@ -45,7 +45,7 @@ fn harbour_config_shows_a_mirrored_editor_directory_from_the_file() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "editor_dir = \"mirror\"\n");
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert!(
         stdout(&output)
@@ -61,7 +61,7 @@ fn harbour_config_names_a_light_accent_as_the_file_may_write_it() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "accent = \"LightRed\"\n");
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert!(
         stdout(&output).contains("\naccent = \"lightred\"  (file)\n"),
@@ -75,7 +75,7 @@ fn harbour_config_says_close_yields_its_key_to_the_action_written_on_it() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "[keys]\nend = \"X\"\n");
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert!(
         stdout(&output).contains("\nkeys.close = \"none\"  (yields to end)\n"),
@@ -89,7 +89,7 @@ fn harbour_config_says_mission_yields_its_key_to_the_action_written_on_it() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "[keys]\neditor = \"m\"\n");
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert!(
         stdout(&output).contains("\nkeys.mission = \"none\"  (yields to editor)\n"),
@@ -103,7 +103,7 @@ fn harbour_config_says_rename_yields_its_key_to_the_action_written_on_it() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "[keys]\nzoom = \"r\"\n");
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert!(
         stdout(&output).contains("\nkeys.rename = \"none\"  (yields to zoom)\n"),
@@ -117,16 +117,7 @@ fn harbour_config_names_the_variable_a_setting_comes_from() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "editor = [\"nvim\", \"--clean\"]\n");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
-        .arg("config")
-        .env("HOME", home.path())
-        .env_remove("XDG_CONFIG_HOME")
-        .env_remove("HARBOUR_EDITOR")
-        .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
-        .env("HARBOUR_EDITOR", "acme-vim")
-        .output()
-        .unwrap();
+    let output = config_with(home.path(), "HARBOUR_EDITOR", "acme-vim");
 
     assert!(
         stdout(&output).contains("\neditor = [\"acme-vim\"]  (variable HARBOUR_EDITOR)\n"),
@@ -137,15 +128,7 @@ fn harbour_config_names_the_variable_a_setting_comes_from() {
 
 #[test]
 fn harbour_config_without_a_home_says_there_is_no_file() {
-    let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
-        .arg("config")
-        .env_remove("HOME")
-        .env_remove("XDG_CONFIG_HOME")
-        .env_remove("HARBOUR_EDITOR")
-        .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
-        .output()
-        .unwrap();
+    let output = config_command(None).output().unwrap();
 
     assert!(
         stdout(&output).starts_with("file: none (HOME is not set)\n"),
@@ -159,7 +142,7 @@ fn harbour_config_refuses_a_syntax_error_in_one_line() {
     let home = tempfile::tempdir().unwrap();
     let path = write_config(home.path(), "editor = [\"nvim\"\n");
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert_eq!(
         stderr(&output),
@@ -177,7 +160,7 @@ fn harbour_config_refuses_a_wrong_type_in_one_line() {
     let home = tempfile::tempdir().unwrap();
     let path = write_config(home.path(), "sidebar_width = \"40\"\n");
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert_eq!(
         stderr(&output),
@@ -194,7 +177,7 @@ fn harbour_config_refuses_an_unknown_key_in_one_line() {
     let home = tempfile::tempdir().unwrap();
     let path = write_config(home.path(), "retention_days = 7\n");
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert_eq!(
         stderr(&output),
@@ -211,7 +194,7 @@ fn harbour_config_shows_a_control_character_escaped() {
     let home = tempfile::tempdir().unwrap();
     let path = write_config(home.path(), "acme\u{7}bell = 1\n");
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert!(
         stderr(&output).starts_with(&format!(
@@ -231,7 +214,7 @@ fn harbour_config_shows_each_setting_on_one_line_with_its_words_escaped() {
         "session_command = [\"acme-agent\", \"two\\nlines\", \"say \\\"hi\\\"\", \"back\\\\slash\"]\n",
     );
 
-    let output = config_command(home.path());
+    let output = config_in(home.path());
 
     assert!(
         stdout(&output).contains(
@@ -240,23 +223,18 @@ fn harbour_config_shows_each_setting_on_one_line_with_its_words_escaped() {
         "{}",
         stdout(&output)
     );
-    assert_eq!(stdout(&output).lines().count(), 38);
+    assert_eq!(stdout(&output).lines().count(), 38, "{}", stdout(&output));
 }
 
 #[test]
 fn harbour_config_says_a_variable_that_is_not_utf8_was_ignored() {
     let home = tempfile::tempdir().unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
-        .arg("config")
-        .env("HOME", home.path())
-        .env_remove("XDG_CONFIG_HOME")
-        .env_remove("HARBOUR_EDITOR")
-        .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
-        .env("HARBOUR_DIR_PICKER", OsStr::from_bytes(b"acme-\xffpicker"))
-        .output()
-        .unwrap();
+    let output = config_with(
+        home.path(),
+        "HARBOUR_DIR_PICKER",
+        OsStr::from_bytes(b"acme-\xffpicker"),
+    );
 
     assert!(
         stdout(&output).contains(
@@ -271,16 +249,7 @@ fn harbour_config_says_a_variable_that_is_not_utf8_was_ignored() {
 fn harbour_config_says_a_prefix_variable_that_is_not_utf8_was_ignored() {
     let home = tempfile::tempdir().unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
-        .arg("config")
-        .env("HOME", home.path())
-        .env_remove("XDG_CONFIG_HOME")
-        .env_remove("HARBOUR_EDITOR")
-        .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
-        .env("HARBOUR_PREFIX", OsStr::from_bytes(b"C-\xff"))
-        .output()
-        .unwrap();
+    let output = config_with(home.path(), "HARBOUR_PREFIX", OsStr::from_bytes(b"C-\xff"));
 
     assert!(output.status.success(), "{output:?}");
     assert!(
@@ -297,16 +266,7 @@ fn harbour_config_names_the_tidy_variable_it_comes_from() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "tidy_after = \"off\"\n");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
-        .arg("config")
-        .env("HOME", home.path())
-        .env_remove("XDG_CONFIG_HOME")
-        .env_remove("HARBOUR_EDITOR")
-        .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
-        .env("HARBOUR_TIDY_AFTER", "12h")
-        .output()
-        .unwrap();
+    let output = config_with(home.path(), "HARBOUR_TIDY_AFTER", "12h");
 
     assert!(
         stdout(&output).contains("\ntidy_after = \"12h\"  (variable HARBOUR_TIDY_AFTER)\n"),
@@ -319,16 +279,11 @@ fn harbour_config_names_the_tidy_variable_it_comes_from() {
 fn harbour_config_says_a_tidy_variable_that_is_not_utf8_was_ignored() {
     let home = tempfile::tempdir().unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
-        .arg("config")
-        .env("HOME", home.path())
-        .env_remove("XDG_CONFIG_HOME")
-        .env_remove("HARBOUR_EDITOR")
-        .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
-        .env("HARBOUR_TIDY_AFTER", OsStr::from_bytes(b"6\xffh"))
-        .output()
-        .unwrap();
+    let output = config_with(
+        home.path(),
+        "HARBOUR_TIDY_AFTER",
+        OsStr::from_bytes(b"6\xffh"),
+    );
 
     assert!(output.status.success(), "{output:?}");
     assert!(
@@ -345,16 +300,7 @@ fn harbour_config_lists_no_agent_and_names_the_codex_icon_from_the_file() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "codex_icon = \"openai\"\nagent = \"codex\"\n");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
-        .arg("config")
-        .env("HOME", home.path())
-        .env_remove("XDG_CONFIG_HOME")
-        .env_remove("HARBOUR_EDITOR")
-        .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
-        .env("HARBOUR_AGENT", "codex")
-        .output()
-        .unwrap();
+    let output = config_with(home.path(), "HARBOUR_AGENT", "codex");
 
     let shown = stdout(&output);
     assert!(
@@ -374,15 +320,7 @@ fn harbour_config_shows_a_file_path_with_a_newline_escaped_on_one_line() {
     let home = tempfile::tempdir().unwrap();
     let folder = home.path().join("acme\nconfig");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
-        .arg("config")
-        .env("HOME", home.path())
-        .env("XDG_CONFIG_HOME", &folder)
-        .env_remove("HARBOUR_EDITOR")
-        .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
-        .output()
-        .unwrap();
+    let output = config_with(home.path(), "XDG_CONFIG_HOME", &folder);
 
     assert!(
         stdout(&output).starts_with(&format!(
@@ -392,20 +330,36 @@ fn harbour_config_shows_a_file_path_with_a_newline_escaped_on_one_line() {
         "{}",
         stdout(&output)
     );
-    assert_eq!(stdout(&output).lines().count(), 38);
+    assert_eq!(stdout(&output).lines().count(), 38, "{}", stdout(&output));
 }
 
-fn config_command(home: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_harbour"))
-        .arg("config")
-        .env("HOME", home)
-        .env_remove("XDG_CONFIG_HOME")
-        .env_remove("HARBOUR_EDITOR")
-        .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
-        .env_remove("HARBOUR_TIDY_AFTER")
+fn config_in(home: &Path) -> Output {
+    config_command(Some(home)).output().unwrap()
+}
+
+fn config_with(home: &Path, variable: &str, value: impl AsRef<OsStr>) -> Output {
+    config_command(Some(home))
+        .env(variable, value)
         .output()
         .unwrap()
+}
+
+pub(crate) fn config_command(home: Option<&Path>) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_harbour"));
+    command
+        .arg("config")
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("PATH");
+    match home {
+        Some(home) => command.env("HOME", home),
+        None => command.env_remove("HOME"),
+    };
+    for (name, _) in std::env::vars_os() {
+        if name.as_bytes().starts_with(b"HARBOUR_") {
+            command.env_remove(name);
+        }
+    }
+    command
 }
 
 fn stdout(output: &Output) -> String {

@@ -9,6 +9,7 @@ use harbour::memory::{Memory, Remembered};
 use ratatui::style::Modifier;
 use tempfile::TempDir;
 
+use crate::deadline;
 use crate::handoff::last_use;
 use crate::keeping::{registered, remembered_soon, titled};
 use crate::{Screen, below, needs_a_terminal, script};
@@ -379,7 +380,7 @@ fn counted_resuming_agent(count: &Path) -> Vec<String> {
 }
 
 fn kept_at(screen: &mut Screen, memory: &Memory, id: &str, position: usize) {
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         screen.draw();
         let kept = memory.recall();
@@ -391,7 +392,7 @@ fn kept_at(screen: &mut Screen, memory: &Memory, id: &str, position: usize) {
         }
         assert!(
             Instant::now() < deadline,
-            "waited 3 s for {id} kept at {position}, kept: {kept:?}"
+            "waited for {id} kept at {position}, kept: {kept:?}"
         );
         sleep(Duration::from_millis(20));
     }

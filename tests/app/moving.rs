@@ -11,6 +11,7 @@ use harbour::editor::EditorDir;
 use harbour::follow::Mover;
 use harbour::picker::Picker;
 
+use crate::deadline;
 use crate::directory::{cwd, end_agent, folder, recording_agent, repository, write_transcript};
 use crate::{Screen, home, reading_agent, script, settled};
 
@@ -315,7 +316,7 @@ fn recording(refused: Option<PathBuf>) -> (Mover, Moves) {
 }
 
 fn wait_until_at(screen: &mut Screen, moves: &Moves, expected: &Path) -> Option<PathBuf> {
-    let deadline = Instant::now() + Duration::from_secs(12);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         screen.draw();
         let at = moves.lock().unwrap().last().cloned();
@@ -324,7 +325,7 @@ fn wait_until_at(screen: &mut Screen, moves: &Moves, expected: &Path) -> Option<
         }
         assert!(
             Instant::now() < deadline,
-            "waited 12 s for harbour to move to {}, last move: {at:?}",
+            "waited for harbour to move to {}, last move: {at:?}",
             expected.display()
         );
         sleep(Duration::from_millis(20));
@@ -332,7 +333,7 @@ fn wait_until_at(screen: &mut Screen, moves: &Moves, expected: &Path) -> Option<
 }
 
 fn wait_until_moved(screen: &mut Screen, moves: &Moves, entered: usize) -> usize {
-    let deadline = Instant::now() + Duration::from_secs(12);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         screen.draw();
         let count = moves.lock().unwrap().len();
@@ -341,7 +342,7 @@ fn wait_until_moved(screen: &mut Screen, moves: &Moves, entered: usize) -> usize
         }
         assert!(
             Instant::now() < deadline,
-            "waited 12 s for more than {entered} moves, saw {count}"
+            "waited for more than {entered} moves, saw {count}"
         );
         sleep(Duration::from_millis(20));
     }

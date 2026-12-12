@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use harbour::keys::Keyboard;
 use harbour::session::{Role, Session};
 
-use crate::{COLS, ROWS, opened_as, replied, start, wait_for};
+use crate::{COLS, ROWS, deadline, opened_as, replied, start, wait_for};
 
 #[test]
 fn a_session_whose_program_asked_for_nothing_gets_legacy_keys() {
@@ -129,7 +129,7 @@ fn a_request_after_a_terminal_reset_is_kept() {
 fn a_session_whose_program_exited_forgets_what_it_asked_for() {
     let mut session = listening("printf '\\033[>4;2m'; echo ready; sleep 0.3");
     wait_for(&session, "ready");
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + 5 * deadline();
     while session.exit().is_none() && Instant::now() < deadline {
         sleep(Duration::from_millis(20));
     }
@@ -194,7 +194,7 @@ fn keyboard_once(session: &Session, text: &str) -> Keyboard {
 }
 
 fn settled(session: &Session, expected: Keyboard) -> Keyboard {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + 5 * deadline();
     while session.keyboard() != expected && Instant::now() < deadline {
         sleep(Duration::from_millis(20));
     }

@@ -516,7 +516,7 @@ fn a_cursor_hidden_for_a_second_is_hidden() {
         cursor_at(
             &session,
             Rect::new(0, 0, COLS, ROWS),
-            Instant::now() + Duration::from_secs(1)
+            Instant::now() + deadline()
         ),
         None
     );
@@ -596,7 +596,7 @@ fn wait_for(session: &Session, text: &str) -> String {
         }
         assert!(
             Instant::now() < deadline,
-            "waited 5 s for {text:?}, last screen:\n{screen}"
+            "waited for {text:?}, last screen:\n{screen}"
         );
         sleep(Duration::from_millis(20));
     }
@@ -635,7 +635,7 @@ fn alive(pid: &str) -> bool {
 }
 
 fn still_alive_after_a_while(pid: &str) -> bool {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + 5 * deadline();
     while alive(pid) && Instant::now() < deadline {
         sleep(Duration::from_millis(50));
     }

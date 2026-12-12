@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::memory::{Memory, Remembered};
 
+use crate::deadline;
 use crate::remembering::{ID, OTHER_ID, Scratch, TITLE};
 use crate::{Screen, home, script};
 
@@ -162,7 +163,7 @@ pub(crate) fn remembered_soon(
     id: &str,
     title: &str,
 ) -> Vec<Remembered> {
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         screen.draw();
         let kept = memory.recall();
@@ -174,14 +175,14 @@ pub(crate) fn remembered_soon(
         }
         assert!(
             Instant::now() < deadline,
-            "waited 3 s for {id} remembered as {title:?}, kept: {kept:?}"
+            "waited for {id} remembered as {title:?}, kept: {kept:?}"
         );
         sleep(Duration::from_millis(20));
     }
 }
 
 pub(crate) fn remembered_after_a_while(screen: &mut Screen, memory: &Memory) -> Vec<Remembered> {
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         screen.draw();
         let kept = memory.recall();

@@ -3,6 +3,8 @@ use std::time::{Duration, Instant};
 
 use harbour::tui::SESSION_COMMAND;
 
+use crate::timing::deadline;
+
 use crate::sidebar_name;
 use crate::{Server, focused_on};
 
@@ -72,7 +74,7 @@ fn wait_for_shape(server: &Server, expected: &str) -> String {
 }
 
 fn wait_for_format(server: &Server, format: &str, expected: &str) -> String {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         let output = server
             .tmux(&["display-message", "-p", "-t", "e2e", format])

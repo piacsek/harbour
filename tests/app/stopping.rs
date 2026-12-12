@@ -7,6 +7,7 @@ use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::app::App;
 use harbour::summary::Summary;
 
+use crate::deadline;
 use crate::remembering::{ID, OTHER_ID, Scratch, TITLE};
 use crate::{
     Screen, below, focused, reading_agent, script, sidebar_name, sidebar_title, starts_focused,
@@ -212,7 +213,7 @@ fn a_narrow_terminal_shows_a_stopped_card() {
 }
 
 fn published(state: &Path) -> String {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         let found = fs::read_dir(state)
             .unwrap()

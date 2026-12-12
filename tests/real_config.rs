@@ -101,6 +101,16 @@ fn the_scan_leaves_a_config_launch_that_clears_the_harbour_variables_alone() {
 }
 
 #[test]
+fn the_scan_leaves_a_config_launch_that_removes_every_harbour_variable_alone() {
+    let found = scan_text(
+        "tests/acme.rs",
+        "fn acme(home: &Path) -> Command {\n    let mut command = Command::new(env!(\"CARGO_BIN_EXE_harbour\"));\n    command.arg(\"config\").env(\"HOME\", home).env_remove(\"XDG_CONFIG_HOME\");\n    for (name, _) in std::env::vars_os() {\n        if name.as_bytes().starts_with(b\"HARBOUR_\") {\n            command.env_remove(name);\n        }\n    }\n    command\n}\n",
+    );
+
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
 fn the_screenshot_check_names_a_launch_that_keeps_xdg_config_home() {
     let found = unisolated_screenshots(
         "t respawn-pane -k -t \"$shot_window\" \"env HOME=$(printf %q \"$home\") $(printf %q \"$bin\") $args\"\n",
@@ -175,7 +185,7 @@ fn scan_text(name: &str, text: &str) -> Vec<String> {
 }
 
 fn kept_variables(function: &str) -> Vec<&'static str> {
-    if !function.contains(".arg(\"config\")") {
+    if !function.contains(".arg(\"config\")") || function.contains("starts_with(b\"HARBOUR_\")") {
         return Vec::new();
     }
     HARBOUR_VARIABLES

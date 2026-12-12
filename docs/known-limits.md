@@ -278,3 +278,11 @@ good; a finding on one still counts as must when it shows new impact.
   an option's separate value whose file name is `claude` or `codex` (`env -C /home/me/codex
   claude`) decides before the program it precedes; `NAME=value` words and words starting with
   `-` are skipped (`plans/phase-74-new-session.md`).
+- **`tests/wall_clock.rs` reads text, not code, so some fixed bounds pass**: a count bound
+  passes when its operand mentions `deadline()` or `scaled(` anywhere with no `+` or `-` outside
+  brackets (`LIMIT_MS.min(deadline().as_millis())`, `deadline().as_millis().saturating_sub(1500)`),
+  the operand is not cut at `;`, `{` or `}` (`if waited.as_millis() < 1500 { deadline() }`),
+  `deadline()` is found inside a longer name (`short_deadline()`), a negated
+  `!rx.recv_timeout(Duration::from_millis(200)).is_err()` passes as a wait that must not
+  arrive, and a fixed deadline is found only written `Instant::now() + Duration::from_` on one
+  line (`tests/AGENTS.md`).

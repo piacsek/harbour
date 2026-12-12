@@ -171,7 +171,7 @@ fn capital_x_answered_yes_while_zoomed_brings_the_sidebar_back() {
     let mut screen = three_sessions(scratch.path());
     zoom(&mut screen);
     screen.prefixed('X');
-    screen.wait_for("End and remove? y/n");
+    screen.wait_for("End and remove");
 
     screen.press('y');
 

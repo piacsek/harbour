@@ -204,7 +204,7 @@ pub(crate) fn asked_about(screen: &mut Screen, scratch: &Path, verb: &str, file:
     let socket = socket_in(&scratch.join("edit"));
     let mut stream = requested(&socket, verb, Duration::from_secs(5), file);
     stream.set_nonblocking(true).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + 5 * deadline();
     let mut reply = Vec::new();
     let mut buffer = [0; 256];
     while Instant::now() < deadline {
@@ -244,7 +244,7 @@ fn answered(stream: &mut UnixStream) -> String {
 }
 
 fn appeared(path: &Path) -> bool {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + 5 * deadline();
     while !path.exists() && Instant::now() < deadline {
         sleep(Duration::from_millis(10));
     }
@@ -265,7 +265,7 @@ fn pending(stream: &mut UnixStream) -> Option<String> {
 
 fn first_frame_answering(screen: &mut Screen, stream: &mut UnixStream) -> String {
     stream.set_nonblocking(true).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + 5 * deadline();
     let mut buffer = [0; 256];
     while Instant::now() < deadline {
         screen.draw();

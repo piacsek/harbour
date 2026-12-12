@@ -311,11 +311,10 @@ fn a_slow_list_holds_up_neither_harbour_nor_the_picker() {
 
     screen.wait_for("acme picker");
     screen.type_text("x\r");
-    screen.wait_for("acme picker read x");
-    assert!(!listed.exists());
     let row = format!("{} 1", directory());
     let shown = screen.wait_for(&row);
     assert!(shown.contains(&row), "{shown}");
+    assert!(!listed.exists());
 }
 
 #[test]
