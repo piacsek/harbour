@@ -68,7 +68,6 @@ pub(super) struct Folders {
     transcripts: Option<PathBuf>,
     rollouts: Option<PathBuf>,
     followed: Vec<PathBuf>,
-    removed: Vec<PathBuf>,
     codex_directories: Vec<PathBuf>,
     codex_statuses: Option<PathBuf>,
 }
@@ -83,9 +82,9 @@ impl App {
                 .sessions
                 .iter()
                 .flat_map(rollouts_of)
+                .chain(&self.left_rollouts)
                 .cloned()
                 .collect(),
-            removed: self.left_rollouts.clone(),
             codex_directories: self
                 .sessions
                 .iter()
@@ -161,7 +160,6 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
     if let Some(transcript) = &mut entry.transcript {
         let others = folders.followed.iter().filter(|path| !own.contains(path));
         transcript.skip(others.cloned().collect());
-        transcript.skip_removed(folders.removed.clone());
         let sharing = folders
             .codex_directories
             .iter()

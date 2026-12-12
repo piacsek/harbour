@@ -61,7 +61,6 @@ pub struct Transcript {
     resumed: bool,
     followed: Vec<PathBuf>,
     found_one: bool,
-    removed: Vec<PathBuf>,
 }
 
 #[derive(Default)]
@@ -113,7 +112,6 @@ impl Transcript {
             resumed: false,
             followed: Vec::new(),
             found_one: false,
-            removed: Vec::new(),
         }
     }
 
@@ -170,10 +168,6 @@ impl Transcript {
 
     pub fn skip(&mut self, followed: Vec<PathBuf>) {
         self.skipped = followed;
-    }
-
-    pub fn skip_removed(&mut self, removed: Vec<PathBuf>) {
-        self.removed = removed;
     }
 
     pub fn alone(&mut self, alone: bool) {
@@ -322,43 +316,13 @@ impl Transcript {
             sessions: &self.projects,
             directory: &self.directory,
             skipped: &self.skipped,
-            removed: &self.removed,
         };
         let since = self.born.unwrap_or(self.since);
-        let scan = self.alone
-            && self
-                .searched_at
-                .is_none_or(|at| at.elapsed() >= SEARCH_EVERY);
-        let written = |after: Option<SystemTime>,
-                       rejected: &mut rollout::Rejected,
-                       taken: &dyn Fn(&rollout::Found) -> bool| {
-            after
-                .filter(|_| scan)
-                .and_then(|after| search.written(after, rejected, taken))
-        };
-        let found = match &self.path {
-            None => search
-                .first(since, &mut self.rejected)
-                .or_else(|| written(Some(since), &mut self.rejected, &|_| true)),
-            Some(path) if self.alone => {
-                let last = fs::metadata(path).and_then(|meta| meta.modified()).ok();
-                let last = last.map(|last| last.max(self.since));
-                let followed = &self.followed;
-                search.newer(since, &mut self.rejected).or_else(|| {
-                    let before = rollout::born_at(path);
-                    let taken = |found: &rollout::Found| {
-                        found.path != *path
-                            && (followed.contains(&found.path)
-                                || before.is_some_and(|before| found.born < before))
-                    };
-                    written(last, &mut self.rejected, &taken)
-                })
-            }
+        let found = match self.path {
+            None => search.first(since, &mut self.rejected),
+            Some(_) if self.alone => search.newer(since, &mut self.rejected),
             Some(_) => None,
         };
-        if scan {
-            self.searched_at = Some(Instant::now());
-        }
         let Some(found) = found else {
             return;
         };
@@ -366,7 +330,7 @@ impl Transcript {
             self.lost();
         }
         self.take(found.path);
-        self.born = Some(since.max(found.born));
+        self.born = Some(found.born);
         self.session_id = found.id.unwrap_or_default();
         self.resumed = false;
     }

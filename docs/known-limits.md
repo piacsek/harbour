@@ -200,13 +200,7 @@ good; a finding on one still counts as must when it shows new impact.
   them in start order, so the one whose `codex` wrote first goes to the card started first.
   A card moves to a newer rollout of its directory (`/new`, a resume inside its pane) only
   while it is the only running Codex card there; two cards sharing a directory keep the
-  rollouts they first took (`plans/phase-62-codex-cards.md`). Alone, it also takes, within
-  5 s, a rollout of its directory written after both its own last write and the card's start
-  that was born before the one it follows or that it followed before, since a resumed
-  conversation is taken to append to its old rollout (not seen without running Codex): another
-  terminal resuming an older conversation in that directory takes the card. Only the newest 30
-  day folders are looked at, so a conversation created further back and resumed in a card is
-  not followed.
+  rollouts they first took (`plans/phase-62-codex-cards.md`).
 - **A Codex card whose rollout is moved or deleted while it runs stays without a conversation
   until it is restarted**: a card that lost its rollout looks for it again only by its id.
 - **Harbour cannot tell when a Codex conversation is open elsewhere**: Codex keeps no registry

@@ -14,9 +14,7 @@ use tempfile::TempDir;
 use crate::codex_waits::installed;
 use crate::keeping::remembered_after_a_while;
 use crate::side::{agent, editor, side};
-use crate::{
-    Screen, below, home, in_order, needs_a_terminal, pane_corner, region, script, settled,
-};
+use crate::{Screen, below, home, in_order, needs_a_terminal, pane_corner, region, script};
 
 const ID: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const TITLE: &str = "acme fix the login test";
@@ -372,49 +370,6 @@ fn closing_a_codex_card_forgets_the_conversation_it_left_too() {
 
     screen.wait_for("press n to start one");
     assert_eq!(codex.memory().recall(), Vec::new());
-}
-
-#[test]
-fn a_resumed_codex_card_keeps_the_rollouts_it_left_from_other_cards() {
-    let codex = Codex::new();
-    let count = codex.dir.path().join("count");
-    let go = codex.dir.path().join("go");
-    let command = format!(
-        "n=$(($(cat '{count}' 2>/dev/null || echo 0) + 1)); echo $n > '{count}'; \
-         if [ $n = 1 ]; then echo 'acme codex ready'; \
-         while [ ! -e '{go}' ]; do sleep 0.05; done; exit 0; fi; \
-         if [ $n = 2 ]; then exit 0; fi; echo 'acme codex later'; exec sleep 600",
-        count = count.display(),
-        go = go.display()
-    );
-    let mut screen = Screen::of(codex.app(script(&command)));
-    screen.press('n');
-    screen.wait_for("acme codex ready");
-    let left = codex.rollout("2026/12/04", ID, TITLE);
-    screen.wait_for(TITLE);
-    std::thread::sleep(Duration::from_millis(300));
-    codex.rollout("2026/12/04", OTHER_ID, "acme newer task");
-    remembered_when(&mut screen, &codex.memory(), |kept| {
-        kept.iter()
-            .any(|remembered| remembered.session_id == OTHER_ID)
-    });
-    fs::write(&go, "").unwrap();
-    screen.wait_for("exited");
-    screen.key(KeyCode::Enter, KeyModifiers::NONE);
-    screen.wait_until("the resume run", |_| {
-        fs::read_to_string(&count).is_ok_and(|text| text.trim() == "2")
-    });
-    screen.wait_for("exited");
-    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
-    screen.press('n');
-    screen.wait_for("acme codex later");
-
-    let mut text = fs::read_to_string(&left).unwrap();
-    text.push_str("{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}\n");
-    fs::write(&left, text).unwrap();
-
-    let shown = settled(&mut screen, |shown| shown.contains(TITLE));
-    assert!(!shown.contains(TITLE), "{shown}");
 }
 
 #[test]

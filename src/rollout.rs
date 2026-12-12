@@ -10,7 +10,6 @@ use crate::registry::Status;
 use crate::transcript::{Facts, shown};
 
 const DAYS: usize = 2;
-const WRITTEN_DAYS: usize = 30;
 const FILE_CLOCK: Duration = Duration::from_millis(50);
 const FIRST_LINE: u64 = 256 * 1024;
 
@@ -24,67 +23,30 @@ pub(crate) struct Found {
     pub(crate) path: PathBuf,
     pub(crate) born: SystemTime,
     pub(crate) id: Option<String>,
-    pub(crate) modified: Option<SystemTime>,
 }
 
 pub(crate) struct Search<'a> {
     pub(crate) sessions: &'a Path,
     pub(crate) directory: &'a Path,
     pub(crate) skipped: &'a [PathBuf],
-    pub(crate) removed: &'a [PathBuf],
 }
 
 impl Search<'_> {
     pub(crate) fn first(&self, since: SystemTime, rejected: &mut Rejected) -> Option<Found> {
-        let fresh = |born: SystemTime| born + FILE_CLOCK >= since;
-        let found = self.found(&days(self.sessions, DAYS), rejected, true, |meta| {
-            meta.created().ok().is_none_or(fresh)
-        });
-        found
-            .into_iter()
-            .filter(|found| fresh(found.born))
-            .min_by_key(|found| found.born)
+        let found = self.fresh(rejected, |born| born + FILE_CLOCK >= since);
+        found.into_iter().min_by_key(|found| found.born)
     }
 
     pub(crate) fn newer(&self, than: SystemTime, rejected: &mut Rejected) -> Option<Found> {
-        let found = self.found(&days(self.sessions, DAYS), rejected, true, |meta| {
-            meta.created().ok().is_none_or(|created| created > than)
-        });
-        found
-            .into_iter()
-            .filter(|found| found.born > than)
-            .max_by_key(|found| found.born)
+        let found = self.fresh(rejected, |born| born > than);
+        found.into_iter().max_by_key(|found| found.born)
     }
 
-    pub(crate) fn written(
-        &self,
-        after: SystemTime,
-        rejected: &mut Rejected,
-        taken: impl Fn(&Found) -> bool,
-    ) -> Option<Found> {
-        let found = self.found(
-            &days(self.sessions, WRITTEN_DAYS),
-            rejected,
-            false,
-            |meta| meta.modified().is_ok_and(|modified| modified > after),
-        );
-        found
-            .into_iter()
-            .filter(taken)
-            .max_by_key(|found| found.modified)
-    }
-
-    fn found(
-        &self,
-        days: &[PathBuf],
-        rejected: &mut Rejected,
-        removed: bool,
-        wanted: impl Fn(&fs::Metadata) -> bool,
-    ) -> Vec<Found> {
-        let directory =
+    fn fresh(&self, rejected: &mut Rejected, fresh: impl Fn(SystemTime) -> bool) -> Vec<Found> {
+        let wanted =
             fs::canonicalize(self.directory).unwrap_or_else(|_| self.directory.to_path_buf());
         let mut found = Vec::new();
-        for entry in days
+        for entry in days(self.sessions)
             .iter()
             .filter_map(|day| fs::read_dir(day).ok())
             .flat_map(|entries| entries.flatten())
@@ -94,14 +56,14 @@ impl Search<'_> {
                 .file_name()
                 .to_str()
                 .is_some_and(|name| name.starts_with("rollout-") && name.ends_with(".jsonl"));
-            let skipped = self.skipped.contains(&path) || (removed && self.removed.contains(&path));
-            if !named || rejected.never.contains(&path) || skipped {
+            if !named || rejected.never.contains(&path) || self.skipped.contains(&path) {
                 continue;
             }
             let Some(meta) = entry.metadata().ok().filter(fs::Metadata::is_file) else {
                 continue;
             };
-            if !wanted(&meta) {
+            let created = meta.created().ok();
+            if created.is_some_and(|created| !fresh(created)) {
                 continue;
             }
             let stamp = (meta.len(), meta.modified().ok());
@@ -112,18 +74,15 @@ impl Search<'_> {
                 Line::Unfinished => {
                     rejected.unfinished.insert(path, stamp);
                 }
-                Line::Whole(line) => match born(meta.created().ok(), &line) {
-                    Some(born) if opens_in(&line, &directory) => {
-                        let id = line
-                            .get("payload")
-                            .and_then(|payload| text(payload.get("id")))
-                            .map(str::to_string);
-                        found.push(Found {
-                            path,
-                            born,
-                            id,
-                            modified: stamp.1,
-                        });
+                Line::Whole(line) => match born(created, &line) {
+                    Some(born) if opens_in(&line, &wanted) => {
+                        if fresh(born) {
+                            let id = line
+                                .get("payload")
+                                .and_then(|payload| text(payload.get("id")))
+                                .map(str::to_string);
+                            found.push(Found { path, born, id });
+                        }
                     }
                     _ => {
                         rejected.never.insert(path);
@@ -147,8 +106,10 @@ pub fn existing(sessions: &Path) -> Option<HashSet<String>> {
 
 fn rollouts(sessions: &Path) -> Option<impl Iterator<Item = (PathBuf, String)>> {
     fs::read_dir(sessions).ok()?;
-    let files = every_day(sessions)
+    let files = newest(sessions)
         .into_iter()
+        .flat_map(|year| newest(&year))
+        .flat_map(|month| newest(&month))
         .filter_map(|day| fs::read_dir(day).ok())
         .flat_map(|entries| entries.flatten())
         .filter_map(|entry| {
@@ -184,14 +145,6 @@ pub(crate) fn head(path: &Path, limit: u64, facts: &mut Facts) {
     facts.title = facts.title.take().or(head.title);
     facts.branch = facts.branch.take().or(head.branch);
     facts.directory = facts.directory.take().or(head.directory);
-}
-
-pub(crate) fn born_at(path: &Path) -> Option<SystemTime> {
-    let created = fs::metadata(path).and_then(|meta| meta.created()).ok();
-    created.or_else(|| match first_line(path) {
-        Line::Whole(line) => born(None, &line),
-        Line::Unfinished => None,
-    })
 }
 
 pub fn born(created: Option<SystemTime>, first_line: &Value) -> Option<SystemTime> {
@@ -337,27 +290,19 @@ fn civil_days(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + of_cycle - 719_468
 }
 
-fn days(sessions: &Path, count: usize) -> Vec<PathBuf> {
+fn days(sessions: &Path) -> Vec<PathBuf> {
     let mut days = Vec::new();
     for year in newest(sessions) {
         for month in newest(&year) {
             for day in newest(&month) {
                 days.push(day);
-                if days.len() == count {
+                if days.len() == DAYS {
                     return days;
                 }
             }
         }
     }
     days
-}
-
-fn every_day(sessions: &Path) -> Vec<PathBuf> {
-    newest(sessions)
-        .iter()
-        .flat_map(|year| newest(year))
-        .flat_map(|month| newest(&month))
-        .collect()
 }
 
 fn newest(folder: &Path) -> Vec<PathBuf> {
