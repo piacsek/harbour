@@ -11,6 +11,7 @@ const SEAMS: &[&str] = &[
     "with_transport",
     "with_tidy_clock",
     "with_slow_frame",
+    "lives_checked",
     "sending",
     "neovim",
     "path",

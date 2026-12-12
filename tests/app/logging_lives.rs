@@ -229,6 +229,25 @@ fn a_frame_under_its_threshold_logs_nothing_about_its_time() {
     assert_eq!(count(&read(&lines), " slow frame "), 0);
 }
 
+#[test]
+fn no_session_is_checked_while_the_log_is_off() {
+    let mut screen = Screen::new(reading_agent());
+
+    screen.press('n');
+
+    assert_eq!(screen.app.lives_checked(), 0);
+}
+
+#[test]
+fn the_sessions_are_checked_while_the_log_is_on() {
+    let (app, _lines) = logged(App::new(reading_agent()));
+    let mut screen = Screen::of(app);
+
+    screen.press('n');
+
+    assert!(screen.app.lives_checked() > 0);
+}
+
 fn editor(then: &str) -> Program {
     Program::new(
         "acme-edit",
