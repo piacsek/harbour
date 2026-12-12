@@ -58,7 +58,6 @@ use crate::transcript::Transcript;
 pub const FOCUSED_BORDER: BorderType = BorderType::Thick;
 pub const UNFOCUSED_BORDER: BorderType = BorderType::Plain;
 
-const HINT: &str = "No session yet: press n to start one.";
 const READ_EVERY: Duration = Duration::from_millis(500);
 
 pub struct App {
@@ -511,6 +510,7 @@ impl App {
         removed.reservation = None;
         self.keep_rollouts_of(&removed);
         self.forget(&removed);
+        self.keep_positions();
         self.selected = self.selected.min(self.sessions.len().saturating_sub(1));
         self.pane_focused = false;
     }

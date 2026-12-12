@@ -54,12 +54,8 @@ impl App {
                 editor.session.send(&bytes);
                 self.log_input(Input::Shown, bytes.len());
             }
-            None => {
-                entry.on_editor = false;
-                if ctrl_h {
-                    self.pane_focused = false;
-                }
-            }
+            None if ctrl_h => self.pane_focused = false,
+            None => entry.on_editor = false,
         }
         true
     }

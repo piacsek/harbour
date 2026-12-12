@@ -2,7 +2,7 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
 use harbour::footer;
 use harbour::hints;
-use harbour::keymap::Keymap;
+use harbour::keymap::{Action, Keymap};
 use harbour::picker::Picker;
 use ratatui::style::{Color, Modifier};
 use ratatui::text::Line;
@@ -91,6 +91,20 @@ fn with_no_session_the_sidebar_shows_only_the_new_key_and_help() {
 
     assert!(
         row(&region(&shown, 0, 40), 18).contains(&empty_hints(38)),
+        "{shown}"
+    );
+}
+
+#[test]
+fn with_no_session_the_pane_names_the_key_new_is_bound_to() {
+    let keymap = Keymap::default().bind(Action::New, Some('a'));
+    let app = App::new(script("exec sleep 600")).with_keymap(keymap.clone());
+    let mut screen = Screen::of(app);
+
+    let shown = screen.draw();
+
+    assert!(
+        region(&shown, 40, 80).contains(&hints::no_session(&keymap)),
         "{shown}"
     );
 }

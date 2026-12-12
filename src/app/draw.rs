@@ -8,7 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph, Wrap};
 
 use super::key::HelpQuery;
-use super::{App, FOCUSED_BORDER, HINT, Question, UNFOCUSED_BORDER, remember, user_home};
+use super::{App, FOCUSED_BORDER, Question, UNFOCUSED_BORDER, remember, user_home};
 use crate::agent::Agent;
 use crate::card::{self, Card, Ended};
 use crate::editor::Changes;
@@ -213,7 +213,8 @@ impl App {
         let mut cursor = (None, 0);
         match self.sessions.get(self.selected) {
             None => {
-                let mut message = vec![Line::from(self.failed.as_deref().unwrap_or(HINT))];
+                let nothing = hints::no_session(&self.keymap);
+                let mut message = vec![Line::from(self.failed.as_deref().unwrap_or(&nothing))];
                 if let Some(hint) = self.help_hint() {
                     message.extend([Line::default(), Line::styled(hint, Modifier::DIM)]);
                 }
@@ -224,7 +225,7 @@ impl App {
                     below_rows
                 };
                 frame.render_widget(
-                    Paragraph::new(HINT).wrap(Wrap { trim: false }),
+                    Paragraph::new(nothing.as_str()).wrap(Wrap { trim: false }),
                     message_rows,
                 );
                 frame.render_widget(
