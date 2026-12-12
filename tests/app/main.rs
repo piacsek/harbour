@@ -40,6 +40,7 @@ mod mission;
 mod mission_filters;
 mod mission_order;
 mod mission_pages;
+mod mission_small;
 mod mission_zoom;
 mod moving;
 mod navigating;

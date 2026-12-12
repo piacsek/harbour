@@ -316,14 +316,19 @@ impl Claude {
     }
 
     pub(crate) fn retitle(&self, title: &str) {
+        self.append(&format!(
+            "{{\"type\":\"ai-title\",\"aiTitle\":\"{title}\"}}"
+        ));
+    }
+
+    pub(crate) fn append(&self, line: &str) {
         let transcript = self
             .config
             .path()
             .join(format!("projects/-home-acme/{ID}.jsonl"));
         let mut text = fs::read_to_string(&transcript).unwrap();
-        text.push_str(&format!(
-            "{{\"type\":\"ai-title\",\"aiTitle\":\"{title}\"}}\n"
-        ));
+        text.push_str(line);
+        text.push('\n');
         fs::write(&transcript, text).unwrap();
     }
 

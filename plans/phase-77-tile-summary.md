@@ -76,7 +76,7 @@ adds it first, for Claude Code transcripts and Codex rollouts alike.
 | Codex rollout | taken by the wrong card in a shared directory | that rollout's call (the known limit on ties by directory and time) |
 | Registry or rollout turn | no state yet | `· unknown` |
 | Session | exited with a code | `○ exited 1` in red, its time since the exit |
-| Card | stopped | `stopped`, its tool call from the transcript when one was read |
+| Card | stopped | `○ stopped`; third line empty, since a stopped card reads no transcript |
 | Tile | 30 by 6 or more | the screen, as before |
 | Tile | 29 columns, or 5 rows | the three lines |
 | Tile | 4 rows (inside 2) | title and state |
