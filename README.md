@@ -79,7 +79,7 @@ or above harbour, while tmux binds them itself.
 cargo install cargo-nextest --locked  # the test runner the gates use
 scripts/gates.sh          # scrub check, fmt, clippy, tests
 scripts/dev-install.sh    # the working tree as ~/.local/bin/harbour-dev
-scripts/ship.sh "message" # gates, dev-install, commit, push, draft PR
+scripts/ship.sh "message" # fmt, scrub check, commit, push, draft PR (--full: gates, dev-install first)
 ```
 
 Guidelines live in `AGENTS.md`. CI's flaky and slow tests are tracked in

@@ -9,13 +9,46 @@ use crate::helpers::{
 };
 
 #[test]
-fn ship_skips_the_dev_install_and_says_why() {
+fn ship_runs_no_gates_and_no_dev_install_when_the_commit_feeds_the_binary() {
+    let dir = tempfile::tempdir().unwrap();
+    let work = ship_sandbox(dir.path());
+    fs::write(work.join("src/main.rs"), "fn main() { }\n").unwrap();
+
+    let output = ship(dir.path(), "fix: main");
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(calls(dir.path()).len(), 2);
+    assert_eq!(calls(dir.path())[0], "cargo fmt");
+    assert_eq!(calls(dir.path())[1], "gh pr view topic --json number");
+    assert_eq!(pushed_subject(dir.path()), "fix: main");
+}
+
+#[test]
+fn full_without_a_message_ships_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let work = ship_sandbox(dir.path());
+    fs::write(work.join("README.md"), "changed\n").unwrap();
+
+    let output = shipping(dir.path(), "--full").output().unwrap();
+
+    assert!(!output.status.success(), "{}", stdout(&output));
+    assert!(
+        stderr(&output).contains("commit message"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(calls(dir.path()).is_empty());
+    assert!(!pushed(dir.path()));
+}
+
+#[test]
+fn a_full_ship_skips_the_dev_install_and_says_why() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
     link_dev_binary(dir.path(), &another_build(dir.path()));
     fs::write(work.join("README.md"), "changed\n").unwrap();
 
-    let output = ship(dir.path(), "docs: readme");
+    let output = full_ship(dir.path(), "docs: readme");
 
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(calls(dir.path()).len(), 3);
@@ -33,13 +66,13 @@ fn ship_skips_the_dev_install_and_says_why() {
 }
 
 #[test]
-fn ship_runs_the_dev_install_when_the_commit_feeds_the_binary() {
+fn a_full_ship_runs_the_dev_install_when_the_commit_feeds_the_binary() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
     link_dev_binary(dir.path(), &another_build(dir.path()));
     fs::write(work.join("src/main.rs"), "fn main() { }\n").unwrap();
 
-    let output = ship(dir.path(), "fix: main");
+    let output = full_ship(dir.path(), "fix: main");
 
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(calls(dir.path()).len(), 4);
@@ -59,18 +92,16 @@ fn ship_runs_the_dev_install_when_the_commit_feeds_the_binary() {
 fn the_first_push_opens_the_draft_with_the_commit_subject_and_the_template() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     template(&work);
 
     let output = first_ship(dir.path(), "docs(readme): say what it does");
 
     assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(calls(dir.path()).len(), 4);
+    assert_eq!(calls(dir.path()).len(), 3);
     assert_eq!(calls(dir.path())[0], "cargo fmt");
-    assert_eq!(calls(dir.path())[1], "gates.sh ");
-    assert_eq!(calls(dir.path())[2], "gh pr view topic --json number");
+    assert_eq!(calls(dir.path())[1], "gh pr view topic --json number");
     assert_eq!(
-        calls(dir.path())[3],
+        calls(dir.path())[2],
         "gh pr create --draft --assignee @me --title docs(readme): say what it does --body-file .github/pull_request_template.md"
     );
     assert!(
@@ -84,18 +115,16 @@ fn the_first_push_opens_the_draft_with_the_commit_subject_and_the_template() {
 fn the_title_is_the_first_line_of_a_longer_message() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     template(&work);
 
     let output = first_ship(dir.path(), "docs: readme\n\nA body\nof two lines");
 
     assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(calls(dir.path()).len(), 4);
+    assert_eq!(calls(dir.path()).len(), 3);
     assert_eq!(calls(dir.path())[0], "cargo fmt");
-    assert_eq!(calls(dir.path())[1], "gates.sh ");
-    assert_eq!(calls(dir.path())[2], "gh pr view topic --json number");
+    assert_eq!(calls(dir.path())[1], "gh pr view topic --json number");
     assert_eq!(
-        calls(dir.path())[3],
+        calls(dir.path())[2],
         "gh pr create --draft --assignee @me --title docs: readme --body-file .github/pull_request_template.md"
     );
 }
@@ -104,17 +133,15 @@ fn the_title_is_the_first_line_of_a_longer_message() {
 fn a_missing_template_still_opens_the_draft_with_an_empty_body() {
     let dir = tempfile::tempdir().unwrap();
     ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
 
     let output = first_ship(dir.path(), "docs: readme");
 
     assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(calls(dir.path()).len(), 4);
+    assert_eq!(calls(dir.path()).len(), 3);
     assert_eq!(calls(dir.path())[0], "cargo fmt");
-    assert_eq!(calls(dir.path())[1], "gates.sh ");
-    assert_eq!(calls(dir.path())[2], "gh pr view topic --json number");
+    assert_eq!(calls(dir.path())[1], "gh pr view topic --json number");
     assert_eq!(
-        calls(dir.path())[3],
+        calls(dir.path())[2],
         "gh pr create --draft --assignee @me --title docs: readme --body "
     );
 }
@@ -123,16 +150,14 @@ fn a_missing_template_still_opens_the_draft_with_an_empty_body() {
 fn a_branch_that_has_a_pull_request_opens_no_other() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     template(&work);
 
     let output = ship(dir.path(), "docs: readme");
 
     assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(calls(dir.path()).len(), 3);
+    assert_eq!(calls(dir.path()).len(), 2);
     assert_eq!(calls(dir.path())[0], "cargo fmt");
-    assert_eq!(calls(dir.path())[1], "gates.sh ");
-    assert_eq!(calls(dir.path())[2], "gh pr view topic --json number");
+    assert_eq!(calls(dir.path())[1], "gh pr view topic --json number");
     assert!(
         !stdout(&output).contains("opened draft PR"),
         "{}",
@@ -141,7 +166,7 @@ fn a_branch_that_has_a_pull_request_opens_no_other() {
 }
 
 #[test]
-fn ship_commits_and_pushes_nothing_when_a_new_file_holds_a_listed_term() {
+fn a_full_ship_commits_and_pushes_nothing_when_its_gates_find_a_listed_term() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
     scrubbing_gates(&work);
@@ -149,7 +174,7 @@ fn ship_commits_and_pushes_nothing_when_a_new_file_holds_a_listed_term() {
     denylist(dir.path(), "zz-secret-term\n");
     fs::write(work.join("notes.md"), "notes about zz-secret-term\n").unwrap();
 
-    let output = ship(dir.path(), "docs: notes");
+    let output = full_ship(dir.path(), "docs: notes");
 
     assert!(!output.status.success(), "{}", stdout(&output));
     assert!(
@@ -161,20 +186,17 @@ fn ship_commits_and_pushes_nothing_when_a_new_file_holds_a_listed_term() {
 }
 
 #[test]
-fn ship_commits_and_pushes_nothing_when_what_it_staged_holds_a_listed_term_the_gates_never_saw() {
+fn ship_commits_and_pushes_nothing_when_what_it_staged_holds_a_listed_term() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     denylist(dir.path(), "zz-secret-term\n");
     fs::write(work.join("notes.md"), "notes about zz-secret-term\n").unwrap();
 
     let output = ship(dir.path(), "docs: notes");
 
     assert!(!output.status.success(), "{}", stdout(&output));
-    assert_eq!(calls(dir.path()).len(), 3);
+    assert_eq!(calls(dir.path()).len(), 1);
     assert_eq!(calls(dir.path())[0], "cargo fmt");
-    assert_eq!(calls(dir.path())[1], "gates.sh ");
-    assert_eq!(calls(dir.path())[2], "dev-install.sh ");
     assert_eq!(local_subject(&work), "initial");
     assert!(!pushed(dir.path()));
 }
@@ -183,16 +205,14 @@ fn ship_commits_and_pushes_nothing_when_what_it_staged_holds_a_listed_term_the_g
 fn ship_commits_but_pushes_nothing_when_its_message_holds_a_listed_term() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     denylist(dir.path(), "zz-secret-term\n");
     fs::write(work.join("README.md"), "changed\n").unwrap();
 
     let output = first_ship(dir.path(), "fix: port the zz-secret-term workaround");
 
     assert!(!output.status.success(), "{}", stdout(&output));
-    assert_eq!(calls(dir.path()).len(), 2);
+    assert_eq!(calls(dir.path()).len(), 1);
     assert_eq!(calls(dir.path())[0], "cargo fmt");
-    assert_eq!(calls(dir.path())[1], "gates.sh ");
     assert_eq!(
         local_subject(&work),
         "fix: port the zz-secret-term workaround"
@@ -210,7 +230,6 @@ fn ship_commits_but_pushes_nothing_when_its_message_holds_a_listed_term() {
 fn after_a_refused_message_a_soft_reset_and_a_clean_message_ship() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     denylist(dir.path(), "zz-secret-term\n");
     fs::write(work.join("README.md"), "changed\n").unwrap();
     first_ship(dir.path(), "fix: port the zz-secret-term workaround");
@@ -226,7 +245,6 @@ fn after_a_refused_message_a_soft_reset_and_a_clean_message_ship() {
 fn after_a_refused_branch_name_a_rename_ships() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     denylist(dir.path(), "zz-secret-term\n");
     git(&work, &["checkout", "-qb", "zz-secret-term-fix"]);
     fs::write(work.join("README.md"), "changed\n").unwrap();
@@ -253,7 +271,6 @@ fn after_a_refused_branch_name_a_rename_ships() {
 fn after_a_refused_merge_message_an_amended_merge_ships() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     denylist(dir.path(), "zz-secret-term\n");
     merging_main(&work);
     let refused = first_ship(dir.path(), "Merge the zz-secret-term fix");
@@ -275,7 +292,6 @@ fn after_a_refused_merge_message_an_amended_merge_ships() {
 fn shipping_an_amended_merge_with_the_refused_message_opens_no_pull_request() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     denylist(dir.path(), "acme-secret-term\n");
     merging_main(&work);
     first_ship(dir.path(), "Merge the acme-secret-term fix");
@@ -285,10 +301,9 @@ fn shipping_an_amended_merge_with_the_refused_message_opens_no_pull_request() {
     let output = first_ship(dir.path(), "Merge the acme-secret-term fix");
 
     assert!(!output.status.success(), "{}", stderr(&output));
-    assert_eq!(calls(dir.path()).len(), 3);
+    assert_eq!(calls(dir.path()).len(), 2);
     assert_eq!(calls(dir.path())[0], "cargo fmt");
-    assert_eq!(calls(dir.path())[1], "gates.sh ");
-    assert_eq!(calls(dir.path())[2], "gh pr view topic --json number");
+    assert_eq!(calls(dir.path())[1], "gh pr view topic --json number");
     assert!(
         stdout(&output).contains("scrub-check: title: "),
         "{}",
@@ -301,7 +316,6 @@ fn shipping_an_amended_merge_with_the_refused_message_opens_no_pull_request() {
 fn unpushed_commits_with_nothing_staged_open_the_draft_under_the_message() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     denylist(dir.path(), "acme-secret-term\n");
     fs::write(work.join("README.md"), "changed\n").unwrap();
     git(&work, &["add", "-A"]);
@@ -310,9 +324,9 @@ fn unpushed_commits_with_nothing_staged_open_the_draft_under_the_message() {
     let output = first_ship(dir.path(), "docs: say what the readme does");
 
     assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(calls(dir.path()).len(), 4);
+    assert_eq!(calls(dir.path()).len(), 3);
     assert_eq!(
-        calls(dir.path())[3],
+        calls(dir.path())[2],
         "gh pr create --draft --assignee @me --title docs: say what the readme does --body "
     );
 }
@@ -321,7 +335,6 @@ fn unpushed_commits_with_nothing_staged_open_the_draft_under_the_message() {
 fn a_title_longer_than_a_pipe_holds_opens_the_draft_without_a_denylist() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     fs::write(work.join("README.md"), "changed\n").unwrap();
     let title = format!("docs: {}", "a".repeat(100_000));
 
@@ -339,7 +352,6 @@ fn a_title_longer_than_a_pipe_holds_opens_the_draft_without_a_denylist() {
 fn ship_pushes_nothing_from_a_branch_named_after_a_listed_term() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     denylist(dir.path(), "zz-secret-term\n");
     git(&work, &["checkout", "-qb", "zz-secret-term-fix"]);
     fs::write(work.join("README.md"), "changed\n").unwrap();
@@ -355,7 +367,6 @@ fn ship_pushes_nothing_when_an_earlier_unpushed_commit_added_a_listed_term_the_t
  {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     denylist(dir.path(), "zz-secret-term\n");
     fs::write(work.join("README.md"), "about zz-secret-term\n").unwrap();
     git(&work, &["commit", "-qam", "docs: readme"]);
@@ -371,7 +382,6 @@ fn ship_pushes_nothing_when_an_earlier_unpushed_commit_added_a_listed_term_the_t
 fn a_clean_ship_with_a_denylist_pushes_and_opens_the_draft() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     denylist(dir.path(), "zz-secret-term\n");
     fs::write(work.join("README.md"), "changed\n").unwrap();
 
@@ -400,7 +410,6 @@ fn the_template_holds_a_summary_and_the_changes() {
 fn ship_on_a_terminal_never_opens_the_pager() {
     let dir = tempfile::tempdir().unwrap();
     let work = ship_sandbox(dir.path());
-    link_dev_binary(dir.path(), &another_build(dir.path()));
     fs::write(work.join("README.md"), "changed\n").unwrap();
     let paged = dir.path().join("paged");
 
@@ -432,6 +441,10 @@ fn ship_sandbox(root: &Path) -> PathBuf {
 
 fn ship(root: &Path, message: &str) -> Output {
     shipping(root, message).output().unwrap()
+}
+
+fn full_ship(root: &Path, message: &str) -> Output {
+    shipping(root, "--full").arg(message).output().unwrap()
 }
 
 fn first_ship(root: &Path, message: &str) -> Output {

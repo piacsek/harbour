@@ -231,7 +231,7 @@ after the Clawd glyph: `tests/tabs.rs`, `tests/app/side_border.rs`, `tests/e2e/c
   10 s screen wait (the swap prompt test 3 times, the name full of ex specials twice, the demo's
   made-up editor twice); at 2 threads, 0 of 10 failed. So `gates.sh` runs the target last, in a
   nextest run of its own, which `.github/nextest.toml` holds to 2 threads, at a cost of about
-  40 s a ship. An in-process
+  40 s a run. An in-process
   `app` test has failed while another ship tested beside it; another worktree's gates now wait
   behind the gates lock (`scripts/AGENTS.md`), but load from anything else (a test run
   outside `gates.sh`, a build) is not covered; running out of PTYs is (see the trap below).

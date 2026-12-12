@@ -20,7 +20,8 @@ the root only when it must hold on every turn.
      with the sweep (see "The sweep"). The first ship also backfills the previous rows of
      `plans/metrics.md` (see "Time and tokens").
   2. `/my-tdd autonomous`: one task per red-green-refactor cycle, each shipped with
-     `scripts/ship.sh` (gates, dev install, commit, push, draft PR on the first push).
+     `scripts/ship.sh` (`cargo fmt`, the scrub check, commit, push, draft PR on the first push;
+     CI is the test gate, `--full` adds the local gates and the dev install), never plain git.
   3. The orchestrator runs the `/code-review` loop on the PR itself (see "Review before ready":
      how it runs, what counts as must or should, when to redesign, who fixes). Every must and
      should finding is fixed, TDD like any change, one ship per round, and reviewed again
@@ -36,7 +37,8 @@ the root only when it must hold on every turn.
      holds what is known by now (see "Time and tokens"), and, when the branch feeds the binary,
      its fragment `changes/<branch>.md` is on it (no version bump, no `CHANGELOG.md` edit). Re-read
      the PR title and body, fix what went stale, read the owner's messages (see "Merging and
-     releasing"), `gh pr ready`, wait for CI green.
+     releasing"), wait for CI green, then `gh pr ready`: a pull request goes ready and merges
+     only on green CI.
   5. Read the owner's messages again and scrub the PR title and commit messages (see "Review
      before ready"), then squash-merge, the only method `main` allows. Watch the `release`
      run the merge starts to green; with a fragment, check the release holds the six assets
@@ -53,7 +55,7 @@ the root only when it must hold on every turn.
   request body or the issue, and goes on, since on 2026-11-21 five features waited hours for
   such a choice.
 - **Cadence.** Outside the autonomous flow above, work runs under `/my-tdd autonomous`: one
-  branch per phase (`phase-N-<topic>`), one commit per task through `scripts/ship.sh` (the fixes
+  branch per phase (`phase-N-<topic>`), one commit per task through `scripts/ship.sh`, never plain git (the fixes
   of a review round are the exception: one commit per round, see "Review before ready"), no
   pause between tasks, a pause only for the end-of-phase retro. Retro outcomes go to the plan
   file (`## Outcome` for facts and decisions, `## Hurdles` for what got in the way), its
@@ -179,9 +181,8 @@ the root only when it must hold on every turn.
   through that directory's `CLAUDE.md`, but not this file or `docs/known-limits.md`, so each round the orchestrator also checks the diff against the rules of every `AGENTS.md` and of this file (the
   fragment, the screenshot of a visible change, TDD shown red, read from the builder's reports
   since the red run is not in the diff, the public-repo rule, the README shape) and reports a
-  break as a finding like any other. No reviewer runs the gates: `scripts/ship.sh` runs them,
-  the scrub check included, before every push, and the required `check` job tests the pull
-  request. The loop ends on a round with no must or should finding. When a round's only must
+  break as a finding like any other. No reviewer runs the gates: the required `check` job runs
+  them on the pull request, and `scripts/ship.sh` runs the scrub check before every push. The loop ends on a round with no must or should finding. When a round's only must
   or should finding is a failing required check, it also ends without another round once that
   check passes, but only if the fix added nothing a reviewer has not seen: a rerun of the
   check, taking a change back out of the pull request, or adding the fragment the `version`
@@ -314,7 +315,7 @@ kind: fix
   bullet; a release made only of those reads `- v<version>: internal changes only.`
 - **No majors.** No kind produces one; a breaking change is a decision made by hand later.
 - **A fragment is required exactly when the pull request touches what feeds the binary**
-  (`scripts/feeds-binary.sh`, the same list `ship.sh` uses for the dev install). `flake.nix` and
+  (`scripts/feeds-binary.sh`, the same list `ship.sh --full` uses for the dev install). `flake.nix` and
   `flake.lock` feed the binary on purpose: they decide what a Nix user runs, and only a release
   moves `stable` to them. Such a pull request is always released, a refactor as an `internal`
   patch. One that touches only tests, docs, plans, scripts, CI, guidelines (an `AGENTS.md` or a
