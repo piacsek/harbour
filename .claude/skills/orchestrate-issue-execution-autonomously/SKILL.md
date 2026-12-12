@@ -139,8 +139,8 @@ markdown in a terminal, so its only colour is the emoji:
 - 📝 a draft pull request: `review round N`, `round N fixes`
 - 🟢 a pull request marked ready: `ready, CI running`, `merging`
 - 🟣 `merged vX.Y.Z`, or `merged` when no release
-- ⏸️ `waiting on #N`
-- 🅿️ `parked: <why>`
+- ⏳ `waiting on #N`
+- 🔴 `parked: <why>`
 
 The owner reads it at a glance; more goes below it only when asked. When the queue is empty or everything left
 is parked, print the table, then the three lists in full, then the tree of what is still open.
