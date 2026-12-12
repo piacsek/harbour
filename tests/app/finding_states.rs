@@ -9,6 +9,7 @@ use harbour::app::App;
 use harbour::handoff::{Reply, Verb};
 use harbour::picker::Picker;
 
+use crate::deadline;
 use crate::finding::FINDER;
 use crate::handoff::soon;
 use crate::keeping::titled;
@@ -480,7 +481,7 @@ fn stoppable_agent(scratch: &Path) -> Vec<String> {
 fn stop(scratch: &Path, n: usize) {
     fs::write(scratch.join(format!("stop{n}")), "").unwrap();
     let pid = fs::read_to_string(scratch.join(format!("pid{n}"))).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + 5 * deadline();
     while !ended(pid.trim()) {
         assert!(Instant::now() < deadline, "agent {n} did not end");
         sleep(Duration::from_millis(20));

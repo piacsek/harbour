@@ -36,6 +36,7 @@ mod pty_slots;
 mod signals;
 #[path = "../support/timing.rs"]
 mod timing;
+use timing::deadline;
 mod waits;
 
 const AGENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/agent.sh");
@@ -556,7 +557,7 @@ impl Server {
     }
 
     fn wait_for_path(&self, expected: &Path) -> std::path::PathBuf {
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + 5 * deadline();
         loop {
             let output = self
                 .tmux(&["display-message", "-p", "-t", "e2e", "#{pane_current_path}"])
@@ -568,7 +569,7 @@ impl Server {
             }
             assert!(
                 Instant::now() < deadline,
-                "waited 10 s for the pane's path {}, last path: {}",
+                "waited for the pane's path {}, last path: {}",
                 expected.display(),
                 path.display()
             );
@@ -577,7 +578,7 @@ impl Server {
     }
 
     fn wait_until(&self, what: &str, done: impl Fn(&str) -> bool) -> String {
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + 5 * deadline();
         loop {
             let screen = self.screen();
             if done(&screen) {
@@ -585,7 +586,7 @@ impl Server {
             }
             assert!(
                 Instant::now() < deadline,
-                "waited 10 s for {what}, last screen:\n{screen}"
+                "waited for {what}, last screen:\n{screen}"
             );
             sleep(Duration::from_millis(50));
         }
@@ -642,7 +643,7 @@ fn quoted(word: &str) -> String {
 }
 
 fn wait_for_status(home: &Path, expected: &str) -> String {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         let output = Command::new(env!("CARGO_BIN_EXE_harbour"))
             .arg("status")
@@ -657,7 +658,7 @@ fn wait_for_status(home: &Path, expected: &str) -> String {
         }
         assert!(
             Instant::now() < deadline,
-            "waited 10 s for {expected:?} from harbour status, last line: {line:?}"
+            "waited for {expected:?} from harbour status, last line: {line:?}"
         );
         sleep(Duration::from_millis(50));
     }

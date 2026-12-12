@@ -3,6 +3,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use harbour::tui::{EDITOR, SESSION_COMMAND};
+
+use crate::timing::deadline;
 use tempfile::TempDir;
 
 use super::edit::{handed, source_file};
@@ -385,7 +387,7 @@ pub(super) fn on_path(program: &str) -> Option<PathBuf> {
 }
 
 fn appeared(file: &Path) -> bool {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + 5 * deadline();
     while Instant::now() < deadline {
         if file.exists() {
             return true;

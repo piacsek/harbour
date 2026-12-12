@@ -5,6 +5,7 @@ use harbour::agent::codex::hook;
 use harbour::config::Source;
 use harbour::icons::CodexIcon;
 
+use crate::command::config_command;
 use crate::{read_at, read_with, words, write_config};
 
 const CODEX_SH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-sh/codex");
@@ -309,14 +310,7 @@ fn config_with_codex(home: &Path, codex: &Path) -> std::process::Output {
 
 fn config_running(home: &Path, codex: &Path, session: &[&str]) -> std::process::Output {
     write_config(home, &format!("session_command = {session:?}\n"));
-    std::process::Command::new(env!("CARGO_BIN_EXE_harbour"))
-        .arg("config")
-        .env("HOME", home)
-        .env_remove("XDG_CONFIG_HOME")
-        .env_remove("HARBOUR_EDITOR")
-        .env_remove("HARBOUR_DIR_PICKER")
-        .env_remove("HARBOUR_SESSION_COMMAND")
-        .env_remove("HARBOUR_AGENT")
+    config_command(Some(home))
         .env("PATH", "/usr/bin:/bin")
         .env("CODEX_HOME", codex)
         .output()

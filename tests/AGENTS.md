@@ -114,16 +114,17 @@ after the Clawd glyph: `tests/tabs.rs`, `tests/app/side_border.rs`, `tests/e2e/c
   `tests/wall_clock.rs` fails on a `<` or `<=` bound by a
   `Duration::from_`, or after `as_millis()`, `as_secs()`, `as_secs_f64()`, `as_secs_f32()`,
   `as_micros()` or `as_nanos()` by an operand (read up to a `,`, `)`, `&&` or `||` outside
-  brackets) that is not a product of `deadline()` or `scaled(` with no `+` or `-` outside
+  brackets) that mentions neither `deadline()` nor `scaled(`, or has a `+` or `-` outside
   brackets, a `Duration::from_` on the left of `>`, a `recv_timeout(Duration::from_` whose call
-  is not followed by `.is_err()`, and a literal `Duration::from_` anywhere inside a call of
-  `with_program`, `with_patience`,
+  is not followed by `.is_err()`, a deadline written `Instant::now() + Duration::from_`, and a
+  literal `Duration::from_` anywhere inside a call of `with_program`, `with_patience`,
   `with_hangup_grace`, `hand`, `finish`, `retrying_every`, `nvim::mode` or `nvim::eval`, read
-  from the leftmost of them on a line and never inside a longer name (`beforehand(`). It
-  cannot see a literal reached through a `let`,
-  a `const` or a helper of its own (a poll loop's `Instant`), a bound split across lines or
-  written `>` with the count on the right, or a seam call holding a raw string or a character
-  escape longer than one character with a parenthesis.
+  from the leftmost of them on a line and never inside a longer name (`beforehand(`). It reads
+  text, not code: it cannot see a literal reached through a `let`, a `const` or a helper of its
+  own, a bound split across lines or written `>` with the count on the right, or a seam call
+  holding a raw string or a character escape longer than one character with a parenthesis, and
+  an operand that only mentions `deadline()` passes; the gaps it lets through are listed in
+  `docs/known-limits.md`.
 
 - **No test starts the real `claude`.** A session runs the program `HARBOUR_SESSION_COMMAND`
   names (`SESSION_COMMAND` in `src/tui.rs`, on the `SEAMS` list), `claude` when it is unset.
@@ -180,7 +181,9 @@ after the Clawd glyph: `tests/tabs.rs`, `tests/app/side_border.rs`, `tests/e2e/c
 - **No test reads the user's config file.** The interface and `harbour config` read
   `$XDG_CONFIG_HOME/harbour/config.toml`, else `~/.config/harbour/config.toml`, so every launch
   of the binary sets `XDG_CONFIG_HOME`, or removes it and sets a scratch `HOME`, in the function
-  that launches it; `tests/real_config.rs` names a launch that does neither. A test of a setting
+  that launches it; `tests/real_config.rs` names a launch that does neither. A `harbour config`
+  test launches through `config_command` (`tests/config/command.rs`), which also removes `PATH`
+  (a `codex` on it adds a line) and every `HARBOUR_` variable. A test of a setting
   writes the file under its scratch `HOME`; in-process tests call `Config::read` with the variables they give it.
 - **A real Neovim runs only clean, in `tests/app/real_neovim.rs` and `tests/e2e/neovim.rs`.**
   Each test looks for `nvim` on the `PATH` the tests run with through `real_nvim` of

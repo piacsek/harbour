@@ -79,7 +79,7 @@ fn ctrl_semicolon_then_p_sends_claude_code_a_semicolon() {
     screen.press('p');
     screen.press('z');
 
-    let shown = screen.wait_for("acme agent read:");
+    let shown = screen.wait_for("acme agent read: 3b 7a");
     assert!(shown.contains("acme agent read: 3b 7a"), "{shown}");
 }
 

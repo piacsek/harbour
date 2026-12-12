@@ -266,7 +266,7 @@ fn capital_x_after_the_prefix_from_claude_code_asks_to_end_it() {
 
     screen.prefixed('X');
 
-    screen.wait_for("End and remove? y/n");
+    screen.wait_for("End and remove");
 }
 
 #[test]
@@ -280,7 +280,7 @@ fn capital_x_answered_yes_from_a_pane_gives_the_keys_back_to_the_sidebar() {
     }
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
     screen.prefixed('X');
-    screen.wait_for("End and remove? y/n");
+    screen.wait_for("End and remove");
     screen.press('y');
 
     screen.press('w');

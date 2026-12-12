@@ -155,7 +155,7 @@ fn a_card_left_alone_by_a_removed_card_keeps_its_own_rollout() {
     screen.wait_for_all(&["acme earlier card", "acme later card"]);
 
     screen.press('X');
-    screen.wait_for("End and remove? y/n");
+    screen.wait_for("End and remove");
     screen.press('y');
 
     let shown = settled(&mut screen, |shown| shown.contains("acme later card"));

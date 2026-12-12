@@ -268,6 +268,20 @@ fn a_count_bound_scaled_by_the_slowdown_is_not_found() {
     assert!(constant_upper_bounds(source).is_empty());
 }
 
+#[test]
+fn a_fixed_deadline_from_now_is_found() {
+    let source = "    let deadline = Instant::now() + Duration::from_millis(500);\n";
+
+    assert_eq!(constant_upper_bounds(source), vec![1]);
+}
+
+#[test]
+fn a_deadline_from_now_tied_to_the_shared_deadline_is_not_found() {
+    let source = "    let deadline = Instant::now() + 5 * deadline();\n";
+
+    assert!(constant_upper_bounds(source).is_empty());
+}
+
 fn constant_upper_bounds(source: &str) -> Vec<usize> {
     numbered(source)
         .filter(|(_, line)| bounds_by_a_constant(line))
@@ -278,6 +292,7 @@ fn constant_upper_bounds(source: &str) -> Vec<usize> {
 fn bounds_by_a_constant(line: &str) -> bool {
     line.contains("< Duration::from_")
         || line.contains("<= Duration::from_")
+        || line.contains("Instant::now() + Duration::from_")
         || constant_wait_that_must_arrive(line)
         || constant_on_the_left(line)
         || constant_count_bound(line)

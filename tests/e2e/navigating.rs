@@ -4,6 +4,8 @@ use std::time::{Duration, Instant};
 
 use harbour::tui::SESSION_COMMAND;
 
+use crate::timing::deadline;
+
 use super::{AGENT, Server, focused_on};
 
 #[test]
@@ -136,7 +138,7 @@ fn active(server: &Server) -> String {
 }
 
 fn wait_for_active(server: &Server, expected: &str) -> String {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         let pane = active(server);
         if pane == expected || Instant::now() >= deadline {

@@ -7,6 +7,7 @@ use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use harbour::app::App;
 use harbour::editor::Program;
 
+use crate::deadline;
 use crate::keeping::{remembered_soon, titled};
 use crate::remembering::{ID, OTHER_ID, Scratch, TITLE};
 use crate::{Screen, below, script, settled};
@@ -470,7 +471,7 @@ fn pids(scratch: &Scratch) -> Vec<String> {
 }
 
 fn pids_soon(screen: &mut Screen, scratch: &Scratch, count: usize) -> Vec<String> {
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         screen.draw();
         let pids = pids(scratch);

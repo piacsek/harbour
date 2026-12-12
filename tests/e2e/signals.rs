@@ -5,6 +5,8 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use harbour::tui::SESSION_COMMAND;
+
+use crate::timing::deadline;
 use nix::sys::signal::{Signal, kill};
 use nix::unistd::Pid;
 
@@ -257,29 +259,26 @@ fn recorded(result: &Path) -> String {
 }
 
 fn wait_for_file(file: &Path) -> String {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         let text = std::fs::read_to_string(file).unwrap_or_default();
         if text.ends_with('\n') {
             return text;
         }
-        assert!(Instant::now() < deadline, "waited 10 s for {file:?}");
+        assert!(Instant::now() < deadline, "waited for {file:?}");
         sleep(Duration::from_millis(50));
     }
 }
 
 fn until_ended(server: &Server, pid: &Path, signal: Signal, line: &str) -> String {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         sleep(Duration::from_millis(200));
         let screen = server.screen();
         if screen.contains(line) {
             return screen;
         }
-        assert!(
-            Instant::now() < deadline,
-            "waited 10 s for {line:?}:\n{screen}"
-        );
+        assert!(Instant::now() < deadline, "waited for {line:?}:\n{screen}");
         let _ = kill(pid_of(pid), signal);
     }
 }
@@ -289,20 +288,20 @@ fn send(file: &Path, signal: Signal) {
 }
 
 fn pid_of(file: &Path) -> Pid {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         let text = std::fs::read_to_string(file).unwrap_or_default();
         if let Some(pid) = text.strip_suffix(" pid-end\n") {
             return Pid::from_raw(pid.parse::<i32>().unwrap());
         }
-        assert!(Instant::now() < deadline, "waited 10 s for {file:?}");
+        assert!(Instant::now() < deadline, "waited for {file:?}");
         sleep(Duration::from_millis(50));
     }
 }
 
 fn held(home: &Path) -> File {
     let dir = home.join(".claude/sessions");
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         let fifo = std::fs::read_dir(&dir)
             .into_iter()
@@ -322,7 +321,7 @@ fn held(home: &Path) -> File {
         }
         assert!(
             Instant::now() < deadline,
-            "waited 10 s for harbour to open a registry file in {dir:?}"
+            "waited for harbour to open a registry file in {dir:?}"
         );
         sleep(Duration::from_millis(50));
     }
@@ -353,7 +352,7 @@ fn left(home: &Path, folder: &str) -> Vec<String> {
 }
 
 pub fn wait_for_empty(home: &Path, folder: &str) -> Vec<String> {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + 5 * deadline();
     loop {
         let names = left(home, folder);
         if names.is_empty() {
@@ -361,7 +360,7 @@ pub fn wait_for_empty(home: &Path, folder: &str) -> Vec<String> {
         }
         assert!(
             Instant::now() < deadline,
-            "waited 10 s for an empty {folder} folder, last held: {names:?}"
+            "waited for an empty {folder} folder, last held: {names:?}"
         );
         sleep(Duration::from_millis(50));
     }

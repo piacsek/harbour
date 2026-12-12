@@ -180,7 +180,7 @@ fn wide_at_the_edge() -> [String; 3] {
 }
 
 fn wait_for(session: &Session, text: &str) -> String {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + 5 * timing::deadline();
     loop {
         let screen = rendered(session);
         if screen.contains(text) {
@@ -188,7 +188,7 @@ fn wait_for(session: &Session, text: &str) -> String {
         }
         assert!(
             Instant::now() < deadline,
-            "waited 5 s for {text:?}, last screen:\n{screen}"
+            "waited for {text:?}, last screen:\n{screen}"
         );
         sleep(Duration::from_millis(20));
     }

@@ -1,10 +1,10 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use harbour::session::Session;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 
-use crate::{COLS, ROWS, cursor_at, replied, start, wait_for};
+use crate::{COLS, ROWS, cursor_at, deadline, replied, start, wait_for};
 
 #[test]
 fn a_session_mid_update_draws_the_frame_before_it() {
@@ -73,7 +73,7 @@ fn a_session_whose_update_never_ends_draws_the_live_screen_after_the_wait() {
     session.send(b"\r");
     wait_for(&session, "acme half");
 
-    let drawn = drawn_at(&session, Instant::now() + Duration::from_secs(1));
+    let drawn = drawn_at(&session, Instant::now() + deadline());
     assert!(drawn.contains("acme half"), "{drawn}");
 }
 

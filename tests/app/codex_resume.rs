@@ -365,7 +365,7 @@ fn closing_a_codex_card_forgets_the_conversation_it_left_too() {
     remembered_when(&mut screen, &codex.memory(), |kept| kept.len() == 2);
 
     screen.press('X');
-    screen.wait_for("End and remove? y/n");
+    screen.wait_for("End and remove");
     screen.press('y');
 
     screen.wait_for("press n to start one");
