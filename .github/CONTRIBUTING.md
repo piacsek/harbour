@@ -18,9 +18,10 @@ start. Questions and ideas go to [Discussions](https://github.com/piacsek/harbou
 ## Checks and shipping
 
 - [`scripts/gates.sh`](../scripts/gates.sh) runs every check a change must pass.
-- [`scripts/ship.sh`](../scripts/ship.sh) is the maintainer's: after the checks it
-  installs `~/.local/bin/harbour-dev`, commits everything with `git add -A`, pushes, and opens
-  a draft pull request assigned to whoever runs it. From a fork, `scripts/gates.sh` and an
+- [`scripts/ship.sh`](../scripts/ship.sh) is the maintainer's: it formats, commits everything
+  with `git add -A`, scrubs it against a local denylist, pushes, and opens a draft pull request
+  assigned to whoever runs it; CI runs the checks. With `--full` it first runs the checks and
+  installs `~/.local/bin/harbour-dev`. From a fork, `scripts/gates.sh` and an
   ordinary pull request are enough.
 - A pull request that changes what the binary is built from adds a fragment under
   [`changes/`](../changes/); see Releasing in [`AGENTS.md`](../AGENTS.md#releasing).

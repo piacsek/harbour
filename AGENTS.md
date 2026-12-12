@@ -117,12 +117,15 @@ No code comments; names and tests carry the intent. Dead code is forbidden: an o
 deleted in the change that orphans it; a `pub` item only tests call goes on `SEAMS` in
 `tests/dead_code.rs`; `#[allow(dead_code)]` appears nowhere.
 
-Gates, all required, wrapped by `scripts/gates.sh` (run it, never pipe it through `tail`):
+Gates, which CI's required checks run (all but the scrub check, whose list is local), wrapped by
+`scripts/gates.sh` for an optional local run (run it, never pipe it through `tail`):
 `scripts/scrub-check.sh`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
 `cargo nextest run` (needs cargo-nextest), `cargo test --doc`. Ship with
-`scripts/ship.sh "<message>"`, never a hand-rolled chain. `harbour` on PATH is the Homebrew
-release, `harbour-dev` a working tree's build (`scripts/dev-install.sh`); never `cargo install`
-into a PATH directory. Skips, locks and the toolchain: `scripts/AGENTS.md`.
+`scripts/ship.sh "<message>"` (`cargo fmt`, the scrub, commit, push, draft PR), never plain git
+or a hand-rolled chain; `scripts/ship.sh --full "<message>"` also runs the gates and the dev
+install first. `harbour` on PATH is the Homebrew release, `harbour-dev` a working tree's build
+(`scripts/dev-install.sh`); never `cargo install` into a PATH directory. Skips, locks and the
+toolchain: `scripts/AGENTS.md`.
 
 ## Releasing
 
