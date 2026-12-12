@@ -162,6 +162,19 @@ fn the_end_binding_asks_to_end_from_the_sidebar() {
     screen.wait_for("End? y/n");
 }
 
+#[test]
+fn ctrl_c_still_asks_to_quit_once_end_is_bound_to_c() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = started(
+        Keymap::default().bind(Action::End, Some('c')),
+        scratch.path(),
+    );
+
+    screen.key(KeyCode::Char('c'), KeyModifiers::CONTROL);
+
+    screen.wait_for("Quit? y/n");
+}
+
 fn started(keymap: Keymap, scratch: &Path) -> Screen {
     let mut screen = Screen::of(App::new(lined_agent(scratch)).with_keymap(keymap));
     screen.press('n');

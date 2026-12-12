@@ -5,7 +5,7 @@ use std::time::Duration;
 use crossterm::event::{
     Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use harbour::input::Input;
+use harbour::input::{Got, Input};
 
 #[test]
 fn legacy_keys_read_as_before() {
@@ -19,7 +19,6 @@ fn legacy_keys_read_as_before() {
     assert_eq!(parsed(b"\t"), [key(KeyCode::Tab)]);
     assert_eq!(parsed(b"\x7f"), [key(KeyCode::Backspace)]);
     assert_eq!(parsed(b"\x1b"), [key(KeyCode::Esc)]);
-    assert_eq!(parsed(b"\x1b\x1b"), [key(KeyCode::Esc)]);
     assert_eq!(
         parsed(b"\x1b[Z"),
         [with(KeyCode::BackTab, KeyModifiers::SHIFT)]
@@ -232,6 +231,119 @@ fn an_escape_at_the_end_of_a_full_read_waits_for_the_rest() {
 }
 
 #[test]
+fn two_escapes_read_as_two_escs() {
+    assert_eq!(parsed(b"\x1b\x1b"), [key(KeyCode::Esc), key(KeyCode::Esc)]);
+    assert_eq!(
+        parsed(b"\x1b\x1ba"),
+        [
+            key(KeyCode::Esc),
+            with(KeyCode::Char('a'), KeyModifiers::ALT)
+        ]
+    );
+}
+
+#[test]
+fn an_escape_before_an_arrow_reads_as_esc_then_the_arrow() {
+    assert_eq!(parsed(b"\x1b\x1b[A"), [key(KeyCode::Esc), key(KeyCode::Up)]);
+    assert_eq!(
+        parsed(b"\x1b\x1b[D"),
+        [key(KeyCode::Esc), key(KeyCode::Left)]
+    );
+}
+
+#[test]
+fn a_paste_lagging_after_its_second_byte_reads_whole() {
+    let mut input = Input::default();
+
+    let first = read_once(&mut input, b"\x1b[");
+    let waited = timed_out(&mut input);
+    let rest = read_once(&mut input, b"200~acme\r\x1b[201~");
+
+    assert_eq!(first, []);
+    assert_eq!(waited, []);
+    assert_eq!(rest, [Event::Paste("acme\r".into())]);
+}
+
+#[test]
+fn a_paste_right_after_an_escape_reads_as_esc_then_the_whole_paste() {
+    let text = format!("{}\r{}", "acme ".repeat(10), "acme ".repeat(10));
+    let bytes = [b"\x1b".as_slice(), &pasted(&text)].concat();
+
+    let events = parsed(&bytes);
+
+    assert_eq!(events, [key(KeyCode::Esc), Event::Paste(text)]);
+}
+
+#[test]
+fn an_arrow_split_after_its_second_byte_reads_whole() {
+    let mut input = Input::default();
+
+    let first = read_once(&mut input, b"\x1b[");
+    let second = read_once(&mut input, b"A");
+
+    assert_eq!(first, []);
+    assert_eq!(second, [key(KeyCode::Up)]);
+}
+
+#[test]
+fn an_arrow_split_by_an_interrupted_read_reads_whole() {
+    let mut input = Input::default();
+
+    let first = read_once(&mut input, b"\x1b[");
+    let interrupted = input
+        .read_with(|_, _| Ok(Got::Interrupted), Duration::from_millis(30))
+        .unwrap();
+    let second = read_once(&mut input, b"A");
+
+    assert_eq!(first, []);
+    assert_eq!(interrupted, []);
+    assert_eq!(second, [key(KeyCode::Up)]);
+}
+
+#[test]
+fn a_mouse_report_split_after_its_second_byte_reads_whole() {
+    let mut input = Input::default();
+
+    let first = read_once(&mut input, b"\x1b[");
+    let second = read_once(&mut input, b"<0;5;3M");
+
+    assert_eq!(first, []);
+    assert_eq!(
+        second,
+        [mouse(
+            MouseEventKind::Down(MouseButton::Left),
+            4,
+            2,
+            KeyModifiers::NONE
+        )]
+    );
+}
+
+#[test]
+fn alt_o_at_the_end_of_a_full_read_waits_for_the_rest() {
+    let mut input = Input::default();
+
+    let first = input.feed(b"\x1bO", true);
+    let second = input.feed(b"A", false);
+
+    assert_eq!(first, []);
+    assert_eq!(second, [key(KeyCode::Up)]);
+}
+
+#[test]
+fn an_escape_ending_a_full_read_reads_as_esc_once_the_next_read_times_out() {
+    let mut input = Input::default();
+    let full = [vec![b'a'; 1023], vec![0x1b]].concat();
+
+    read_once(&mut input, &full);
+    let timed_out = timed_out(&mut input);
+    let later = read_once(&mut input, b"x");
+
+    assert_eq!(timed_out, [key(KeyCode::Esc)]);
+    assert_eq!(later, [key(KeyCode::Char('x'))]);
+}
+
+#[test]
 fn a_bracketed_paste_reads_as_one_paste() {
     assert_eq!(
         parsed(b"\x1b[200~acme\r\x1b[27;2;13~\x1b[201~"),
@@ -419,12 +531,33 @@ fn read_in_pieces(bytes: &[u8], size: usize) -> Vec<Event> {
     Input::default()
         .read_with(
             |chunk, _| {
-                Ok(pieces.next().map_or(0, |piece| {
+                Ok(pieces.next().map_or(Got::TimedOut, |piece| {
                     chunk[..piece.len()].copy_from_slice(piece);
-                    piece.len()
+                    Got::Bytes(piece.len())
                 }))
             },
             Duration::ZERO,
         )
+        .unwrap()
+}
+
+fn read_once(input: &mut Input, bytes: &[u8]) -> Vec<Event> {
+    let mut pieces = [bytes].into_iter();
+    input
+        .read_with(
+            |chunk, _| {
+                Ok(pieces.next().map_or(Got::TimedOut, |piece| {
+                    chunk[..piece.len()].copy_from_slice(piece);
+                    Got::Bytes(piece.len())
+                }))
+            },
+            Duration::from_millis(30),
+        )
+        .unwrap()
+}
+
+fn timed_out(input: &mut Input) -> Vec<Event> {
+    input
+        .read_with(|_, _| Ok(Got::TimedOut), Duration::from_millis(30))
         .unwrap()
 }

@@ -86,6 +86,21 @@ fn capital_x_on_a_running_session_asks_before_ending_it() {
 }
 
 #[test]
+fn alt_shift_x_on_a_running_session_does_not_ask() {
+    let mut screen = Screen::new(reading_agent());
+    screen.press('n');
+    screen.wait_for("acme agent ready");
+
+    screen.key(
+        KeyCode::Char('X'),
+        KeyModifiers::ALT.union(KeyModifiers::SHIFT),
+    );
+
+    let shown = screen.draw();
+    assert!(!shown.contains("y/n"), "{shown}");
+}
+
+#[test]
 fn y_to_capital_x_ends_the_session_and_removes_its_card() {
     let scratch = tempfile::tempdir().unwrap();
     let mut screen =
