@@ -20,12 +20,10 @@ if [ ! -s "$list" ]; then
 fi
 untrusted="$(LC_ALL=C awk '
   BEGIN { space = "[ \t\r\013\014]" }
-  $0 == "" { print NR " is blank" }
+  $0 ~ ("^" space "*$") { print NR " is blank"; next }
   $0 ~ ("^" space) { print NR " starts with whitespace" }
   $0 ~ (space "$") { print NR " ends with whitespace" }
-  index($0, "\357\273\277") { print NR " holds a byte-order mark" }
-  index($0, "\302\240") { print NR " holds a no-break space" }
-  index($0, "\342\200\213") || index($0, "\342\200\214") || index($0, "\342\200\215") { print NR " holds a zero-width character" }
+  /[\200-\377]/ { print NR " holds a non-ASCII byte" }
 ' "$list")"
 if [ -n "$untrusted" ]; then
   while read -r line why; do

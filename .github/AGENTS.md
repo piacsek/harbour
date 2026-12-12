@@ -21,8 +21,7 @@ a sibling project by the recipe's author; a number measured there says so.
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request: two shards and
 the gate job `check` over them (below), an `audit` job
-(`cargo audit`, which reads `.cargo/audit.toml`: it ignores RUSTSEC-2026-0649 and RUSTSEC-2026-0650
-until `serde_json` 1.0.157 resolves, #323; the pull request that locks it deletes the file), and the flake build behind its `paths` and `flake-ok` jobs (below).
+(`cargo audit`), and the flake build behind its `paths` and `flake-ok` jobs (below).
 No Rust test reads a workflow file but `tests/workflows.rs`, which pins where `TAP_TOKEN` is read
 (`tests/AGENTS.md`). Learnings from conveyor's CI
 speed-up, when its pipeline went from about 3 min 20 s to 37 s:
@@ -281,7 +280,11 @@ speed-up, when its pipeline went from about 3 min 20 s to 37 s:
   limited to `main`: that branch policy is the guard, refusing the job to a run on any other
   branch before a step runs (a dispatched run takes its YAML from its own branch, so a pin in the
   YAML could not be one). Both its checkouts pin `ref: main`, which keeps the job on `main`'s
-  current scripts, a rerun of an old run included. The owner sets the secret before the first release run (see Owner steps): without
+  current scripts in every run started after #205; a rerun of an older run uses its own
+  workflow file, with neither the environment nor the pin. So the job runs `main`'s
+  `scripts/formula-version.sh` and `scripts/homebrew-formula.sh` under the workflow file of the
+  run's own commit: a change to those scripts' outputs or arguments must keep old runs working.
+  The owner sets the secret before the first release run (see Owner steps): without
   it, `tap` fails in every run that has a formula to write, and nothing else in the run depends
   on it.
 - **The `stable-build` and `stable` jobs of `release.yml` reconcile too.** They move the `stable`
@@ -571,10 +574,12 @@ are only reachable as `harbour-dev`.
 Steps only the owner takes, by hand, outside this repository:
 
 - Before merging the pull request that adds `release.yml`: set `TAP_TOKEN` (see the `tap` job
-  above). That merge starts the first release run, and without the secret its `tap` job fails
-  (a rerun once the secret is set writes `Formula/harbour.rb`). The secret lives in the
-  `homebrew-tap` environment, limited to `main`, never at the repository level. Create the
-  environment with deployment limited to chosen branches:
+  above and the next step). That merge starts the first release run, and without the secret its
+  `tap` job fails (a rerun once the secret is set writes `Formula/harbour.rb`).
+- Before merging any change that names the `homebrew-tap` environment: create the environment,
+  its `main` policy and its secret, since GitHub creates a missing environment with no branch
+  policy. The secret lives in that environment, limited to `main`, never at the repository
+  level. Create the environment with deployment limited to chosen branches:
 
   ```bash
   gh api -X PUT repos/<owner>/<repo>/environments/homebrew-tap -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
@@ -592,9 +597,15 @@ Steps only the owner takes, by hand, outside this repository:
   gh secret set TAP_TOKEN --env homebrew-tap --repo <owner>/<repo>
   ```
 
-  After moving it there, delete the repository-level `TAP_TOKEN` once one release run has updated the tap
-  through the environment; deleting it earlier fails the `tap` job of a release in between.
-- After that merge: rerun `tui_repo harbour`, which adds `version` to the ruleset's required
+  When moving it there from the repository level, check the environment holds it:
+
+  ```bash
+  gh secret list --env homebrew-tap --repo <owner>/<repo>
+  ```
+
+  Then delete the repository-level `TAP_TOKEN` at once: a run cannot show which of the two it
+  used, and the `main`-only guard holds only after that deletion.
+- After merging the pull request that adds `release.yml`: rerun `tui_repo harbour`, which adds `version` to the ruleset's required
   checks (`check` and `audit` are required from the start) and changes nothing else that is
   already set up. Requiring `flake-ok` stays a choice made by hand (see the ruleset bullet under
   CI).

@@ -534,21 +534,21 @@ fn a_default_denylist_whose_parent_is_a_file_fails_the_scrub() {
 }
 
 #[test]
-fn a_non_ascii_listed_name_renamed_away_before_head_fails_the_outgoing_scrub() {
+fn a_listed_name_in_a_non_ascii_path_renamed_away_before_head_fails_the_outgoing_scrub() {
     let dir = tempfile::tempdir().unwrap();
     let work = scrub_sandbox(dir.path());
-    let list = denylist(dir.path(), "zz-s\u{e9}cret\n");
-    fs::write(work.join("zz-s\u{e9}cret.md"), "").unwrap();
+    let list = denylist(dir.path(), "zz-secret\n");
+    fs::write(work.join("caf\u{e9}-zz-secret.md"), "").unwrap();
     git(&work, &["add", "-A"]);
     git(&work, &["commit", "-qm", "notes"]);
-    git(&work, &["mv", "zz-s\u{e9}cret.md", "notes.md"]);
+    git(&work, &["mv", "caf\u{e9}-zz-secret.md", "notes.md"]);
     git(&work, &["commit", "-qm", "rename"]);
 
     let output = scrub_outgoing(&work, &list);
 
     assert!(!output.status.success(), "{}", stdout(&output));
     assert!(
-        stdout(&output).contains("path: zz-s\u{e9}cret.md\n"),
+        stdout(&output).contains("path: caf\u{e9}-zz-secret.md\n"),
         "{}",
         stdout(&output)
     );

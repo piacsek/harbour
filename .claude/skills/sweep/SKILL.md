@@ -61,9 +61,10 @@ question). Never apply a proposal the user did not take.
 ## 4. Write
 
 1. Into the sweep phase's plan file (`plans/phase-N-*.md`, N the multiple of 5 the sweep
-   opens; ask for its topic and create it with empty `## Outcome` and `## Hurdles` headings
-   if it does not exist yet), put `### Sweep` as the first subsection of `## Outcome`: the
-   range swept, one line per finding with what was decided, and the metrics read.
+   opens; ask for its topic and create it with an empty `## Outcome` and a `## Hurdles`
+   holding `- none recorded` if it does not exist yet), put `### Sweep` as the first
+   subsection of `## Outcome`: the range swept, one line per finding with what was decided,
+   and the metrics read.
 2. Apply what was taken: the rules into their `AGENTS.md`, the backlog lines into `PLAN.md`,
    the backfilled times into `plans/metrics.md`.
 3. Run `cargo test --test plans` (the sweep gate and the hurdle format), and
