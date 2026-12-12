@@ -243,15 +243,25 @@ fn two_escapes_read_as_two_escs() {
 }
 
 #[test]
-fn an_escape_before_a_key_sequence_reads_as_alt_with_that_key() {
+fn an_escape_before_an_arrow_reads_as_esc_then_the_arrow() {
+    assert_eq!(parsed(b"\x1b\x1b[A"), [key(KeyCode::Esc), key(KeyCode::Up)]);
     assert_eq!(
         parsed(b"\x1b\x1b[D"),
-        [with(KeyCode::Left, KeyModifiers::ALT)]
+        [key(KeyCode::Esc), key(KeyCode::Left)]
     );
-    assert_eq!(
-        parsed(b"\x1b\x1bOP"),
-        [with(KeyCode::F(1), KeyModifiers::ALT)]
-    );
+}
+
+#[test]
+fn a_paste_lagging_after_its_second_byte_reads_whole() {
+    let mut input = Input::default();
+
+    let first = read_once(&mut input, b"\x1b[");
+    let waited = timed_out(&mut input);
+    let rest = read_once(&mut input, b"200~acme\r\x1b[201~");
+
+    assert_eq!(first, []);
+    assert_eq!(waited, []);
+    assert_eq!(rest, [Event::Paste("acme\r".into())]);
 }
 
 #[test]
@@ -262,30 +272,6 @@ fn a_paste_right_after_an_escape_reads_as_esc_then_the_whole_paste() {
     let events = parsed(&bytes);
 
     assert_eq!(events, [key(KeyCode::Esc), Event::Paste(text)]);
-}
-
-#[test]
-fn alt_o_ending_a_read_reads_once_the_next_read_times_out() {
-    let mut input = Input::default();
-
-    let ending = read_once(&mut input, b"\x1bO");
-    let timed_out = timed_out(&mut input);
-    let later = read_once(&mut input, b"x");
-
-    assert_eq!(ending, []);
-    assert_eq!(timed_out, [with(KeyCode::Char('O'), ALT_SHIFT)]);
-    assert_eq!(later, [key(KeyCode::Char('x'))]);
-}
-
-#[test]
-fn alt_bracket_ending_a_read_reads_once_the_next_read_times_out() {
-    let mut input = Input::default();
-
-    let ending = read_once(&mut input, b"\x1b[");
-    let timed_out = timed_out(&mut input);
-
-    assert_eq!(ending, []);
-    assert_eq!(timed_out, [with(KeyCode::Char('['), KeyModifiers::ALT)]);
 }
 
 #[test]
@@ -510,7 +496,6 @@ fn keys_that_arrived_before_the_hangup_are_read_first() {
 
 const CTRL_SHIFT: KeyModifiers = KeyModifiers::CONTROL.union(KeyModifiers::SHIFT);
 const ALT_CTRL: KeyModifiers = KeyModifiers::ALT.union(KeyModifiers::CONTROL);
-const ALT_SHIFT: KeyModifiers = KeyModifiers::ALT.union(KeyModifiers::SHIFT);
 
 fn parsed(bytes: &[u8]) -> Vec<Event> {
     Input::default().feed(bytes, false)
