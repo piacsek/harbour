@@ -10,7 +10,54 @@ use super::{
 use crate::helpers::{calls, git, link_script, recorder, stderr};
 
 #[test]
-fn a_ship_holds_the_lock_its_gates_run_under_without_taking_it_twice() {
+fn a_ship_takes_no_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    let work = shipping_repository(dir.path());
+    let held = dir.path().join("held");
+
+    let ship = Gates::start(
+        default_shipping(dir.path(), &work, &[])
+            .env("GATE_HELD", &held)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped()),
+        Some(&held),
+    );
+    appeared(&held);
+
+    assert!(!locked(&work));
+    let output = ship.finish();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(calls(dir.path())[0], "cargo fmt");
+    assert_eq!(calls(dir.path())[1], "scrub-check.sh ");
+}
+
+#[test]
+fn a_ship_pushes_while_another_holds_the_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    let work = shipping_repository(dir.path());
+    let other = pretender();
+    hold_by_hand(&work, other.id());
+    let named = format!("{} /acme/worktree", other.id());
+
+    let output = Gates::start(
+        default_shipping(dir.path(), &work, &[("HARBOUR_GATES_WAIT", "0")])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped()),
+        None,
+    )
+    .finish();
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        !stderr(&output).contains("==> waiting"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(holder(&work), named);
+}
+
+#[test]
+fn a_full_ship_holds_the_lock_its_gates_run_under_without_taking_it_twice() {
     let dir = tempfile::tempdir().unwrap();
     let work = shipping_repository(dir.path());
     let held = dir.path().join("held");
@@ -32,7 +79,7 @@ fn a_ship_holds_the_lock_its_gates_run_under_without_taking_it_twice() {
 }
 
 #[test]
-fn a_second_ship_waits_while_the_first_runs_its_dev_install() {
+fn a_second_full_ship_waits_while_the_first_runs_its_dev_install() {
     let dir = tempfile::tempdir().unwrap();
     let work = shipping_repository(dir.path());
     let other = second_worktree(dir.path(), &work);
@@ -72,7 +119,7 @@ fn a_second_ship_waits_while_the_first_runs_its_dev_install() {
 }
 
 #[test]
-fn bare_gates_wait_behind_a_ship_in_its_dev_install() {
+fn bare_gates_wait_behind_a_full_ship_in_its_dev_install() {
     let dir = tempfile::tempdir().unwrap();
     let work = shipping_repository(dir.path());
     let other = second_worktree(dir.path(), &work);
@@ -96,7 +143,7 @@ fn bare_gates_wait_behind_a_ship_in_its_dev_install() {
 }
 
 #[test]
-fn a_ship_whose_gates_fail_drops_the_lock() {
+fn a_full_ship_whose_gates_fail_drops_the_lock() {
     let dir = tempfile::tempdir().unwrap();
     let work = shipping_repository(dir.path());
 
@@ -169,6 +216,15 @@ fn shipping(
     env: &[(&str, &str)],
 ) -> std::process::Command {
     let mut command = running_script(root, work, "ship.sh", calls_root, env);
+    command
+        .args(["--full", "fix: acme"])
+        .env("HOME", root.join("home"));
+    command
+}
+
+fn default_shipping(root: &Path, work: &Path, env: &[(&str, &str)]) -> std::process::Command {
+    fs::write(work.join("note"), "shipped\n").unwrap();
+    let mut command = running_script(root, work, "ship.sh", root, env);
     command.arg("fix: acme").env("HOME", root.join("home"));
     command
 }

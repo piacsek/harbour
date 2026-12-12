@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+full=
+if [ "${1-}" = "--full" ]; then
+  full=1
+  shift
+fi
 message="${1:?commit message}"
 branch="$(git rev-parse --abbrev-ref HEAD)"
 if [ "$branch" = "main" ]; then
@@ -8,15 +13,17 @@ if [ "$branch" = "main" ]; then
   exit 1
 fi
 cargo fmt
-. scripts/gates-lock.sh
-lock_gates
-scripts/gates.sh
-if reason="$(scripts/dev-install-skippable.sh)"; then
-  echo "skipping dev-install: $reason"
-else
-  scripts/dev-install.sh
+if [ -n "$full" ]; then
+  . scripts/gates-lock.sh
+  lock_gates
+  scripts/gates.sh
+  if reason="$(scripts/dev-install-skippable.sh)"; then
+    echo "skipping dev-install: $reason"
+  else
+    scripts/dev-install.sh
+  fi
+  release
 fi
-release
 git add -A
 scripts/scrub-check.sh
 if git diff --cached --quiet && [ -n "$(git rev-list HEAD --not --remotes)" ]; then
