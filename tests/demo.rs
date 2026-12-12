@@ -182,7 +182,12 @@ fn the_demos_codex_session_writes_a_working_rollout_of_its_checkout() {
         Some("Add a --json flag to acme-cli")
     );
     assert_eq!(
-        transcript.facts().tool.as_deref(),
+        transcript
+            .facts()
+            .tool
+            .as_ref()
+            .map(ToString::to_string)
+            .as_deref(),
         Some("exec_command cargo test -p acme-cli")
     );
     assert_eq!(
@@ -225,7 +230,7 @@ fn tool_of(registry: &Path, command: &[String], id: &str) -> Option<String> {
     transcript_cwd(registry, command, id);
     let mut transcript = Transcript::new(&Agent::ClaudeCode.transcripts(registry), id);
     transcript.read();
-    transcript.facts().tool.clone()
+    transcript.facts().tool.as_ref().map(ToString::to_string)
 }
 
 fn tasks_of(registry: &Path, command: &[String], id: &str) -> Option<Tasks> {

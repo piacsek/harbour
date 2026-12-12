@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
-use crate::transcript::called;
+use crate::transcript::{Tool, called};
 
 pub fn registry(home: &Path) -> PathBuf {
     home.join("sessions")
@@ -35,7 +35,7 @@ pub fn tasks(transcripts: &Path, session_id: &str) -> Option<PathBuf> {
     Some(transcripts.parent()?.join("tasks").join(session_id))
 }
 
-pub fn tool(line: &Map<String, Value>) -> Option<String> {
+pub fn tool(line: &Map<String, Value>) -> Option<Tool> {
     let content = line.get("message")?.get("content")?.as_array()?;
     let (name, input) = content
         .iter()
@@ -49,10 +49,10 @@ pub fn tool(line: &Map<String, Value>) -> Option<String> {
         "Bash" => "command",
         "Read" | "Edit" | "Write" | "MultiEdit" => "file_path",
         "NotebookEdit" => "notebook_path",
-        _ => return Some(called(name, None)),
+        _ => return Some(called(name, None, false)),
     };
     let main = input
         .and_then(|input| input.get(key))
         .and_then(Value::as_str);
-    Some(called(name, main))
+    Some(called(name, main, key != "command"))
 }

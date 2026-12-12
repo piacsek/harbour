@@ -1,4 +1,4 @@
-use harbour::transcript::Transcript;
+use harbour::transcript::{Tool, Transcript};
 
 use crate::rollout::Codex;
 use crate::{ID, append, transcript_file};
@@ -43,6 +43,24 @@ fn a_file_tool_shows_its_name_and_path() {
     assert_eq!(write.as_deref(), Some("Write src/clock.rs"));
     assert_eq!(edits.as_deref(), Some("MultiEdit src/lib.rs"));
     assert_eq!(notebook.as_deref(), Some("NotebookEdit acme.ipynb"));
+}
+
+#[test]
+fn only_a_file_tools_main_input_is_a_path() {
+    let read = last_call(&[&call("Read", r#"{"file_path":"src/retry.rs"}"#)]);
+    let notebook = last_call(&[&call("NotebookEdit", r#"{"notebook_path":"acme.ipynb"}"#)]);
+    let bash = last_call(&[&call("Bash", r#"{"command":"cargo test"}"#)]);
+    let patch = codex_call(&[&custom(
+        "apply_patch",
+        "*** Begin Patch\n*** Update File: src/retry.rs\n*** End Patch",
+    )]);
+    let shell = codex_call(&[&function("exec_command", r#"{"cmd":"cargo test"}"#)]);
+
+    assert!(read.is_some_and(|tool| tool.path));
+    assert!(notebook.is_some_and(|tool| tool.path));
+    assert!(bash.is_some_and(|tool| !tool.path));
+    assert!(patch.is_some_and(|tool| tool.path));
+    assert!(shell.is_some_and(|tool| !tool.path));
 }
 
 #[test]
@@ -193,6 +211,10 @@ fn a_codex_rollout_rewritten_shorter_forgets_its_last_call() {
 }
 
 fn last_tool(lines: &[&str]) -> Option<String> {
+    last_call(lines).map(|tool| tool.to_string())
+}
+
+fn last_call(lines: &[&str]) -> Option<Tool> {
     let projects = tempfile::tempdir().unwrap();
     let file = transcript_file(projects.path(), "-home-acme-api");
     for line in lines {
@@ -210,6 +232,10 @@ fn call(name: &str, input: &str) -> String {
 }
 
 fn codex_tool(lines: &[&str]) -> Option<String> {
+    codex_call(lines).map(|tool| tool.to_string())
+}
+
+fn codex_call(lines: &[&str]) -> Option<Tool> {
     let codex = Codex::new();
     let meta = codex.meta("cli", None);
     let mut all = vec![meta.as_str()];

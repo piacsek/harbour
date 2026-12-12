@@ -1,6 +1,7 @@
 use harbour::card::Ended;
 use harbour::mission::{small, summary};
 use harbour::state::State;
+use harbour::transcript::Tool;
 use harbour::zoom::Headline;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
@@ -20,7 +21,7 @@ fn the_summary_is_the_title_the_state_with_its_time_and_the_last_tool_call() {
     let lines = summary(
         &aged(State::Working, "4m"),
         None,
-        Some("Bash cargo test"),
+        Some(&bash("cargo test")),
         28,
     );
 
@@ -97,7 +98,7 @@ fn the_title_and_the_tool_call_are_cut_to_the_room() {
     let lines = summary(
         &aged(State::Working, "4m"),
         None,
-        Some("Bash cargo test --workspace"),
+        Some(&bash("cargo test --workspace")),
         11,
     );
 
@@ -122,7 +123,7 @@ fn a_tool_call_on_several_lines_shows_on_one() {
     let lines = summary(
         &aged(State::Working, "4m"),
         None,
-        Some("Bash cargo test \\\n  --workspace\t\u{1b}[31m"),
+        Some(&bash("cargo test \\\n  --workspace\t\u{1b}[31m")),
         40,
     );
 
@@ -134,7 +135,7 @@ fn one_column_holds_an_ellipsis_and_the_dot() {
     let lines = summary(
         &aged(State::Working, "4m"),
         None,
-        Some("Bash cargo test"),
+        Some(&bash("cargo test")),
         1,
     );
 
@@ -148,7 +149,7 @@ fn no_column_holds_nothing() {
     let lines = summary(
         &aged(State::Working, "4m"),
         None,
-        Some("Bash cargo test"),
+        Some(&bash("cargo test")),
         0,
     );
 
@@ -158,9 +159,43 @@ fn no_column_holds_nothing() {
     );
 }
 
+#[test]
+fn a_file_tools_path_keeps_its_end_when_cut() {
+    let edit = Tool {
+        name: "Edit".to_string(),
+        input: Some("/Users/acme/projects/acme-api/src/retry.rs".to_string()),
+        path: true,
+    };
+
+    let lines = summary(&aged(State::Working, "4m"), None, Some(&edit), 27);
+
+    assert_eq!(text(&lines[2]), "Edit …acme-api/src/retry.rs");
+}
+
+#[test]
+fn a_path_with_no_room_beside_the_name_cuts_the_whole_call() {
+    let edit = Tool {
+        name: "Edit".to_string(),
+        input: Some("src/retry.rs".to_string()),
+        path: true,
+    };
+
+    let lines = summary(&aged(State::Working, "4m"), None, Some(&edit), 4);
+
+    assert_eq!(text(&lines[2]), "Edi…");
+}
+
 fn aged(state: State, age: &str) -> Headline {
     Headline {
         age: Some(age.to_string()),
         ..titled(state, "Fix the login")
+    }
+}
+
+fn bash(command: &str) -> Tool {
+    Tool {
+        name: "Bash".to_string(),
+        input: Some(command.to_string()),
+        path: false,
     }
 }

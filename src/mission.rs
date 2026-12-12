@@ -12,7 +12,8 @@ use crate::facts::Colors;
 use crate::keymap::{Action, Keymap};
 use crate::rename::scrolled;
 use crate::state::{Counts, State, named_title};
-use crate::text::{clean, columns, fit};
+use crate::text::{clean, columns, fit, fit_end};
+use crate::transcript::Tool;
 use crate::zoom::{Headline, info};
 
 pub const MOST: usize = 9;
@@ -448,14 +449,23 @@ pub fn small(tile: Rect) -> bool {
 pub fn summary(
     headline: &Headline,
     ended: Option<&Ended>,
-    tool: Option<&str>,
+    tool: Option<&Tool>,
     room: usize,
 ) -> Vec<Line<'static>> {
     vec![
         Line::from(fit(&headline.title, room)),
         state_line(headline, ended, room),
-        Line::from(tool.map(|tool| fit(&clean(tool), room)).unwrap_or_default()),
+        Line::from(tool.map(|tool| called(tool, room)).unwrap_or_default()),
     ]
+}
+
+fn called(tool: &Tool, room: usize) -> String {
+    let name = clean(&tool.name);
+    let left = room.saturating_sub(columns(&name) + 1);
+    match &tool.input {
+        Some(path) if tool.path && left > 0 => format!("{name} {}", fit_end(&clean(path), left)),
+        _ => fit(&clean(&tool.to_string()), room),
+    }
 }
 
 fn state_line(headline: &Headline, ended: Option<&Ended>, room: usize) -> Line<'static> {

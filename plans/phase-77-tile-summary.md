@@ -32,8 +32,9 @@ adds it first, for Claude Code transcripts and Codex rollouts alike.
 
 ## Decided
 
-- `Facts::tool`, the last tool call as drawn: its name, then a space and its main input when it
-  has one, kept to the first 4 KiB as the other facts; a later call replaces it. Main input:
+- `Facts::tool`, the last tool call: its name and its main input when it has one, each kept to
+  the first 4 KiB as the other facts, shown as the name, a space and the input; a later call
+  replaces it. Main input:
   a shell call's command, a file tool's path, nothing for others.
   - Claude Code: the last `tool_use` of the line; `Bash` gives `command`; `Read`, `Edit`,
     `Write`, `MultiEdit` give `file_path`; `NotebookEdit` `notebook_path`.
@@ -54,7 +55,11 @@ adds it first, for Claude Code transcripts and Codex rollouts alike.
      `waiting on you`, `idle`, `exited` with its code in red as the card's `exited 1`,
      `stopped`, `unknown`), then a space and the time in that state dimmed; the time is dropped
      first when the line does not fit, then the word is cut;
-  3. the last tool call cleaned to one line (`text::clean`), cut by `fit`, empty with none.
+  3. the last tool call cleaned to one line (`text::clean`), cut by `fit`, empty with none; a
+     file tool's path (Claude Code's file tools, Codex's `apply_patch`) keeps the tool's name and
+     is cut from its start, so its end shows (`Edit …acme-api/src/retry.rs`), since Claude Code
+     writes `file_path` absolute (review round 1); with no column beside the name the whole call
+     is cut by `fit`. `Facts::tool` is a `Tool` (name, input, whether the input is a path) for it.
 - Only as many lines as the inside has rows are drawn; idle and exited tiles stay dimmed.
 - The demo's transcripts get a tool call each, so a small tile in the demo shows the third line,
   and `scripts/screenshots.sh` shoots `docs/mission-small.png` at 80 by 12.

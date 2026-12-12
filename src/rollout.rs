@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::{Map, Value};
 
 use crate::registry::Status;
-use crate::transcript::{Facts, called, shown};
+use crate::transcript::{Facts, Tool, called, shown};
 
 const DAYS: usize = 2;
 const FILE_CLOCK: Duration = Duration::from_millis(50);
@@ -193,7 +193,7 @@ pub(crate) fn learn(facts: &mut Facts, fields: &Map<String, Value>) -> Option<St
         }
         "response_item" => {
             if let Some(tool) = tool(payload) {
-                facts.tool = Some(shown(&tool));
+                facts.tool = Some(tool);
             }
             None
         }
@@ -213,7 +213,7 @@ pub(crate) fn learn(facts: &mut Facts, fields: &Map<String, Value>) -> Option<St
     }
 }
 
-fn tool(payload: &Map<String, Value>) -> Option<String> {
+fn tool(payload: &Map<String, Value>) -> Option<Tool> {
     let name = text(payload.get("name"))?;
     match payload.get("type")?.as_str()? {
         "function_call" => {
@@ -224,6 +224,7 @@ fn tool(payload: &Map<String, Value>) -> Option<String> {
             Some(called(
                 name,
                 arguments.as_ref().and_then(command).as_deref(),
+                false,
             ))
         }
         "custom_tool_call" => {
@@ -233,8 +234,8 @@ fn tool(payload: &Map<String, Value>) -> Option<String> {
                 .unwrap_or_default();
             Some(match name {
                 "exec" => scripted(input),
-                "apply_patch" => called(name, patched(input)),
-                _ => called(name, None),
+                "apply_patch" => called(name, patched(input), true),
+                _ => called(name, None, false),
             })
         }
         _ => None,
@@ -253,16 +254,16 @@ fn command(arguments: &Value) -> Option<String> {
     }
 }
 
-fn scripted(script: &str) -> String {
+fn scripted(script: &str) -> Tool {
     let Some((_, after)) = script.split_once("tools.") else {
-        return called("exec", None);
+        return called("exec", None, false);
     };
     let name: String = after
         .chars()
         .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
         .collect();
     if name.is_empty() {
-        return called("exec", None);
+        return called("exec", None, false);
     }
     let command = after[name.len()..]
         .strip_prefix("({cmd:")
@@ -273,7 +274,7 @@ fn scripted(script: &str) -> String {
                 .next()?
                 .ok()
         });
-    called(&name, command.as_deref())
+    called(&name, command.as_deref(), false)
 }
 
 fn patched(patch: &str) -> Option<&str> {

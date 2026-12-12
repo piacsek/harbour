@@ -488,7 +488,7 @@ impl App {
         let tool = entry
             .transcript
             .as_ref()
-            .and_then(|transcript| transcript.facts().tool.as_deref());
+            .and_then(|transcript| transcript.facts().tool.as_ref());
         match (&entry.session, headline) {
             (_, Some(headline)) if !self.mission_zoomed && small(tile) => frame.render_widget(
                 Paragraph::new(summary(&headline, ending, tool, usize::from(inside.width))),
