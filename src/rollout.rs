@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::{Map, Value};
 
 use crate::registry::Status;
-use crate::transcript::{Facts, shown};
+use crate::transcript::{Facts, Tool, called, shown};
 
 const DAYS: usize = 2;
 const FILE_CLOCK: Duration = Duration::from_millis(50);
@@ -191,6 +191,12 @@ pub(crate) fn learn(facts: &mut Facts, fields: &Map<String, Value>) -> Option<St
             }
             None
         }
+        "response_item" => {
+            if let Some(tool) = tool(payload) {
+                facts.tool = Some(tool);
+            }
+            None
+        }
         "event_msg" => match payload.get("type").and_then(Value::as_str)? {
             "task_started" => Some(Status::Busy),
             "task_complete" | "turn_aborted" => Some(Status::Idle),
@@ -205,6 +211,78 @@ pub(crate) fn learn(facts: &mut Facts, fields: &Map<String, Value>) -> Option<St
         },
         _ => None,
     }
+}
+
+fn tool(payload: &Map<String, Value>) -> Option<Tool> {
+    let name = text(payload.get("name"))?;
+    match payload.get("type")?.as_str()? {
+        "function_call" => {
+            let arguments = payload
+                .get("arguments")
+                .and_then(Value::as_str)
+                .and_then(|arguments| serde_json::from_str::<Value>(arguments).ok());
+            Some(called(
+                name,
+                arguments.as_ref().and_then(command).as_deref(),
+                false,
+            ))
+        }
+        "custom_tool_call" => {
+            let input = payload
+                .get("input")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            Some(match name {
+                "exec" => scripted(input),
+                "apply_patch" => called(name, patched(input), true),
+                _ => called(name, None, false),
+            })
+        }
+        _ => None,
+    }
+}
+
+fn command(arguments: &Value) -> Option<String> {
+    match arguments.get("cmd").or_else(|| arguments.get("command"))? {
+        Value::String(line) => Some(line.clone()),
+        Value::Array(words) => words
+            .iter()
+            .map(Value::as_str)
+            .collect::<Option<Vec<_>>>()
+            .map(|words| words.join(" ")),
+        _ => None,
+    }
+}
+
+fn scripted(script: &str) -> Tool {
+    let Some((_, after)) = script.split_once("tools.") else {
+        return called("exec", None, false);
+    };
+    let name: String = after
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    if name.is_empty() {
+        return called("exec", None, false);
+    }
+    let command = after[name.len()..]
+        .strip_prefix("({cmd:")
+        .filter(|_| name == "exec_command")
+        .and_then(|rest| {
+            serde_json::Deserializer::from_str(rest)
+                .into_iter::<String>()
+                .next()?
+                .ok()
+        });
+    called(&name, command.as_deref(), false)
+}
+
+fn patched(patch: &str) -> Option<&str> {
+    patch.lines().find_map(|line| {
+        ["*** Add File: ", "*** Update File: ", "*** Delete File: "]
+            .iter()
+            .find_map(|start| line.strip_prefix(start))
+    })
 }
 
 fn user_message(item: &Value) -> Option<String> {
