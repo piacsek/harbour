@@ -1,6 +1,7 @@
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
@@ -51,6 +52,19 @@ impl Log {
         {
             let _ = written.recv_timeout(within);
         }
+    }
+
+    pub fn finish_after<T>(self, within: Duration, run: impl FnOnce() -> T) -> T {
+        let ran = panic::catch_unwind(AssertUnwindSafe(run));
+        if ran.is_err() {
+            self.write(|| "panic".to_string());
+        }
+        self.finish(within);
+        ran.unwrap_or_else(|payload| panic::resume_unwind(payload))
+    }
+
+    pub fn is_on(&self) -> bool {
+        self.sender.is_some()
     }
 
     pub fn write(&self, line: impl FnOnce() -> String) {

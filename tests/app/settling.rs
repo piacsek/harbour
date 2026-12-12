@@ -61,7 +61,10 @@ fn another_error_logs_the_stop_before_the_quit() {
 
     let lines = read(&lines);
     assert_eq!(lines.len(), 2, "{lines:#?}");
-    assert!(lines[0].ends_with(" error\n"), "{lines:#?}");
+    assert!(
+        lines[0].ends_with(" error kind=PermissionDenied\n"),
+        "{lines:#?}"
+    );
     assert!(lines[1].ends_with(" quit sessions=0\n"), "{lines:#?}");
 }
 

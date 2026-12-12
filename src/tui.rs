@@ -123,10 +123,10 @@ pub fn run(config: Config) -> io::Result<()> {
     if let Some(log) = &log {
         app = app.with_log(log.clone());
     }
-    let shown = show(app);
-    if let Some(log) = log {
-        log.finish(Duration::from_millis(500));
-    }
+    let shown = match log {
+        Some(log) => log.finish_after(Duration::from_millis(500), || show(app)),
+        None => show(app),
+    };
     ended(shown)
 }
 
@@ -196,7 +196,7 @@ pub fn settled(
             Ok(Some(SIGHUP))
         }
         Err(error) => {
-            app.stop("error");
+            app.stop(&format!("error kind={:?}", error.kind()));
             Err(error)
         }
     }
