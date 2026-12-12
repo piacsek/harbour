@@ -111,7 +111,12 @@ adds it first, for Claude Code transcripts and Codex rollouts alike.
   third line stays empty, since a stopped card reads no transcript.
 - The demo's sessions each ran a tool last; `docs/mission-small.png` shows the demo's tiles at
   80 by 17.
+- Review round 1: one finding, fixed in one commit: Claude Code writes `file_path` absolute, so
+  cutting the call from its end lost the file name; a path now keeps the tool's name and is cut
+  from its start, and `Facts::tool` became a `Tool` holding the name, the input and whether the
+  input is a path. Round 2 was clean.
 
 ## Hurdles
 
 - `api-shape` Codex 0.156.1 writes every tool call as a script inside one `exec` custom call, not the `shell` function call of its protocol, so the name and command come from the script's first `tools.` call → code
+- `review-loop` Round 1 found a file tool's absolute path cut from its end, losing the file name in a small tile; the demo's relative paths had hidden it → code
