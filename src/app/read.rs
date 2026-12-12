@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Instant, SystemTime};
 
 use super::{App, Entry, READ_EVERY, hook, user_home};
@@ -78,7 +78,13 @@ impl App {
             registry: self.registry.clone(),
             transcripts: self.transcripts.clone(),
             rollouts: self.rollouts.clone(),
-            followed: self.sessions.iter().filter_map(rollout_of).collect(),
+            followed: self
+                .sessions
+                .iter()
+                .flat_map(rollouts_of)
+                .chain(&self.left_rollouts)
+                .cloned()
+                .collect(),
             codex_directories: self
                 .sessions
                 .iter()
@@ -150,12 +156,9 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
         entry.transcript =
             Some(Transcript::rollout(sessions, &entry.directory).since(entry.started_at));
     }
-    let own = rollout_of(entry);
+    let own = rollouts_of(entry).to_vec();
     if let Some(transcript) = &mut entry.transcript {
-        let others = folders
-            .followed
-            .iter()
-            .filter(|path| Some(*path) != own.as_ref());
+        let others = folders.followed.iter().filter(|path| !own.contains(path));
         transcript.skip(others.cloned().collect());
         let sharing = folders
             .codex_directories
@@ -173,15 +176,22 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
     ) {
         hook::waited(record, transcript, statuses);
     }
-    folders.followed.extend(rollout_of(entry));
+    folders.followed.extend(rollouts_of(entry).iter().cloned());
     entry.place = repo::place(&entry.seen, user_home().as_deref());
 }
 
-fn rollout_of(entry: &Entry) -> Option<PathBuf> {
-    let transcript = entry.transcript.as_ref()?;
-    (entry.agent == Agent::Codex)
-        .then(|| transcript.path().map(Path::to_path_buf))
-        .flatten()
+fn rollouts_of(entry: &Entry) -> &[PathBuf] {
+    match &entry.transcript {
+        Some(transcript) if entry.agent == Agent::Codex => transcript.followed(),
+        _ => &[],
+    }
+}
+
+impl App {
+    pub(super) fn keep_rollouts_of(&mut self, removed: &Entry) {
+        self.left_rollouts
+            .extend(rollouts_of(removed).iter().cloned());
+    }
 }
 
 fn follow(entry: &mut Entry, reading: Reading) {

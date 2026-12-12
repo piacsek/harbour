@@ -201,6 +201,8 @@ good; a finding on one still counts as must when it shows new impact.
   A card moves to a newer rollout of its directory (`/new`, a resume inside its pane) only
   while it is the only running Codex card there; two cards sharing a directory keep the
   rollouts they first took (`plans/phase-62-codex-cards.md`).
+- **A Codex card whose rollout is moved or deleted while it runs stays without a conversation
+  until it is restarted**: a card that lost its rollout looks for it again only by its id.
 - **Harbour cannot tell when a Codex conversation is open elsewhere**: Codex keeps no registry
   of running sessions harbour could read, so Enter resumes a stopped Codex card even while that
   conversation runs in another terminal, and two Codex processes then append to one rollout

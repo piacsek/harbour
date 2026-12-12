@@ -59,6 +59,7 @@ pub struct Transcript {
     moved_on: Option<SystemTime>,
     settled: u64,
     resumed: bool,
+    followed: Vec<PathBuf>,
 }
 
 #[derive(Default)]
@@ -108,6 +109,7 @@ impl Transcript {
             moved_on: None,
             settled: 0,
             resumed: false,
+            followed: Vec::new(),
         }
     }
 
@@ -139,9 +141,21 @@ impl Transcript {
         };
         if self.resumed {
             self.settled = fs::metadata(&path).map_or(0, |meta| meta.len());
+            self.resumed = false;
+        }
+        self.take(path);
+        true
+    }
+
+    fn take(&mut self, path: PathBuf) {
+        if !self.followed.contains(&path) {
+            self.followed.push(path.clone());
         }
         self.path = Some(path);
-        true
+    }
+
+    pub fn followed(&self) -> &[PathBuf] {
+        &self.followed
     }
 
     pub fn skip(&mut self, followed: Vec<PathBuf>) {
@@ -245,6 +259,7 @@ impl Transcript {
         };
         if length < self.offset {
             self.offset = 0;
+            self.settled = 0;
             self.partial.clear();
             self.skipping = false;
             self.forget_rollout();
@@ -283,19 +298,21 @@ impl Transcript {
     }
 
     fn follow_rollout(&mut self) {
-        if self.path.is_none() && !self.session_id.is_empty() && self.locate_resumed() {
-            return;
+        if self.path.is_none() && !self.session_id.is_empty() {
+            let lost = !self.followed.is_empty();
+            if self.locate_resumed() || lost {
+                return;
+            }
         }
         let search = rollout::Search {
             sessions: &self.projects,
             directory: &self.directory,
             skipped: &self.skipped,
         };
+        let since = self.born.unwrap_or(self.since);
         let found = match self.path {
-            None => search.first(self.since, &mut self.rejected),
-            Some(_) if self.alone => {
-                search.newer(self.born.unwrap_or(self.since), &mut self.rejected)
-            }
+            None => search.first(since, &mut self.rejected),
+            Some(_) if self.alone => search.newer(since, &mut self.rejected),
             Some(_) => None,
         };
         let Some(found) = found else {
@@ -304,7 +321,7 @@ impl Transcript {
         if self.path.is_some() {
             self.lost();
         }
-        self.path = Some(found.path);
+        self.take(found.path);
         self.born = Some(found.born);
         self.session_id = found.id.unwrap_or_default();
         self.resumed = false;

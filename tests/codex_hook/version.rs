@@ -84,6 +84,21 @@ fn the_version_is_asked_of_the_codex_the_card_runs() {
 }
 
 #[test]
+fn the_version_is_asked_past_a_variable_whose_path_ends_in_codex() {
+    let command = words(&["env", "CODEX_HOME=/work/codex", "codex", "--search"]);
+
+    assert_eq!(
+        hook::version_command(&command),
+        Some(words(&[
+            "env",
+            "CODEX_HOME=/work/codex",
+            "codex",
+            "--version"
+        ]))
+    );
+}
+
+#[test]
 fn a_command_without_codex_has_no_version_to_ask() {
     assert_eq!(
         hook::version_command(&words(&["/bin/sh", "-c", "acme"])),
