@@ -33,6 +33,10 @@ fn every_phase_plan_has_well_formed_hurdles() {
             continue;
         };
         let items = bullets(&lines);
+        if items.is_empty() {
+            problems.push(format!("{}: no hurdle", path.display()));
+            continue;
+        }
         if items.len() == 1 && items[0] == "none recorded" {
             continue;
         }

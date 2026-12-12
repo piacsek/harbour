@@ -64,7 +64,8 @@ the root only when it must hold on every turn.
   `` - `<tag>` <what happened> → <where it went> ``. The tag is one of `review-loop`, `ci`,
   `tooling`, `test-seam`, `process`, `api-shape`, `design`; where it went is `code`, `backlog`,
   `known limit`, `none` or `` rule in `<path>` `` (a file that exists). A phase with nothing to
-  say writes `- none recorded`. `tests/plans.rs` fails on any other shape.
+  say writes `- none recorded`, which a new plan starts with and the first hurdle recorded
+  replaces. `tests/plans.rs` fails on any other shape and on a `## Hurdles` with no bullet.
 - **The sweep.** A phase whose number is a multiple of 5, from phase 5, starts with a sweep
   before its own plan: read the `## Hurdles` of every phase since the last sweep (since phase 0
   for the first) and `plans/metrics.md`, and look for a tag that keeps coming back, a `→ none`
@@ -272,8 +273,9 @@ the root only when it must hold on every turn.
 - **Plan before code, plans in the repo.** Each phase starts from a written plan, re-planned
   after the previous retro, with its "Verified facts" checked against live tools before use.
   Plans are versioned here: write each one to its own file under `plans/` (for example
-  `plans/phase-1-<topic>.md`) and commit it with the first ship of the phase, with empty
-  `## Outcome` and `## Hurdles` headings at its end that the phase fills before `gh pr ready`.
+  `plans/phase-1-<topic>.md`) and commit it with the first ship of the phase, ending with an
+  empty `## Outcome` and a `## Hurdles` holding `- none recorded`, which the phase fills before
+  `gh pr ready`.
   Never leave a plan only in an agent's private plan directory or memory. `PLAN.md` stays the
   index of phases and the backlog; `tests/plans.rs` fails while a plan file is not linked from
   it, a phase plan has no `## Outcome`, or a phase has no `plans/metrics.md` row. A plan that

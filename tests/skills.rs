@@ -9,7 +9,9 @@ const ORCHESTRATE: &str =
 
 const OWNER: &str = "--author <login>";
 
-const SWEEP_WORKFLOW: &str = "--author app/github-actions";
+const SWEEP_WORKFLOW: &str = "--search \"author:app/github-actions\"";
+
+const OPEN_BLOCKERS: &str = r##"gh api repos/<owner>/<repo>/issues/<N>/dependencies/blocked_by --jq '.[] | select(.state == "open") | "#\(.number) \(.user.login)"'"##;
 
 #[test]
 fn the_orchestrator_finds_the_owners_login_in_a_step_of_its_own() {
@@ -35,6 +37,11 @@ fn the_orchestrator_lists_the_sweep_workflows_issues_by_number_and_title() {
     assert!(ORCHESTRATE.contains(&format!(
         "gh issue list --state open {SWEEP_WORKFLOW} --json number,title"
     )));
+}
+
+#[test]
+fn the_orchestrator_keeps_only_open_blockers_with_their_author() {
+    assert!(ORCHESTRATE.lines().any(|line| line.trim() == OPEN_BLOCKERS));
 }
 
 #[test]
@@ -97,6 +104,18 @@ fn an_api_read_of_blocking_issue_numbers_passes() {
 }
 
 #[test]
+fn an_api_read_whose_quoted_filter_reads_a_title_after_a_space_is_caught() {
+    let line = r##"gh api repos/acme/widgets/issues/7/dependencies/blocked_by --jq '.[] | "#\(.number) \(.title)"'"##;
+    assert_eq!(reading_a_strangers_text(line), vec![line]);
+}
+
+#[test]
+fn an_api_read_of_open_blockers_with_their_author_passes() {
+    let line = r##"gh api repos/acme/widgets/issues/7/dependencies/blocked_by --jq '.[] | select(.state == "open") | "#\(.number) \(.user.login)"'"##;
+    assert_eq!(reading_a_strangers_text(line), Vec::<&str>::new());
+}
+
+#[test]
 fn a_listing_of_the_owners_issues_may_read_their_text() {
     let line = "gh issue list --author <login> --json number,title,body,author";
     assert_eq!(reading_a_strangers_text(line), Vec::<&str>::new());
@@ -104,13 +123,13 @@ fn a_listing_of_the_owners_issues_may_read_their_text() {
 
 #[test]
 fn a_listing_of_the_sweep_workflows_issues_may_read_their_title() {
-    let line = "gh issue list --author app/github-actions --json number,title";
+    let line = "gh issue list --search \"author:app/github-actions\" --json number,title";
     assert_eq!(reading_a_strangers_text(line), Vec::<&str>::new());
 }
 
 #[test]
 fn a_listing_of_the_sweep_workflows_issues_that_reads_a_body_is_caught() {
-    let line = "gh issue list --author app/github-actions --json number,body";
+    let line = "gh issue list --search \"author:app/github-actions\" --json number,body";
     assert_eq!(reading_a_strangers_text(line), vec![line]);
 }
 
@@ -208,7 +227,7 @@ fn reads_an_issue(line: &str) -> bool {
 
 fn reads_text(line: &str) -> bool {
     if line.contains("gh api") {
-        return match after(line, "--jq") {
+        return match jq_filter(line) {
             Some(filter) => [".title", ".body", ".comments"]
                 .iter()
                 .any(|field| filter.contains(field)),
@@ -223,6 +242,22 @@ fn reads_text(line: &str) -> bool {
         .trim_matches(['"', '\''])
         .split(',')
         .any(|field| field == "body" || field == "comments" || (field == "title" && !allowed_title))
+}
+
+fn jq_filter(line: &str) -> Option<&str> {
+    let (_, rest) = line.split_once(" --jq ")?;
+    let rest = rest.trim_start();
+    match rest.chars().next()? {
+        quote @ ('\'' | '"') => {
+            let inside = &rest[1..];
+            Some(
+                inside
+                    .split_once(quote)
+                    .map_or(inside, |(filter, _)| filter),
+            )
+        }
+        _ => rest.split_whitespace().next(),
+    }
 }
 
 fn after<'a>(line: &'a str, flag: &str) -> Option<&'a str> {
