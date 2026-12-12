@@ -216,3 +216,30 @@ fn codex_resumes_without_the_images_of_the_first_ask() {
         ["codex", "--oss", "resume", "abc"]
     );
 }
+
+#[test]
+fn codex_resumes_past_a_variable_whose_path_ends_in_codex() {
+    let words = |text: &str| text.split(' ').map(String::from).collect::<Vec<_>>();
+
+    assert_eq!(
+        Agent::Codex.resume(&words("env CODEX_HOME=/work/codex codex --search"), "abc"),
+        [
+            "env",
+            "CODEX_HOME=/work/codex",
+            "codex",
+            "--search",
+            "resume",
+            "abc"
+        ]
+    );
+}
+
+#[test]
+fn codex_resumes_with_the_options_before_a_double_dash() {
+    let words = |text: &str| text.split(' ').map(String::from).collect::<Vec<_>>();
+
+    assert_eq!(
+        Agent::Codex.resume(&words("codex --search -- --fix-it"), "abc"),
+        ["codex", "--search", "resume", "abc"]
+    );
+}

@@ -58,7 +58,6 @@ use crate::transcript::Transcript;
 pub const FOCUSED_BORDER: BorderType = BorderType::Thick;
 pub const UNFOCUSED_BORDER: BorderType = BorderType::Plain;
 
-const HINT: &str = "No session yet: press n to start one.";
 const READ_EVERY: Duration = Duration::from_millis(500);
 
 pub struct App {
@@ -112,6 +111,7 @@ pub struct App {
     registry: Option<PathBuf>,
     transcripts: Option<PathBuf>,
     rollouts: Option<PathBuf>,
+    left_rollouts: Vec<PathBuf>,
     naming: bool,
     read_at: Option<Instant>,
     summary: Option<Summary>,
@@ -274,6 +274,7 @@ impl App {
             registry: None,
             transcripts: None,
             rollouts: None,
+            left_rollouts: Vec::new(),
             naming: false,
             read_at: None,
             summary: None,
@@ -507,7 +508,9 @@ impl App {
     fn remove_selected(&mut self) {
         let mut removed = self.sessions.remove(self.selected);
         removed.reservation = None;
+        self.keep_rollouts_of(&removed);
         self.forget(&removed);
+        self.keep_positions();
         self.selected = self.selected.min(self.sessions.len().saturating_sub(1));
         self.pane_focused = false;
     }

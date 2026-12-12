@@ -211,6 +211,23 @@ fn swapped_ctrl_h_from_the_editor_brings_the_sidebar_back() {
 }
 
 #[test]
+fn enter_after_leaving_the_swapped_editor_for_the_sidebar_comes_back_to_the_editor() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = split(scratch.path());
+    right(&mut screen);
+    ctrl(&mut screen, 'h');
+    ctrl(&mut screen, 'h');
+    screen.wait_until("the sidebar back", |shown| pane_corner(shown) == 40);
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.type_text("hi\r");
+
+    let shown = screen.wait_until("hi read", |shown| shown.contains("got: hi"));
+    assert!(shown.contains("acme editor got: hi"), "{shown}");
+}
+
+#[test]
 fn swapped_ctrl_2_shows_the_second_session_in_the_order_set() {
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = editing(scratch.path());

@@ -55,9 +55,7 @@ fn release(word: &str) -> Option<(u64, u64, u64)> {
 }
 
 pub fn version_command(command: &[String]) -> Option<Vec<String>> {
-    let at = command
-        .iter()
-        .position(|word| Path::new(word).file_name() == Some("codex".as_ref()))?;
+    let at = super::program(command)?;
     let mut asked = command[..=at].to_vec();
     asked.push("--version".to_string());
     Some(asked)

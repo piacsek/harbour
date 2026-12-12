@@ -99,6 +99,7 @@ impl App {
 
     fn remove_tidied(&mut self, index: usize, held: &HashSet<String>) {
         let mut removed = self.sessions.remove(index);
+        self.keep_rollouts_of(&removed);
         session::end_all(removed.sessions(), self.hangup_grace);
         removed.reservation = None;
         self.forget_unless(&removed, held);
