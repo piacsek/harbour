@@ -23,6 +23,23 @@ const RESUMABLE_AGENT: &str = concat!(
 
 #[test]
 #[ignore]
+fn capital_g_selects_the_demos_last_card_and_gg_its_first() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("demo-first-last", 160, 30);
+    server.run(home.path(), &[], &["--demo"]);
+    server.wait_for_screen("acme agent in ~/acme-api");
+
+    server.send_keys(&["G"]);
+    let last = server.wait_for_screen("Enter resumes it");
+    assert!(last.contains("Enter resumes it"), "{last}");
+
+    server.send_keys(&["g", "g"]);
+    let first = server.wait_for_screen("acme agent in ~/acme-api");
+    assert!(first.contains("acme agent in ~/acme-api"), "{first}");
+}
+
+#[test]
+#[ignore]
 fn the_demo_shows_the_last_prompt_of_its_working_session_once_another_card_is_selected() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("demo-prompt", 160, 26);

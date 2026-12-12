@@ -36,6 +36,7 @@ impl App {
     fn key_handled(&mut self, key: KeyEvent) {
         let key = ctrl_backspace_as_ctrl_h(key);
         let acted = ctrl_shift_as_ctrl(key);
+        let after_g = std::mem::take(&mut self.after_g);
         if self.rename_key(key) {
             return;
         }
@@ -139,6 +140,11 @@ impl App {
                 self.select((self.selected + 1).min(self.sessions.len().saturating_sub(1)))
             }
             KeyCode::Char('k') => self.select(self.selected.saturating_sub(1)),
+            KeyCode::Char(c) if typed(acted, c) == 'G' => {
+                self.select(self.sessions.len().saturating_sub(1))
+            }
+            KeyCode::Char('g') if after_g => self.select(0),
+            KeyCode::Char('g') => self.after_g = true,
             _ => {}
         }
     }

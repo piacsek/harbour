@@ -11,7 +11,7 @@ use crate::log::Log;
 use crate::session::Session;
 use crate::tmux::Direction;
 
-const BOUND: [char; 6] = ['j', 'k', 'J', 'K', 'y', 'Y'];
+const BOUND: [char; 8] = ['j', 'k', 'J', 'K', 'g', 'G', 'y', 'Y'];
 const SLOW_FRAME: Duration = Duration::from_millis(100);
 
 #[derive(Default)]
