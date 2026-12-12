@@ -60,7 +60,6 @@ pub struct Transcript {
     settled: u64,
     resumed: bool,
     followed: Vec<PathBuf>,
-    found_one: bool,
 }
 
 #[derive(Default)]
@@ -111,7 +110,6 @@ impl Transcript {
             settled: 0,
             resumed: false,
             followed: Vec::new(),
-            found_one: false,
         }
     }
 
@@ -149,17 +147,11 @@ impl Transcript {
         true
     }
 
-    pub fn carrying(mut self, followed: &[PathBuf]) -> Transcript {
-        self.followed = followed.to_vec();
-        self
-    }
-
     fn take(&mut self, path: PathBuf) {
         if !self.followed.contains(&path) {
             self.followed.push(path.clone());
         }
         self.path = Some(path);
-        self.found_one = true;
     }
 
     pub fn followed(&self) -> &[PathBuf] {
@@ -307,7 +299,7 @@ impl Transcript {
 
     fn follow_rollout(&mut self) {
         if self.path.is_none() && !self.session_id.is_empty() {
-            let lost = self.found_one;
+            let lost = !self.followed.is_empty();
             if self.locate_resumed() || lost {
                 return;
             }
