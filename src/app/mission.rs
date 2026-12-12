@@ -486,11 +486,11 @@ impl App {
         frame.render_widget(block, tile);
         let mut cursor = (None, 0);
         match &entry.session {
-            Some(session) if self.mission_zoomed => {
+            Some(session) if self.mission_zoomed && ending.is_none() => {
                 cursor = session.draw(inside, frame.buffer_mut(), now);
-                if ending.is_some() {
-                    cursor = (None, 0);
-                }
+            }
+            Some(session) if self.mission_zoomed => {
+                session.draw_tail(inside, frame.buffer_mut(), now, |_, _| None);
             }
             Some(session) => session.draw_tail(inside, frame.buffer_mut(), now, |rows, width| {
                 (entry.agent == Agent::ClaudeCode)

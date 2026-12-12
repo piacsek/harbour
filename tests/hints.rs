@@ -1,9 +1,31 @@
-use harbour::hints::{empty, pane, sidebar};
+use harbour::hints::{empty, no_session, pane, sidebar};
 use harbour::keymap::{Action, Keymap};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Line;
 
 const ACCENT: Color = Color::Magenta;
+
+#[test]
+fn the_empty_pane_says_to_press_the_new_key() {
+    assert_eq!(
+        no_session(&Keymap::default()),
+        "No session yet: press n to start one."
+    );
+}
+
+#[test]
+fn the_empty_pane_says_the_key_new_is_bound_to() {
+    let keymap = Keymap::default().bind(Action::New, Some('a'));
+
+    assert_eq!(no_session(&keymap), "No session yet: press a to start one.");
+}
+
+#[test]
+fn the_empty_pane_names_no_key_while_new_is_unbound() {
+    let keymap = Keymap::default().bind(Action::New, None);
+
+    assert_eq!(no_session(&keymap), "No session yet.");
+}
 
 #[test]
 fn a_wide_sidebar_shows_every_sidebar_hint() {

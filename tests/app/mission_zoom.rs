@@ -151,6 +151,22 @@ fn enter_on_a_zoomed_stopped_card_leaves_and_resumes_it() {
 }
 
 #[test]
+fn a_zoomed_exited_session_shows_its_last_lines() {
+    let mut screen = Screen::new(script(
+        "n=0; while [ $n -lt 40 ]; do n=$((n+1)); echo \"acme line $n\"; done; \
+         echo 'acme agent done'",
+    ));
+    screen.press('n');
+    screen.wait_for_all(&["exited", "acme agent done"]);
+    mission(&mut screen);
+
+    screen.press('z');
+
+    let shown = screen.wait_for("acme agent done");
+    assert!(shown.contains("acme agent done"), "{shown}");
+}
+
+#[test]
 fn the_prefix_then_z_goes_back_to_the_grid_with_the_zoomed_tile_selected() {
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = sessions(scratch.path(), 3);

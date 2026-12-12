@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
@@ -10,11 +10,13 @@ use ratatui::style::Modifier;
 use tempfile::TempDir;
 
 use crate::handoff::last_use;
+use crate::keeping::{registered, remembered_soon, titled};
 use crate::{Screen, below, needs_a_terminal, script};
 
 pub(crate) const ID: &str = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";
 pub(crate) const OTHER_ID: &str = "9a8b7c6d-5e4f-4a3b-2c1d-0e9f8a7b6c5d";
 pub(crate) const TITLE: &str = "Fix the flaky login test";
+const THIRD_ID: &str = "5c4b3a29-1807-4f6e-9d8c-7b6a59483726";
 
 #[test]
 fn a_remembered_session_comes_back_as_a_stopped_card() {
@@ -190,6 +192,31 @@ fn x_on_a_stopped_card_forgets_only_that_one() {
 }
 
 #[test]
+fn x_on_a_stopped_card_above_a_running_one_keeps_the_order_shown() {
+    let scratch = Scratch::new();
+    scratch.remember(THIRD_ID, "The first one", 0);
+    scratch.remember(OTHER_ID, "The second one", 1);
+    scratch.transcript(THIRD_ID, r#"{"type":"user","message":{}}"#);
+    scratch.transcript(OTHER_ID, r#"{"type":"user","message":{}}"#);
+    scratch.transcript(ID, &titled(TITLE));
+    let mut screen = scratch.watching(registered(&scratch.sessions(), ID));
+    screen.wait_for("The second one");
+    screen.press('n');
+    remembered_soon(&mut screen, &scratch.memory(), ID, TITLE);
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+    screen.press('k');
+    screen.press('k');
+
+    screen.press('x');
+
+    kept_at(&mut screen, &scratch.memory(), ID, 1);
+    let recalled = scratch.memory().recall();
+    assert_eq!(recalled.len(), 2);
+    assert_eq!(recalled[0].session_id, OTHER_ID);
+    assert_eq!(recalled[1].session_id, ID);
+}
+
+#[test]
 fn n_still_starts_a_new_session_beside_stopped_cards() {
     let scratch = Scratch::new();
     scratch.remember(ID, TITLE, 0);
@@ -349,4 +376,23 @@ fn counted_resuming_agent(count: &Path) -> Vec<String> {
          while :; do read -r line || continue; echo \"acme agent got: $line\"; done",
         count = count.display()
     ))
+}
+
+fn kept_at(screen: &mut Screen, memory: &Memory, id: &str, position: usize) {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        screen.draw();
+        let kept = memory.recall();
+        if kept
+            .iter()
+            .any(|remembered| remembered.session_id == id && remembered.position == position)
+        {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "waited 3 s for {id} kept at {position}, kept: {kept:?}"
+        );
+        sleep(Duration::from_millis(20));
+    }
 }

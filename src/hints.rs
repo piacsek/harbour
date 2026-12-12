@@ -37,6 +37,13 @@ pub fn empty(keymap: &Keymap, accent: Color, room: usize) -> Line<'static> {
     )
 }
 
+pub fn no_session(keymap: &Keymap) -> String {
+    match keymap.key_of(Action::New) {
+        Some(key) => format!("No session yet: press {key} to start one."),
+        None => "No session yet.".to_string(),
+    }
+}
+
 pub fn pane(keymap: &Keymap, accent: Color, room: usize) -> Line<'static> {
     fitted(
         vec![
