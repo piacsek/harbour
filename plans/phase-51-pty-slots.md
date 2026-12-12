@@ -40,4 +40,14 @@ runs share the machine (#219). macOS allows 511 PTYs (`kern.tty.ptmx_max`).
 
 ## Outcome
 
+- Shipped in #241, no fragment and no release: every test that opens a PTY holds one of 16
+  machine-wide slots, `<n>.lock` files under `/tmp/harbour-pty-slots-<uid>`, before opening
+  any (`tests/support/pty_slots.rs`, the trap in `tests/AGENTS.md`).
+- The slot folder is a fixed path under `/tmp`, not the `$TMPDIR` the plan named, which a
+  sandbox or a harness may set apart.
+- This outcome and the hurdles were empty at the merge; they were written for #204, from #241's
+  description and diff.
+
 ## Hurdles
+
+- none recorded

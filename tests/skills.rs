@@ -9,7 +9,9 @@ const ORCHESTRATE: &str =
 
 const OWNER: &str = "--author <login>";
 
-const SWEEP_WORKFLOW: &str = "--author app/github-actions";
+const SWEEP_WORKFLOW: &str = "--search \"author:app/github-actions\"";
+
+const OPEN_BLOCKERS: &str = r##"gh api repos/<owner>/<repo>/issues/<N>/dependencies/blocked_by --jq '.[] | select(.state == "open") | "#\(.number) \(.user.login)"'"##;
 
 #[test]
 fn the_orchestrator_finds_the_owners_login_in_a_step_of_its_own() {
@@ -35,6 +37,11 @@ fn the_orchestrator_lists_the_sweep_workflows_issues_by_number_and_title() {
     assert!(ORCHESTRATE.contains(&format!(
         "gh issue list --state open {SWEEP_WORKFLOW} --json number,title"
     )));
+}
+
+#[test]
+fn the_orchestrator_keeps_only_open_blockers_with_their_author() {
+    assert!(ORCHESTRATE.lines().any(|line| line.trim() == OPEN_BLOCKERS));
 }
 
 #[test]
@@ -104,13 +111,13 @@ fn a_listing_of_the_owners_issues_may_read_their_text() {
 
 #[test]
 fn a_listing_of_the_sweep_workflows_issues_may_read_their_title() {
-    let line = "gh issue list --author app/github-actions --json number,title";
+    let line = "gh issue list --search \"author:app/github-actions\" --json number,title";
     assert_eq!(reading_a_strangers_text(line), Vec::<&str>::new());
 }
 
 #[test]
 fn a_listing_of_the_sweep_workflows_issues_that_reads_a_body_is_caught() {
-    let line = "gh issue list --author app/github-actions --json number,body";
+    let line = "gh issue list --search \"author:app/github-actions\" --json number,body";
     assert_eq!(reading_a_strangers_text(line), vec![line]);
 }
 

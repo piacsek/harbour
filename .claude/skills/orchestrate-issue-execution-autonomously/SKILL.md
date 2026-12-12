@@ -25,7 +25,7 @@ built before the questions are answered.
    ```bash
    gh repo view --json owner --jq .owner.login
    gh issue list --state open --limit 100 --author <login> --json number,title,author
-   gh api repos/<owner>/<repo>/issues/<N>/dependencies/blocked_by --jq '.[].number'
+   gh api repos/<owner>/<repo>/issues/<N>/dependencies/blocked_by --jq '.[] | select(.state == "open") | "#\(.number) \(.user.login)"'
    gh issue list --state open --limit 100 --json number,author --jq '.[] | "#\(.number) \(.author.login)"'
    ```
 
@@ -34,16 +34,17 @@ built before the questions are answered.
    "Sweep due before phase N" issues are opened by the `sweep` workflow (author
    `app/github-actions`), not the owner, so the filter keeps them out of the lanes; the sweeps
    themselves run as the owner answers in the questions, and step 4 of the execution closes
-   each one.
-2. An owner's issue blocked by one that is not the owner's (a blocked-by link, or a
+   each one. Close now, with the commands of that step, each one whose phase N already has a
+   plan on `main`.
+2. Read each body of the owner's listing for a dependency that is only written there
+   ("Blocked by #N", "builds on #N", "lands before #N"). Link each one on GitHub without asking
+   (the rule and the command are under "Issue dependencies are linked on GitHub" in
+   `docs/process.md`), unless the other issue is not the owner's (step 3). Do not link
+   "whichever lands first" or a dependency on part of an issue; name those under the tree.
+3. An owner's issue blocked by an open one that is not the owner's (a blocked-by link, or a
    dependency its body names) is held: the blocker is never linked or built, and the held
    issue stays out of the lanes and is listed under the tree for the owner, with the blocker's
    number and author.
-3. Read each body of the owner's listing for a dependency that is only written there
-   ("Blocked by #N", "builds on #N", "lands before #N"). Link each one on GitHub without asking
-   (the rule and the command are under "Issue dependencies are linked on GitHub" in
-   `docs/process.md`), unless the other issue is not the owner's (step 2). Do not link
-   "whichever lands first" or a dependency on part of an issue; name those under the tree.
 4. For each issue, note the files it will touch, from its body and the code. Markdown,
    `PLAN.md` and `plans/metrics.md` conflicts are expected and do not count. A screenshot
    under `docs/` conflicts by nature: the later branch merges `main` and reruns
@@ -113,7 +114,7 @@ One task per issue in the task list, in lane order. For each issue:
    names that phase exactly, found by number and title only:
 
    ```bash
-   gh issue list --state open --author app/github-actions --json number,title
+   gh issue list --state open --search "author:app/github-actions" --json number,title
    gh issue close <N>
    ```
 5. **Park** when a stop-and-ask condition is met (a product decision only when it is hard to
