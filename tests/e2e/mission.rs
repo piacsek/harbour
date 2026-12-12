@@ -1,7 +1,8 @@
 use harbour::keymap::Keymap;
 use harbour::mission;
-use harbour::state::Counts;
+use harbour::state::{Counts, State};
 use harbour::tui::SESSION_COMMAND;
+use harbour::zoom::Headline;
 use ratatui::style::Color;
 use ratatui::text::Line;
 
@@ -187,6 +188,30 @@ fn brackets_in_the_demo_turn_the_pages_past_nine() {
 
     let screen = server.wait_for_screen_all(&[&first, "Publish the acme-api crate"]);
     assert!(!screen.contains(&second), "{screen}");
+}
+
+#[test]
+#[ignore]
+fn small_tiles_in_the_demo_show_a_summary_in_place_of_the_screen() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("mission-small", 80, 17);
+    server.run(home.path(), &[], &["--demo"]);
+    server.wait_for_screen("permission prompt");
+
+    server.send_keys(&["C-/", "m"]);
+
+    let waiting = Headline {
+        state: State::Blocked,
+        title: "Publish the acme-api crate".to_string(),
+        repository: String::new(),
+        branch: None,
+        age: None,
+    };
+    let lines = mission::summary(&waiting, None, None, 24);
+    let (title, state) = (text(&lines[0]), text(&lines[1]));
+    let screen = server.wait_for_screen_all(&[&title, &state]);
+    assert!(in_order(&screen, &[&title, &state]), "{screen}");
+    assert!(!screen.contains("Do you want to proceed?"), "{screen}");
 }
 
 fn zoomed_footer(title: &str) -> String {

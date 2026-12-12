@@ -18,7 +18,7 @@ use crate::keymap::Action;
 use crate::keys;
 use crate::mission::{
     Marks, Move, border, dots, footer, input_box, label, marks, matches, note, nothing, order,
-    page, step, strip, tiles, title, turn, typing, zoom_areas, zoom_footer,
+    page, small, step, strip, summary, tiles, title, turn, typing, zoom_areas, zoom_footer,
 };
 use crate::state::{Counts, State};
 use crate::text::fit;
@@ -485,19 +485,29 @@ impl App {
         let inside = block.inner(tile);
         frame.render_widget(block, tile);
         let mut cursor = (None, 0);
-        match &entry.session {
-            Some(session) if self.mission_zoomed && ending.is_none() => {
+        let tool = entry
+            .transcript
+            .as_ref()
+            .and_then(|transcript| transcript.facts().tool.as_ref());
+        match (&entry.session, headline) {
+            (_, Some(headline)) if !self.mission_zoomed && small(tile) => frame.render_widget(
+                Paragraph::new(summary(&headline, ending, tool, usize::from(inside.width))),
+                inside,
+            ),
+            (Some(session), _) if self.mission_zoomed && ending.is_none() => {
                 cursor = session.draw(inside, frame.buffer_mut(), now);
             }
-            Some(session) if self.mission_zoomed => {
+            (Some(session), _) if self.mission_zoomed => {
                 session.draw_tail(inside, frame.buffer_mut(), now, |_, _| None);
             }
-            Some(session) => session.draw_tail(inside, frame.buffer_mut(), now, |rows, width| {
-                (entry.agent == Agent::ClaudeCode)
-                    .then(|| input_box(rows, width))
-                    .flatten()
-            }),
-            None => frame.render_widget(
+            (Some(session), _) => {
+                session.draw_tail(inside, frame.buffer_mut(), now, |rows, width| {
+                    (entry.agent == Agent::ClaudeCode)
+                        .then(|| input_box(rows, width))
+                        .flatten()
+                })
+            }
+            (None, _) => frame.render_widget(
                 Paragraph::new(remember::pane(entry.why)).wrap(Wrap { trim: false }),
                 inside,
             ),

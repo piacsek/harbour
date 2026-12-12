@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::{OsStr, OsString};
+use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -28,6 +29,23 @@ pub struct Facts {
     pub pull_request: Option<u64>,
     pub subagents: usize,
     pub tasks: Option<Tasks>,
+    pub tool: Option<Tool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tool {
+    pub name: String,
+    pub input: Option<String>,
+    pub path: bool,
+}
+
+impl fmt::Display for Tool {
+    fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        match &self.input {
+            Some(input) => write!(formatter, "{} {input}", self.name),
+            None => write!(formatter, "{}", self.name),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -477,6 +495,9 @@ impl Transcript {
         if let Some(directory) = text("cwd") {
             self.facts.directory = Some(PathBuf::from(directory));
         }
+        if let Some(tool) = claude::tool(fields) {
+            self.facts.tool = Some(tool);
+        }
         if let Some(agent) = ended_agent(fields) {
             self.done.insert(format!("agent-{agent}.meta.json").into());
         }
@@ -522,6 +543,14 @@ fn plain(id: &str) -> bool {
         && id
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+pub(crate) fn called(name: &str, input: Option<&str>, path: bool) -> Tool {
+    Tool {
+        name: shown(name),
+        input: input.filter(|input| !input.trim().is_empty()).map(shown),
+        path,
+    }
 }
 
 pub(crate) fn shown(text: &str) -> String {
