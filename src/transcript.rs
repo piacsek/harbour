@@ -28,6 +28,7 @@ pub struct Facts {
     pub pull_request: Option<u64>,
     pub subagents: usize,
     pub tasks: Option<Tasks>,
+    pub tool: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -477,6 +478,9 @@ impl Transcript {
         if let Some(directory) = text("cwd") {
             self.facts.directory = Some(PathBuf::from(directory));
         }
+        if let Some(tool) = claude::tool(fields) {
+            self.facts.tool = Some(shown(&tool));
+        }
         if let Some(agent) = ended_agent(fields) {
             self.done.insert(format!("agent-{agent}.meta.json").into());
         }
@@ -522,6 +526,13 @@ fn plain(id: &str) -> bool {
         && id
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+pub(crate) fn called(name: &str, input: Option<&str>) -> String {
+    match input.filter(|input| !input.trim().is_empty()) {
+        Some(input) => format!("{name} {input}"),
+        None => name.to_string(),
+    }
 }
 
 pub(crate) fn shown(text: &str) -> String {

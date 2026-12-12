@@ -1,5 +1,9 @@
 use std::path::{Path, PathBuf};
 
+use serde_json::{Map, Value};
+
+use crate::transcript::called;
+
 pub fn registry(home: &Path) -> PathBuf {
     home.join("sessions")
 }
@@ -29,4 +33,26 @@ pub fn chooses_a_conversation(word: &str) -> bool {
 
 pub fn tasks(transcripts: &Path, session_id: &str) -> Option<PathBuf> {
     Some(transcripts.parent()?.join("tasks").join(session_id))
+}
+
+pub fn tool(line: &Map<String, Value>) -> Option<String> {
+    let content = line.get("message")?.get("content")?.as_array()?;
+    let (name, input) = content
+        .iter()
+        .rev()
+        .filter(|item| item.get("type").and_then(Value::as_str) == Some("tool_use"))
+        .find_map(|item| {
+            let name = item.get("name")?.as_str()?;
+            (!name.trim().is_empty()).then_some((name, item.get("input")))
+        })?;
+    let key = match name {
+        "Bash" => "command",
+        "Read" | "Edit" | "Write" | "MultiEdit" => "file_path",
+        "NotebookEdit" => "notebook_path",
+        _ => return Some(called(name, None)),
+    };
+    let main = input
+        .and_then(|input| input.get(key))
+        .and_then(Value::as_str);
+    Some(called(name, main))
 }

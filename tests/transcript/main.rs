@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use harbour::transcript::{Facts, Transcript};
+use harbour::transcript::Transcript;
 
 mod following;
 mod resumed;
@@ -11,6 +11,7 @@ mod rollout;
 mod tasks;
 #[path = "../support/timing.rs"]
 mod timing;
+mod tools;
 
 pub(crate) const ID: &str = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";
 
@@ -22,24 +23,6 @@ fn no_transcript_yet_knows_nothing() {
     transcript.read();
 
     assert_eq!(transcript.facts().title, None);
-}
-
-#[test]
-fn a_tool_call_is_never_read() {
-    let projects = tempfile::tempdir().unwrap();
-    let file = transcript_file(projects.path(), "-home-acme-api");
-    append(
-        &file,
-        &tool(
-            "Bash",
-            r#"{"description":"Run the tests","command":"cargo test"}"#,
-        ),
-    );
-    let mut transcript = Transcript::new(projects.path(), ID);
-
-    transcript.read();
-
-    assert_eq!(transcript.facts(), &Facts::default());
 }
 
 #[test]
@@ -471,12 +454,6 @@ fn write_raw(file: &Path, text: &str) {
         .unwrap()
         .write_all(text.as_bytes())
         .unwrap();
-}
-
-fn tool(name: &str, input: &str) -> String {
-    format!(
-        r#"{{"type":"assistant","message":{{"content":[{{"type":"tool_use","name":"{name}","input":{input}}}]}}}}"#
-    )
 }
 
 fn agent_result(result: &str) -> String {
