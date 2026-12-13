@@ -40,7 +40,7 @@ after the Clawd glyph: `tests/tabs.rs`, `tests/app/side_border.rs`, `tests/e2e/c
   `ends_with_a_pane_corner` (`tests/app/main.rs`), which reads only the two pane styles'
   corners, never a block glyph the session drew. The quadrant sets draw `▌`, the selected card's
   bar, so `vertical` and `drawn` match it: a card row's text is read with `inside`, which skips
-  the bar or a card's jump digit.
+  the bar.
   A popup's own border is not a pane's: the help's rounded `╭ harbour help` and the changelog's plain `│`
   are named in `tests/app/help.rs` and `tests/app/changelog.rs`. A card's indent is found
   (`column_of`) or trimmed, never counted, outside `tests/card/`.

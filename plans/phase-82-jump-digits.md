@@ -18,8 +18,6 @@ dimmed, in the column the selected card's accent bar uses.
   one place.
 - **Mission Control's `jump_tile`** has its own copy of the `9` rule over a page's tiles; #368
   leaves Mission Control out of scope, so it stays as it is.
-- **The app tests' `inside`** (`tests/app/main.rs`) skips the border, then every `▌` and space,
-  so a digit in the first column would show in a card row's text.
 
 ## Decided
 
@@ -30,7 +28,6 @@ dimmed, in the column the selected card's accent bar uses.
   it, so `9` shows only on the ninth card or on the last of ten or more.
 - The digit is drawn in the default colour, dimmed, on the card's first row only; the selected
   card keeps the bar and shows no digit.
-- The app tests' `inside` skips a digit in the first column as it skips the bar.
 
 ## States
 
@@ -56,7 +53,7 @@ dimmed, in the column the selected card's accent bar uses.
 1. `tests/card/digits.rs`, red first: the digit on the first, eighth, ninth and last card, none
    on the tenth of twelve, none on the selected card, the last of three showing `3`, compact cards
    too. `card::reached` and `card::digit`, `jump_to` through `reached`, the draw.
-2. Existing card rows follow; `inside` skips the digit. `tests/app/jumping.rs`: a jump with the
+2. Existing card rows follow. `tests/app/jumping.rs`: a jump with the
    digit read from the screen.
 3. `scripts/screenshots.sh`, the `src/card.rs` and `src/app/jump.rs` entries in `src/AGENTS.md`,
    the fragment.
@@ -81,9 +78,8 @@ dimmed, in the column the selected card's accent bar uses.
   (`tests/app/jumping.rs`) by drawing the next card's digit (`waited 10s for ["acme agent 3
   got:"]`). Each restored.
 - 19 card tests that pinned an unselected card's title row with two leading spaces now pin its
-  digit; the app tests' `inside` skips the digit as it skips the bar, and
-  `the_selected_card_has_the_cyan_bar_on_all_four_lines` checks the card below has no bar rather
-  than a blank column.
+  digit, and `the_selected_card_has_the_cyan_bar_on_all_four_lines` checks the card below has no
+  bar rather than a blank column.
 - Small choices: the digit in the default colour, dimmed; Mission Control's `jump_tile`, with
   its own copy of the `9` rule over a page's tiles, left alone since #368 leaves Mission Control
   out of scope; the help line `jump to card (9 = last)` and `harbour --help` unchanged, since both
@@ -91,4 +87,4 @@ dimmed, in the column the selected card's accent bar uses.
 
 ## Hurdles
 
-- none recorded
+- `test-seam` The first push also taught the app tests' `inside` to skip a leading digit, which no test needed; on CI it ate the `2` of a wrapped `it exited with 2` and failed the `app` shard, so it was taken back → none
