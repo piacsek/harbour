@@ -21,11 +21,11 @@ fn cards_of_unequal_heights_land_one_below_another_and_the_selected_one_scrolls_
     assert_eq!(first[1], format!("▌ ○ one{}3m", " ".repeat(21)));
     assert_eq!(first[2], "▌");
     assert_eq!(first[3], "");
-    assert_eq!(first[4], format!("  ○ two{}3m", " ".repeat(21)));
+    assert_eq!(first[4], format!("2 ○ two{}3m", " ".repeat(21)));
 
     let last = scrolled(&mut sidebar, &cards, 3);
 
-    assert_eq!(last[0], format!("  ○ three{}3m", " ".repeat(19)));
+    assert_eq!(last[0], format!("3 ○ three{}3m", " ".repeat(19)));
     assert_eq!(last[1], "");
     assert_eq!(last[2], format!("▌ ○ four{}3m", " ".repeat(20)));
     assert_eq!(last[3], "▌");

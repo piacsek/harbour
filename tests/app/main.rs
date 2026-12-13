@@ -375,8 +375,9 @@ fn below(shown: &str, text: &str) -> String {
 }
 
 fn inside(line: &str) -> String {
-    line.chars()
-        .skip(1)
+    let mut chars = line.chars().skip(1).peekable();
+    chars.next_if(char::is_ascii_digit);
+    chars
         .skip_while(|c| ['▌', ' '].contains(c))
         .take_while(|c| !vertical(*c))
         .collect()

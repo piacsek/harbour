@@ -8,7 +8,7 @@ use harbour::picker::Picker;
 
 use crate::remembering::{ID, OTHER_ID, Scratch, TITLE};
 use crate::sidebar_name;
-use crate::{Screen, focused_title, needs_a_terminal, raw_reader, script};
+use crate::{Screen, directory, focused_title, needs_a_terminal, raw_reader, script};
 
 #[test]
 fn the_prefix_then_two_from_the_sidebar_selects_the_second_card_and_focuses_its_pane() {
@@ -49,6 +49,25 @@ fn the_prefix_then_nine_jumps_to_the_last_card() {
     screen.press('k');
 
     ctrl(&mut screen, '9');
+    screen.type_text("hi\r");
+
+    let shown = screen.wait_for("acme agent 3 got:");
+    assert!(shown.contains("acme agent 3 got: hi"), "{shown}");
+}
+
+#[test]
+fn the_prefix_then_the_digit_a_card_shows_jumps_to_that_card() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let mut screen = three_sessions(scratch.path());
+    screen.press('k');
+    screen.press('k');
+    let title = format!("{} 3", directory());
+
+    let shown = screen.wait_until("the third card's digit", |shown| {
+        shown_digit(shown, &title).is_some()
+    });
+    ctrl(&mut screen, shown_digit(&shown, &title).unwrap());
     screen.type_text("hi\r");
 
     let shown = screen.wait_for("acme agent 3 got:");
@@ -336,6 +355,13 @@ fn a_jump_in_the_narrow_layout_clears_the_message_drawn_over_the_pane() {
 
     let shown = screen.wait_for("acme agent 1");
     assert!(!shown.contains("acme-edit exited"), "{shown}");
+}
+
+fn shown_digit(shown: &str, title: &str) -> Option<char> {
+    shown
+        .lines()
+        .filter(|line| line.contains(title))
+        .find_map(|line| line.chars().nth(1).filter(char::is_ascii_digit))
 }
 
 fn ctrl(screen: &mut Screen, digit: char) {

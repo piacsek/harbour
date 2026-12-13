@@ -16,7 +16,7 @@ fn a_group_draws_its_repository_and_a_rule_above_its_first_card() {
     let rows = drawn(&[idle(), idle()], 1, 30, 11);
 
     assert!(rows[0].starts_with("  acme-api ─"));
-    assert_eq!(rows[1], "  ○ acme-api 1              3m");
+    assert_eq!(rows[1], "1 ○ acme-api 1              3m");
 }
 
 #[test]

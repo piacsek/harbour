@@ -1,4 +1,5 @@
 use super::App;
+use crate::card;
 
 impl App {
     pub(super) fn jump(&mut self, index: usize) {
@@ -15,10 +16,6 @@ impl App {
     }
 
     pub(super) fn jump_to(&mut self, position: usize) {
-        let index = match position {
-            9 => self.sessions.len().saturating_sub(1),
-            position => position - 1,
-        };
-        self.jump(index);
+        self.jump(card::reached(position, self.sessions.len()));
     }
 }

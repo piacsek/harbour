@@ -287,6 +287,16 @@ impl Sidebar {
                 continue;
             }
             let chosen = index == selected;
+            if let Some(digit) = digit(index, cards.len()).filter(|_| !chosen && area.width > 0)
+                && let Ok(row) = u16::try_from(top)
+            {
+                buffer.set_string(
+                    area.x,
+                    area.y + row,
+                    digit.to_string(),
+                    Style::default().add_modifier(Modifier::DIM),
+                );
+            }
             let lines = if card.compact && !chosen {
                 card.compact_lines(width, &self.colors)
             } else {
@@ -384,6 +394,17 @@ fn group_counts(cards: &[Card]) -> Counts {
             .filter(|card| !card.stopped)
             .map(|card| card.state),
     )
+}
+
+pub fn reached(position: usize, count: usize) -> usize {
+    match position {
+        9 => count.saturating_sub(1),
+        position => position - 1,
+    }
+}
+
+fn digit(index: usize, count: usize) -> Option<usize> {
+    (1..=9).find(|position| reached(*position, count) == index)
 }
 
 pub fn needed(cards: &[Card], selected: usize) -> usize {

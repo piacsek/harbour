@@ -87,8 +87,9 @@ file under `plans/`; its time and tokens are a row of [`plans/metrics.md`](plans
 | 77 | [Small Mission Control tiles show a three-line summary](plans/phase-77-tile-summary.md) | [v0.67.0](https://github.com/piacsek/harbour/releases/tag/v0.67.0) |
 | 78 | [The new session window shows plainly whether the keys act on the directory or the agent](plans/phase-78-new-session-focus.md) | [v0.68.0](https://github.com/piacsek/harbour/releases/tag/v0.68.0) |
 | 79 | [Every repository in the sidebar gets its own heading, even with a single session](plans/phase-79-repo-headings.md) | [v0.69.0](https://github.com/piacsek/harbour/releases/tag/v0.69.0) |
-| 80 | [Each repository heading in the sidebar counts its sessions by state](plans/phase-80-heading-counts.md) | |
+| 80 | [Each repository heading in the sidebar counts its sessions by state](plans/phase-80-heading-counts.md) | [v0.71.0](https://github.com/piacsek/harbour/releases/tag/v0.71.0) |
 | 81 | [An optional compact sidebar gives each session only the rows its state needs](plans/phase-81-compact-sidebar.md) | [v0.70.0](https://github.com/piacsek/harbour/releases/tag/v0.70.0) |
+| 82 | [Sidebar cards show the digit that jumps to them](plans/phase-82-jump-digits.md) | |
 
 ## Backlog
 

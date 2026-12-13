@@ -29,7 +29,7 @@ fn the_selected_card_has_the_cyan_bar_on_all_four_lines() {
     assert_eq!(screen.cell(1, 5).symbol(), "▌");
     assert_eq!(screen.cell(1, 5).fg, Color::Cyan);
     assert_eq!(screen.cell(1, 6).symbol(), " ");
-    assert_eq!(screen.cell(1, 7).symbol(), " ");
+    assert_ne!(screen.cell(1, 7).symbol(), "▌");
 }
 
 #[test]

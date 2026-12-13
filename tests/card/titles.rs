@@ -13,14 +13,14 @@ fn a_given_title_shows_over_claude_codes() {
 
     let (rows, _) = sidebar(&[renamed, idle()], 1, 30);
 
-    assert_eq!(rows[1], "  ○ acme login fix          3m");
+    assert_eq!(rows[1], "1 ○ acme login fix          3m");
 }
 
 #[test]
 fn a_given_title_shows_on_a_stopped_card() {
     let (rows, _) = sidebar(&[stopped().renamed(Some("acme login fix")), idle()], 1, 30);
 
-    assert_eq!(rows[1], "  ○ acme login fix");
+    assert_eq!(rows[1], "1 ○ acme login fix");
 }
 
 #[test]
@@ -33,7 +33,7 @@ fn no_given_title_keeps_claude_codes() {
 
     let (rows, _) = sidebar(&[kept, idle()], 1, 30);
 
-    assert_eq!(rows[1], "  ○ Fix the flaky login te… 3m");
+    assert_eq!(rows[1], "1 ○ Fix the flaky login te… 3m");
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn a_given_title_is_cleaned() {
         30,
     );
 
-    assert_eq!(rows[1], "  ○ acme login fix");
+    assert_eq!(rows[1], "1 ○ acme login fix");
 }
 
 #[test]
@@ -58,5 +58,5 @@ fn a_cjk_given_title_at_the_narrowest_sidebar_is_cut_at_a_whole_character() {
         13,
     );
 
-    assert_eq!(rows[1], "  ○ 東京の会…");
+    assert_eq!(rows[1], "1 ○ 東京の会…");
 }
