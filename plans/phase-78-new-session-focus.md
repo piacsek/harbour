@@ -70,6 +70,15 @@ never changes shape, shown as a reverse-video chip only while the agent row has 
 
 ## Outcome
 
+- The new session window labels its rows `directory` and `agent`; the focused row carries the
+  accent bar `▌` on each of its lines and its hint (`l pick ›`, `h l switch`), the other row is
+  dimmed whole; each agent has a radio mark, and the chosen one is a reverse-video chip only
+  while the agent row has focus. No key, width or height changed.
+- With `nerd_font` the window's title reads ` 󰝜 new session ` (U+F075C, one column to
+  `unicode-width`), added by the owner during the build; without it the title is unchanged.
+- `docs/new-session.png` rerendered; `docs/details.png` does not show the window and is
+  unchanged.
+
 ## Hurdles
 
-- none recorded
+- `tooling` BSD sed read `\|` literally, and the `git checkout` meant to undo that edit threw away the uncommitted test edits, which were written again from the same script → none
