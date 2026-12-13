@@ -275,8 +275,8 @@ fn the_focused_row_is_bright_but_for_its_hint() {
 
 #[test]
 fn only_the_focused_row_carries_the_bar_in_the_accent() {
-    let rendered = new_session::lines(&form(Some("~/acme"), &clean(), true), 30, Color::Red);
-    let lines = drawn(&form(Some("~/acme"), &clean(), true), 30);
+    let rendered = new_session::lines(&form(Some("~/acme"), &clean(), true), 40, Color::Red);
+    let lines = drawn(&form(Some("~/acme"), &clean(), true), 40);
 
     assert!(!lines[1].contains('▌'));
     assert!(!lines[2].contains('▌'));
@@ -343,9 +343,9 @@ fn a_narrow_row_drops_the_hint_before_the_path() {
 
 #[test]
 fn a_cjk_path_is_cut_at_a_whole_character() {
-    let lines = drawn(&form(Some("~/東京/会議の準備"), &clean(), false), 32);
+    let lines = drawn(&form(Some("~/東京/会議の準備/資料"), &clean(), false), 40);
 
-    assert_eq!(lines[1], "  ▌ directory   ▸ …/会議の準備");
+    assert_eq!(lines[1], "  ▌ directory   ▸ …京/会議の準備/資料");
 }
 
 #[test]
@@ -353,6 +353,30 @@ fn the_agent_hint_goes_when_the_agents_leave_no_room() {
     let lines = drawn(&form(Some("~/acme"), &clean(), true), 50);
 
     assert_eq!(lines[4], "  ▌ agent       ● ✻ claude   ○ >_ codex ");
+}
+
+#[test]
+fn a_window_too_narrow_for_the_labels_drops_them_from_both_rows() {
+    let checkout = clean();
+    let mut chosen = form(Some("~/acme"), &checkout, false);
+    chosen.chosen = 1;
+
+    let lines = drawn(&chosen, 28);
+
+    assert_eq!(lines[1], "  ▌ ▸ ~/acme");
+    assert_eq!(lines[2], "  ▌   main · clean");
+    assert_eq!(lines[4], "    ○ ✻ claude   ● >_ codex ");
+}
+
+#[test]
+fn a_window_too_narrow_for_every_agent_shows_the_chosen_one() {
+    let checkout = clean();
+    let mut chosen = form(Some("~/acme"), &checkout, true);
+    chosen.chosen = 1;
+
+    let lines = drawn(&chosen, 20);
+
+    assert_eq!(lines[4], "  ▌ ● >_ codex ");
 }
 
 #[test]

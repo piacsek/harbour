@@ -38,6 +38,10 @@ never changes shape, shown as a reverse-video chip only while the agent row has 
   span dimmed, the bar a space, no hint.
 - The agent hint reads `h l switch`, as the issue draws and names it; `l pick ›` unchanged.
 - No directory: `l pick a directory` dimmed after the label and the folder glyph.
+- Review round 1: an inside narrower than the label column and every agent (40 columns with
+  both agents) drops both labels, so the folder glyph sits at column 4 and the path at 6 as
+  before, and the agents follow the bar; narrower than the agents alone (28 columns), only the
+  chosen agent shows, so a narrow window never hides which agent Enter starts.
 - Hints dropped when the row leaves no room, as today; the path's room shrinks by the label
   column (12) and is still cut from its start by display width.
 - Added by the owner during the build: with `nerd_font` the title reads ` 󰝜 new session `
@@ -56,6 +60,8 @@ never changes shape, shown as a reverse-video chip only while the agent row has 
 | Checkout unknown, changed, not a repository, unreadable | as today, under the path at column 18 |
 | Window 60 wide (62-column box) | the path gets 30 columns beside `l pick ›` |
 | Narrow window (path under 12 columns beside the hint) | the hint dropped, the path cut from its start |
+| Inside under 40 columns | no labels; the folder glyph at column 4, the agents after the bar |
+| Inside under 28 columns | no labels, only the chosen agent on the agent row |
 | Narrowest window (a few columns) | the rows cut at the right edge by the paragraph |
 | Short terminal | rows cut at the bottom; the agent row shows from 7 rows |
 | CJK directory name | measured by display width, cut from its start at a whole character |
@@ -76,6 +82,9 @@ never changes shape, shown as a reverse-video chip only while the agent row has 
   while the agent row has focus. No key, width or height changed.
 - With `nerd_font` the window's title reads ` 󰝜 new session ` (U+F075C, one column to
   `unicode-width`), added by the owner during the build; without it the title is unchanged.
+- Review round 1: one must, fixed in one commit: on a screen about 27 to 35 columns wide the
+  label column pushed the chosen agent past the right edge, so Enter could start an agent the
+  window did not show; the labels now go first, then the unchosen agents.
 - `docs/new-session.png` rerendered; `docs/details.png` does not show the window and is
   unchanged.
 
