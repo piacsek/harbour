@@ -150,6 +150,19 @@ fn the_search_reads_an_entrys_columns() {
 }
 
 #[test]
+fn a_search_finds_a_command_of_the_first_page_under_a_commands_heading() {
+    let found = answer("demo", false).unwrap_or_default();
+
+    assert!(found.starts_with("commands "));
+    assert!(found.contains("\n  --demo "));
+}
+
+#[test]
+fn every_command_the_first_page_names_is_found_by_its_own_word_or_is_a_topic() {
+    assert_eq!(unsearchable_commands(), Vec::<String>::new());
+}
+
+#[test]
 fn the_search_ignores_case() {
     assert_eq!(answer("TIDY", false), answer("tidy", false));
 }
@@ -244,5 +257,19 @@ fn missing_actions() -> Vec<&'static str> {
                 .any(|words| words.contains(&key.to_string().as_str()))
         })
         .map(|(_, name, _)| *name)
+        .collect()
+}
+
+fn unsearchable_commands() -> Vec<String> {
+    let page = first_page(false);
+    let commands = &page[page.find("usage:").unwrap()..page.find("inside harbour").unwrap()];
+    commands
+        .lines()
+        .filter(|line| line.starts_with("  "))
+        .map(|line| line.trim_start().split("  ").next().unwrap().to_string())
+        .filter(|name| {
+            let found = answer(name, false).unwrap_or_default();
+            !found.contains(&format!("\n  {name} ")) && !found.starts_with(&format!("{name} "))
+        })
         .collect()
 }

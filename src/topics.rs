@@ -95,8 +95,8 @@ pub fn answer(word: &str, styled: bool) -> Result<String, String> {
         return Ok(shown(topic, paint));
     }
     let lowered = word.to_lowercase();
-    let found: Vec<String> = topics
-        .into_iter()
+    let found: Vec<String> = std::iter::once(commands())
+        .chain(topics)
         .filter_map(|mut topic| {
             topic.entries.retain(|entry| entry.mentions(&lowered));
             (!topic.entries.is_empty()).then(|| shown(&topic, paint))
@@ -148,6 +148,20 @@ fn topics() -> Vec<Topic> {
             TERMINAL,
         ),
     ]
+}
+
+fn commands() -> Topic {
+    Topic {
+        name: "commands",
+        about: "",
+        heading: "usage: harbour [command]",
+        head: &[],
+        accent: false,
+        entries: COMMANDS
+            .iter()
+            .map(|(name, what)| Entry::new(name, &[], &[what]))
+            .collect(),
+    }
 }
 
 fn noted(name: &'static str, about: &'static str, notes: &[Note]) -> Topic {

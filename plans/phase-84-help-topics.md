@@ -89,7 +89,15 @@ topics of one entry a line in aligned columns, `harbour help all`, and a search 
   `left: "harbour: Harbour: where shipping begins…"`, `right: "usage: harbour [command]\n…"`),
   the 5 green ones red once `src/main.rs` was broken; both end-to-end tests of `NO_COLOR` red
   once `styled` was broken each way.
+- Review round 1: one should, fixed in one commit: `harbour help demo`, `help --demo` and
+  `help --version` said nothing mentions them, since the search read only the topics. The search
+  now reads the first page's command rows too, printed first under a `commands` heading, and a
+  test fails while a command of the first page is not found by its own word (or, as `config`, is
+  a topic). Red: `a_search_finds_a_command_of_the_first_page_under_a_commands_heading`
+  (`found.starts_with("commands ")`) and the every-command test (`left: ["(no command)",
+  "--demo", "config", "changelog", "help [word]", "--version"]`).
 
 ## Hurdles
 
+- `review-loop` Round 1 found the first page's commands unsearchable: the search read only the topics, and the command rows sat in no topic → code
 - `tooling` `src/topics.rs` passed the 700-line cap of `tests/source_size.rs` once the help's text was in it, so the text moved to `src/topics/notes.rs` → code
