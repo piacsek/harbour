@@ -134,12 +134,22 @@ pub struct Row {
 type Cell = Vec<Span<'static>>;
 
 pub fn groups(keymap: &Keymap) -> Vec<(&'static str, Vec<Row>)> {
+    gathered(keymap, false)
+}
+
+pub fn every(keymap: &Keymap) -> Vec<(&'static str, Vec<Row>)> {
+    gathered(keymap, true)
+}
+
+fn gathered(keymap: &Keymap, footer: bool) -> Vec<(&'static str, Vec<Row>)> {
     let prefix = prefix(keymap);
     KEYS.iter()
         .map(|(title, rows)| {
             let rows = rows
                 .iter()
-                .filter_map(|(keys, written, what)| row(keymap, &prefix, keys, written, what))
+                .filter_map(|(keys, written, what)| {
+                    row(keymap, &prefix, keys, written, what, footer)
+                })
                 .collect();
             (*title, rows)
         })
@@ -295,13 +305,21 @@ pub fn prefix(keymap: &Keymap) -> String {
     keymap.prefix_name().replace("Space", "\u{2423}")
 }
 
-fn row(keymap: &Keymap, prefix: &str, keys: &Keys, written: &str, what: &str) -> Option<Row> {
+fn row(
+    keymap: &Keymap,
+    prefix: &str,
+    keys: &Keys,
+    written: &str,
+    what: &str,
+    footer: bool,
+) -> Option<Row> {
     let (prefixed, fixed) = match written.strip_prefix(DEFAULT_PREFIX) {
         Some(rest) => (true, rest.trim_start()),
         None => (false, written),
     };
     let (keys, what) = match keys {
         Keys::Fixed => (fixed.to_string(), what),
+        Keys::Footer if footer => (keymap.key_of(Action::Help)?.to_string(), what),
         Keys::Footer => return None,
         Keys::Bound(action) => (keymap.key_of(*action)?.to_string(), what),
         Keys::Pair(first, second, alone_first, alone_second) => {

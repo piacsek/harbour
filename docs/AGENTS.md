@@ -33,4 +33,5 @@ public.
 
 Whenever behaviour changes, check that `README.md` is still true: an argument, a subcommand, an
 install path. Do not add prose for a feature; if it needs explaining, the binary's help should
-carry it.
+carry it: an entry in its topic of `harbour help` (`src/topics/notes.rs`, or the table a topic is
+built from), one entry a thing, never a paragraph.
