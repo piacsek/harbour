@@ -96,6 +96,7 @@ topics of one entry a line in aligned columns, `harbour help all`, and a search 
   a topic). Red: `a_search_finds_a_command_of_the_first_page_under_a_commands_heading`
   (`found.starts_with("commands ")`) and the every-command test (`left: ["(no command)",
   "--demo", "config", "changelog", "help [word]", "--version"]`).
+- Round 2 was clean.
 
 ## Hurdles
 
