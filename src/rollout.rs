@@ -318,20 +318,28 @@ fn first_line(path: &Path) -> Line {
 }
 
 fn opens_in(line: &Value, wanted: &Path) -> bool {
+    let cwd = line
+        .get("payload")
+        .and_then(|payload| payload.get("cwd"))
+        .and_then(Value::as_str)
+        .map(PathBuf::from);
+    interactive(line) && cwd.is_some_and(|cwd| fs::canonicalize(&cwd).unwrap_or(cwd) == wanted)
+}
+
+fn interactive(line: &Value) -> bool {
     let Some(payload) = line.get("payload").and_then(Value::as_object) else {
         return false;
     };
-    let interactive = match payload.get("source") {
+    let typed = match payload.get("source") {
         None => true,
         Some(source) => source.as_str() == Some("cli"),
     };
-    let cwd = payload
-        .get("cwd")
-        .and_then(Value::as_str)
-        .map(PathBuf::from);
-    line.get("type").and_then(Value::as_str) == Some("session_meta")
-        && interactive
-        && cwd.is_some_and(|cwd| fs::canonicalize(&cwd).unwrap_or(cwd) == wanted)
+    line.get("type").and_then(Value::as_str) == Some("session_meta") && typed
+}
+
+pub(crate) fn typed_in(sessions: &Path, id: &str) -> Option<PathBuf> {
+    let path = located(sessions, id)?;
+    matches!(first_line(&path), Line::Whole(line) if interactive(&line)).then_some(path)
 }
 
 fn utc(stamp: &str) -> Option<SystemTime> {

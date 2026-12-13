@@ -134,6 +134,18 @@ impl App {
     }
 }
 
+pub(super) fn new_card(agent: Agent) -> Option<String> {
+    (agent == Agent::Codex)
+        .then(crate::transcript::new_session_id)
+        .and_then(Result::ok)
+}
+
+pub(super) fn heard(transcript: &mut Transcript, card: &str, statuses: &Path) {
+    if let Some(id) = hook::card(statuses, card) {
+        transcript.heard(&id);
+    }
+}
+
 pub(super) fn waited(record: &mut Record, transcript: &Transcript, statuses: &Path) {
     if let Some(at) = hook::waiting(statuses, transcript.session_id(), transcript.moved_on()) {
         record.status = Status::Waiting;

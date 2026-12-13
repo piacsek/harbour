@@ -168,6 +168,7 @@ struct Entry {
     kept: Option<Remembered>,
     why: &'static str,
     reservation: Option<Reservation>,
+    card: Option<String>,
 }
 
 impl Entry {

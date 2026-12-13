@@ -78,6 +78,7 @@ pub struct Transcript {
     settled: u64,
     resumed: bool,
     followed: Vec<PathBuf>,
+    heard: Option<String>,
 }
 
 #[derive(Default)]
@@ -128,6 +129,7 @@ impl Transcript {
             settled: 0,
             resumed: false,
             followed: Vec::new(),
+            heard: None,
         }
     }
 
@@ -170,6 +172,23 @@ impl Transcript {
             self.followed.push(path.clone());
         }
         self.path = Some(path);
+    }
+
+    pub fn heard(&mut self, id: &str) {
+        if self.heard.as_deref() == Some(id) {
+            return;
+        }
+        self.heard = Some(id.to_string());
+        if id == self.session_id {
+            return;
+        }
+        let Some(path) = rollout::typed_in(&self.projects, id) else {
+            return;
+        };
+        self.lost();
+        self.take(path);
+        self.session_id = id.to_string();
+        self.resumed = false;
     }
 
     pub fn followed(&self) -> &[PathBuf] {
@@ -330,7 +349,9 @@ impl Transcript {
         let since = self.born.unwrap_or(self.since);
         let found = match self.path {
             None => search.first(since, &mut self.rejected),
-            Some(_) if self.alone => search.newer(since, &mut self.rejected),
+            Some(_) if self.alone && self.heard.is_none() => {
+                search.newer(since, &mut self.rejected)
+            }
             Some(_) => None,
         };
         let Some(found) = found else {

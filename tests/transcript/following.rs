@@ -103,6 +103,94 @@ fn a_resumed_rollout_rewritten_shorter_reads_its_turn_afresh() {
     );
 }
 
+#[test]
+fn a_card_follows_the_conversation_codex_says_it_is_on() {
+    let codex = Codex::new();
+    codex.rollout("2026/12/04", FIRST, &[&meta(&codex, FIRST), &user("mine")]);
+    let mut transcript = resumed(&codex, FIRST);
+    transcript.read_now();
+    codex.rollout(
+        "2026/11/01",
+        SECOND,
+        &[&meta(&codex, SECOND), &user("resumed")],
+    );
+
+    transcript.heard(SECOND);
+    transcript.read_now();
+
+    assert_eq!(transcript.session_id(), SECOND);
+    assert_eq!(transcript.facts().title.as_deref(), Some("resumed"));
+}
+
+#[test]
+fn a_card_that_found_no_rollout_follows_the_conversation_codex_names() {
+    let codex = Codex::new();
+    codex.rollout(
+        "2026/11/01",
+        SECOND,
+        &[&meta(&codex, SECOND), &user("resumed")],
+    );
+    let mut transcript = Transcript::rollout(&codex.sessions(), &codex.directory())
+        .since(SystemTime::now() + Duration::from_secs(60));
+    transcript.read_now();
+    assert!(!transcript.is_found());
+
+    transcript.heard(SECOND);
+    transcript.read_now();
+
+    assert_eq!(transcript.facts().title.as_deref(), Some("resumed"));
+}
+
+#[test]
+fn a_card_told_of_a_conversation_not_started_in_a_terminal_keeps_its_own() {
+    let codex = Codex::new();
+    codex.rollout("2026/12/04", FIRST, &[&meta(&codex, FIRST), &user("mine")]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    let exec = codex.meta("exec", None).replace(FIRST, SECOND);
+    codex.rollout("2026/11/01", SECOND, &[&exec, &user("a nested run")]);
+
+    transcript.heard(SECOND);
+    transcript.read_now();
+
+    assert_eq!(transcript.session_id(), FIRST);
+    assert_eq!(transcript.facts().title.as_deref(), Some("mine"));
+}
+
+#[test]
+fn a_card_told_of_a_conversation_it_cannot_find_keeps_its_own() {
+    let codex = Codex::new();
+    codex.rollout("2026/12/04", FIRST, &[&meta(&codex, FIRST), &user("mine")]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+
+    transcript.heard(SECOND);
+    transcript.read_now();
+
+    assert_eq!(transcript.session_id(), FIRST);
+    assert_eq!(transcript.facts().title.as_deref(), Some("mine"));
+}
+
+#[test]
+fn a_card_whose_conversation_codex_named_moves_to_no_newer_rollout_of_its_directory() {
+    let codex = Codex::new();
+    codex.rollout("2026/12/04", FIRST, &[&meta(&codex, FIRST), &user("mine")]);
+    let mut transcript = codex.transcript();
+    transcript.read_now();
+    transcript.heard(FIRST);
+    sleep(Duration::from_millis(300));
+    codex.rollout(
+        "2026/12/04",
+        SECOND,
+        &[&meta(&codex, SECOND), &user("another terminal's")],
+    );
+
+    transcript.read_now();
+
+    assert_eq!(transcript.session_id(), FIRST);
+    assert_eq!(transcript.facts().title.as_deref(), Some("mine"));
+}
+
 fn meta(codex: &Codex, id: &str) -> String {
     codex.meta("cli", None).replace(FIRST, id)
 }

@@ -11,6 +11,7 @@ use ratatui::layout::{Position, Rect};
 use ratatui::widgets::Widget;
 use vt100::{MouseProtocolEncoding, MouseProtocolMode};
 
+mod card;
 mod keyboard;
 mod pipes;
 mod slots;

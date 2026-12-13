@@ -19,6 +19,7 @@ use ratatui::layout::{Position, Rect};
 use ratatui::widgets::Widget;
 use tui_term::widget::{Cursor, PseudoTerminal};
 
+use crate::agent::codex::hook;
 use crate::keys::{Asked, Keyboard};
 use crate::text::columns;
 
@@ -59,8 +60,9 @@ struct Opened {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
+pub enum Role<'a> {
     Agent,
+    Card(&'a str),
     Picker,
     Editor,
 }
@@ -357,6 +359,9 @@ fn open_pty<S: AsRef<OsStr>>(
     }
     builder.env("TERM", "xterm-256color");
     builder.env("COLORTERM", "truecolor");
+    if let Role::Card(card) = role {
+        builder.env(hook::CARD, card);
+    }
     let child = pty
         .slave
         .spawn_command(builder)
@@ -390,6 +395,9 @@ fn open_pipes<S: AsRef<OsStr>>(command: &[S], directory: &Path, role: Role) -> i
     if role != Role::Editor {
         builder.env_remove("TMUX");
         builder.env_remove("TMUX_PANE");
+    }
+    if let Role::Card(card) = role {
+        builder.env(hook::CARD, card);
     }
     let mut child = builder.spawn().map_err(|error| match error.kind() {
         io::ErrorKind::NotFound => io::Error::other("is it installed and on PATH?"),

@@ -12,6 +12,7 @@ use nix::unistd::mkfifo;
 use crate::timing::deadline;
 
 const ID: &str = "7c9e2f41-3b8a-4d6e-9f05-000000000001";
+const CARD: &str = "3d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a";
 
 #[test]
 fn a_permission_request_marks_its_session_waiting() {
@@ -212,6 +213,76 @@ fn a_status_that_cannot_be_written_leaves_no_staged_file() {
     hook::record(state.path(), event("PermissionRequest", ID).as_bytes());
 
     assert_eq!(fs::read_dir(state.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn a_card_is_named_to_its_codex_in_harbour_card() {
+    assert_eq!(hook::CARD, "HARBOUR_CARD");
+}
+
+#[test]
+fn a_hook_run_for_a_card_records_the_conversation_its_codex_is_on() {
+    let state = tempfile::tempdir().unwrap();
+
+    hook::record_card(state.path(), CARD, event("Stop", ID).as_bytes());
+
+    assert_eq!(hook::card(state.path(), CARD).as_deref(), Some(ID));
+}
+
+#[test]
+fn the_latest_hook_run_for_a_card_names_its_conversation() {
+    let state = tempfile::tempdir().unwrap();
+    let other = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9";
+    hook::record_card(state.path(), CARD, event("Stop", ID).as_bytes());
+
+    hook::record_card(state.path(), CARD, event("PostToolUse", other).as_bytes());
+
+    assert_eq!(hook::card(state.path(), CARD).as_deref(), Some(other));
+}
+
+#[test]
+fn another_cards_conversation_is_not_this_ones() {
+    let state = tempfile::tempdir().unwrap();
+
+    hook::record_card(state.path(), CARD, event("Stop", ID).as_bytes());
+
+    assert_eq!(
+        hook::card(state.path(), "9f8e7d6c-5b4a-4321-8fed-cba987654321"),
+        None
+    );
+}
+
+#[test]
+fn a_card_that_is_not_a_plain_name_records_nothing() {
+    let state = tempfile::tempdir().unwrap();
+    let folder = state.path().join("codex");
+
+    hook::record_card(&folder, "../escaped", event("Stop", ID).as_bytes());
+    hook::record_card(&folder, "", event("Stop", ID).as_bytes());
+
+    assert!(!folder.exists());
+}
+
+#[test]
+fn a_cards_record_without_a_plain_session_id_records_nothing() {
+    let state = tempfile::tempdir().unwrap();
+    let folder = state.path().join("codex");
+
+    hook::record_card(&folder, CARD, event("Stop", "../escaped").as_bytes());
+    hook::record_card(&folder, CARD, b"not json");
+
+    assert!(!folder.exists());
+}
+
+#[test]
+fn a_cards_record_is_private() {
+    let state = tempfile::tempdir().unwrap();
+    let folder = state.path().join("codex");
+
+    hook::record_card(&folder, CARD, event("Stop", ID).as_bytes());
+
+    assert_eq!(mode(&folder), 0o700);
+    assert_eq!(mode(&folder.join(format!("card-{CARD}.json"))), 0o600);
 }
 
 fn event(name: &str, session_id: &str) -> String {
