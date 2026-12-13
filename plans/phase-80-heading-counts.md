@@ -113,6 +113,9 @@ issue or is declined and that no rule changes.
   `a_heading_leaves_its_stopped_sessions_out_of_its_counts_as_the_title_does` and
   `a_heading_of_only_stopped_sessions_shows_no_counts` failed first (`○ 3` for `○ 1`, `○ 2` for
   no counts).
+- `origin/main` (phase 81, #374) merged in: the compact layout's headings go through the same
+  `header_line`, so they show the counts too; two of its tests in `tests/card/compact.rs` that
+  pinned a heading without counts now pin it with them.
 
 ## Hurdles
 
