@@ -64,6 +64,18 @@ pub struct Counts {
 }
 
 impl Counts {
+    pub fn of(states: impl Iterator<Item = State>) -> Counts {
+        states.fold(Counts::default(), |mut counts, state| {
+            match state {
+                State::Working => counts.working += 1,
+                State::Blocked => counts.blocked += 1,
+                State::Idle | State::Exited => counts.idle += 1,
+                State::Unknown => counts.unknown += 1,
+            }
+            counts
+        })
+    }
+
     pub fn plus(self, other: Counts) -> Counts {
         Counts {
             blocked: self.blocked.saturating_add(other.blocked),
@@ -89,15 +101,7 @@ pub fn status_line(counts: Counts) -> String {
 }
 
 pub fn counts<'a>(sessions: impl Iterator<Item = (bool, Option<&'a Record>)>) -> Counts {
-    sessions.fold(Counts::default(), |mut counts, (exited, record)| {
-        match State::of(exited, record) {
-            State::Working => counts.working += 1,
-            State::Blocked => counts.blocked += 1,
-            State::Idle | State::Exited => counts.idle += 1,
-            State::Unknown => counts.unknown += 1,
-        }
-        counts
-    })
+    Counts::of(sessions.map(|(exited, record)| State::of(exited, record)))
 }
 
 pub fn sidebar_title(
@@ -148,6 +152,16 @@ fn counted(lead: &str, counts: Counts, gap: &str) -> Line<'static> {
 }
 
 fn tallied(mut spans: Vec<Span<'static>>, counts: Counts, gap: &str) -> Line<'static> {
+    let tally = tally(counts, gap);
+    if !tally.is_empty() {
+        spans.extend(tally);
+        spans.push(Span::from(" "));
+    }
+    Line::from(spans)
+}
+
+pub fn tally(counts: Counts, gap: &str) -> Vec<Span<'static>> {
+    let mut spans = Vec::new();
     for (glyph, style, count) in [
         ("●", State::Working.style(), counts.working),
         ("◉", State::Blocked.style(), counts.blocked),
@@ -155,11 +169,14 @@ fn tallied(mut spans: Vec<Span<'static>>, counts: Counts, gap: &str) -> Line<'st
         ("·", Style::default(), counts.unknown),
     ] {
         if count > 0 {
+            if !spans.is_empty() {
+                spans.push(Span::from(" "));
+            }
             spans.push(Span::styled(glyph, style));
-            spans.push(Span::from(format!("{gap}{count} ")));
+            spans.push(Span::from(format!("{gap}{count}")));
         }
     }
-    Line::from(spans)
+    spans
 }
 
 pub fn legend() -> Line<'static> {

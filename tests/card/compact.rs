@@ -119,14 +119,14 @@ fn a_blank_row_separates_repositories_not_cards() {
 
     let rows = compact(vec![named("one"), named("two"), web, named("three")], 3, 40);
 
-    assert_eq!(rows[0], format!("  acme-api {}", "─".repeat(29)));
+    assert_eq!(rows[0], format!("  acme-api {} ○ 2", "─".repeat(25)));
     assert_eq!(rows[1], format!("  ○ one{}3m", " ".repeat(31)));
     assert_eq!(rows[2], format!("  ○ two{}3m", " ".repeat(31)));
     assert_eq!(rows[3], "");
-    assert_eq!(rows[4], format!("  acme-web {}", "─".repeat(29)));
+    assert_eq!(rows[4], format!("  acme-web {} ○ 1", "─".repeat(25)));
     assert_eq!(rows[5], format!("  ○ acme-web 1{}3m", " ".repeat(24)));
     assert_eq!(rows[6], "");
-    assert_eq!(rows[7], format!("  acme-api {}", "─".repeat(29)));
+    assert_eq!(rows[7], format!("  acme-api {} ○ 1", "─".repeat(25)));
     assert_eq!(rows[8], format!("▌ ○ three{}3m", " ".repeat(29)));
 }
 
@@ -184,7 +184,7 @@ fn the_newly_selected_card_grows_whole_as_the_old_one_shrinks() {
 
     let back = scrolled(&mut sidebar, cards(), 0, 6);
 
-    assert_eq!(back[0], format!("  acme-api {}", "─".repeat(19)));
+    assert_eq!(back[0], format!("  acme-api {} ○ 3", "─".repeat(15)));
     assert_eq!(back[1], format!("▌ ○ one{}3m", " ".repeat(21)));
     assert_eq!(back[4], "▌");
     assert_eq!(back[5], format!("  ○ two{}3m", " ".repeat(21)));

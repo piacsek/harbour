@@ -5,7 +5,7 @@ use std::time::Duration;
 use crate::facts::{self, Colors, Kind};
 use crate::registry::Record;
 use crate::repo::Place;
-use crate::state::State;
+use crate::state::{self, Counts, State};
 use crate::text::{clean, columns, fit};
 use crate::transcript::Facts;
 use ratatui::style::{Color, Modifier, Style};
@@ -45,6 +45,7 @@ pub struct Card {
     age: Option<String>,
     repository: String,
     rows: usize,
+    stopped: bool,
     compact: bool,
 }
 
@@ -58,6 +59,7 @@ impl Card {
         facts: Option<&Facts>,
     ) -> Card {
         let state = State::of(ended.is_some(), record);
+        let stopped = matches!(ended, Some(Ended::Stopped(_)));
         let fact = |pick: fn(&Facts) -> Option<&String>| {
             facts
                 .and_then(pick)
@@ -119,6 +121,7 @@ impl Card {
             age: elapsed.map(age),
             repository: clean(&place.repository),
             rows: FULL,
+            stopped,
             compact: false,
         }
     }
@@ -152,7 +155,20 @@ impl Card {
         self
     }
 
-    fn header_line(&self, room: usize) -> Line<'static> {
+    fn header_line(&self, room: usize, counts: Counts) -> Line<'static> {
+        let tally = Line::from(state::tally(counts, " "));
+        let rule = room.saturating_sub(columns(&self.repository) + tally.width() + 2);
+        if !tally.spans.is_empty() && rule > 0 {
+            let mut spans = vec![
+                Span::styled(
+                    format!("{} {}", self.repository, "─".repeat(rule)),
+                    Modifier::DIM,
+                ),
+                Span::from(" "),
+            ];
+            spans.extend(tally.spans);
+            return Line::from(spans);
+        }
         let name = fit(&self.repository, room);
         let mut text = name.clone();
         if room > columns(&name) + 1 {
@@ -264,7 +280,7 @@ impl Sidebar {
                     buffer.set_line(
                         area.x + 2,
                         area.y + row,
-                        &card.header_line(width),
+                        &card.header_line(width, group_counts(&cards[index..])),
                         area.width.saturating_sub(2),
                     );
                 }
@@ -357,6 +373,17 @@ fn items(cards: &[Card]) -> Vec<Item> {
         top += shown.rows + usize::from(!shown.compact);
     }
     items
+}
+
+fn group_counts(cards: &[Card]) -> Counts {
+    let repository = cards.first().map(|card| &card.repository);
+    Counts::of(
+        cards
+            .iter()
+            .take_while(|card| Some(&card.repository) == repository)
+            .filter(|card| !card.stopped)
+            .map(|card| card.state),
+    )
 }
 
 pub fn needed(cards: &[Card], selected: usize) -> usize {
