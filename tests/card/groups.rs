@@ -264,7 +264,7 @@ fn a_heading_counts_only_its_own_groups_sessions() {
     let rows = drawn(&cards, 2, 30, 16);
 
     assert_eq!(rows[0], format!("  acme-api {} ● 1 ○ 1", "─".repeat(11)));
-    assert_eq!(rows[5], format!("  acme-web {} ○ 1", "─".repeat(15)));
+    assert_eq!(rows[6], format!("  acme-web {} ○ 1", "─".repeat(15)));
 }
 
 fn drawn(cards: &[Card], selected: usize, width: u16, height: u16) -> Vec<String> {

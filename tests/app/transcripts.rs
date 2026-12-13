@@ -35,6 +35,30 @@ fn the_selected_working_session_shows_no_second_line() {
 }
 
 #[test]
+fn an_unselected_working_session_shows_its_last_prompt_under_its_title() {
+    let claude = Claude::new();
+    claude.transcript(
+        ID,
+        r#"{"type":"ai-title","aiTitle":"Fix the flaky login test"}"#,
+    );
+    claude.transcript(
+        ID,
+        r#"{"type":"last-prompt","lastPrompt":"fix the login test"}"#,
+    );
+    let mut screen = claude.screen("busy", ID);
+    screen.press('n');
+    screen.wait_for("Fix the flaky login test");
+    screen.press('n');
+
+    let shown = screen.wait_for("fix the login test");
+
+    assert_eq!(
+        below(&shown, "Fix the flaky login test"),
+        "fix the login test"
+    );
+}
+
+#[test]
 fn a_blocked_session_shows_what_it_waits_for_not_its_last_tool_call() {
     let claude = Claude::new();
     claude.transcript(ID, r#"{"type":"ai-title","aiTitle":"Deploy acme-api"}"#);

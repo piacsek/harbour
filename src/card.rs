@@ -23,6 +23,7 @@ pub struct Card {
     state: State,
     title: String,
     doing: Option<(String, Style)>,
+    prompt: Option<String>,
     parts: Vec<(Kind, String)>,
     activity: Vec<(Kind, String)>,
     iconed: bool,
@@ -60,6 +61,8 @@ impl Card {
                 .map(|reason| (clean(reason), state.style())),
             _ => None,
         };
+        let prompt = fact(|facts| facts.prompt.as_ref())
+            .filter(|_| matches!(state, State::Working | State::Idle));
         let branch = facts
             .and_then(|facts| facts.branch.as_ref())
             .or(place.branch.as_ref());
@@ -95,6 +98,7 @@ impl Card {
             state,
             title: fact(|facts| facts.title.as_ref()).unwrap_or_else(|| clean(title)),
             doing,
+            prompt,
             parts,
             activity,
             iconed: false,
@@ -123,11 +127,13 @@ impl Card {
     }
 
     fn rows(&self, selected: bool) -> usize {
+        let prompted = usize::from(self.prompt.is_some());
         self.rows.unwrap_or(match self.state {
             _ if selected => FULL,
-            State::Working => 2,
+            State::Working => 2 + prompted,
             State::Blocked => 3,
-            State::Idle | State::Exited | State::Unknown => 1,
+            State::Idle => 1 + prompted,
+            State::Exited | State::Unknown => 1,
         })
     }
 
@@ -158,10 +164,7 @@ impl Card {
         let room = width.saturating_sub(INDENT.len());
         let first = self.first_line(width);
         let second = match &self.doing {
-            Some((text, style)) => Line::from(vec![
-                Span::from(INDENT),
-                Span::styled(fit(text, room), *style),
-            ]),
+            Some((text, style)) => indented(text, *style, room),
             None => Line::default(),
         };
         let mut third = vec![Span::from(INDENT)];
@@ -183,17 +186,15 @@ impl Card {
         ));
         let facts = Line::from(facts);
         let first = self.first_line(width);
-        if self.state != State::Blocked {
-            return [first, facts, Line::default(), Line::default()];
-        }
-        let waiting = match &self.doing {
-            Some((text, style)) => Line::from(vec![
-                Span::from(INDENT),
-                Span::styled(fit(text, room), *style),
-            ]),
-            None => Line::default(),
+        let under = match (&self.doing, &self.prompt) {
+            (Some((text, style)), _) if self.state == State::Blocked => {
+                indented(text, *style, room)
+            }
+            (_, Some(prompt)) => indented(prompt, Modifier::DIM.into(), room),
+            _ if self.state == State::Blocked => Line::default(),
+            _ => return [first, facts, Line::default(), Line::default()],
         };
-        [first, waiting, facts, Line::default()]
+        [first, under, facts, Line::default()]
     }
 
     fn first_line(&self, width: usize) -> Line<'static> {
@@ -386,6 +387,13 @@ fn digit(index: usize, count: usize) -> Option<usize> {
 
 pub fn needed(cards: &[Card], selected: usize) -> usize {
     cards.get(selected).map_or(FULL, |card| card.rows(true))
+}
+
+fn indented(text: &str, style: Style, room: usize) -> Line<'static> {
+    Line::from(vec![
+        Span::from(INDENT),
+        Span::styled(fit(text, room), style),
+    ])
 }
 
 pub fn exited(note: &str) -> (String, Style) {
