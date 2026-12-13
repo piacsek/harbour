@@ -8,7 +8,7 @@ use harbour::app::App;
 use harbour::editor::Program;
 use harbour::icons;
 use harbour::picker::Picker;
-use harbour::state::{Counts, sidebar_title as named};
+use harbour::state::{Counts, sidebar_title as named, tally};
 use harbour::summary::Summary;
 use ratatui::buffer::Cell;
 use ratatui::style::{Color, Modifier};
@@ -134,6 +134,31 @@ fn the_dot_follows_a_change_of_status() {
     });
     assert_eq!(dot.symbol(), "○");
     assert!(dot.modifier.contains(Modifier::DIM));
+}
+
+#[test]
+fn a_headings_counts_follow_a_change_of_status() {
+    let registry = tempfile::tempdir().unwrap();
+    let mut screen = watching(registry.path(), registered(registry.path(), "busy"));
+    screen.press('n');
+    screen.wait_for(&format!("● {} 1", directory()));
+    let working = counted(Counts {
+        working: 1,
+        ..Counts::default()
+    });
+    let before = screen.wait_until("the working count", |shown| {
+        heading(shown).ends_with(&working)
+    });
+    assert!(heading(&before).ends_with(&working), "{before}");
+
+    std::fs::write(only_file(registry.path()), r#"{"status":"idle"}"#).unwrap();
+
+    let idle = counted(Counts {
+        idle: 1,
+        ..Counts::default()
+    });
+    let shown = screen.wait_until("the idle count", |shown| heading(shown).ends_with(&idle));
+    assert!(heading(&shown).ends_with(&idle), "{shown}");
 }
 
 #[test]
@@ -608,4 +633,22 @@ fn titled(counts: Counts, room: usize) -> String {
         .iter()
         .map(|span| span.content.as_ref())
         .collect()
+}
+
+fn counted(counts: Counts) -> String {
+    tally(counts, " ")
+        .iter()
+        .map(|span| span.content.as_ref())
+        .collect()
+}
+
+fn heading(shown: &str) -> String {
+    let lines: Vec<&str> = shown.lines().collect();
+    let card = format!("{} 1", directory());
+    lines
+        .iter()
+        .position(|line| line.contains(&card))
+        .and_then(|at| at.checked_sub(1))
+        .map(|above| crate::inside(lines[above]).trim_end().to_string())
+        .unwrap_or_default()
 }

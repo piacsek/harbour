@@ -17,7 +17,7 @@ fn cards_of_unequal_heights_land_one_below_another_and_the_selected_one_scrolls_
 
     let first = scrolled(&mut sidebar, &cards, 0);
 
-    assert_eq!(first[0], format!("  acme-api {}", "─".repeat(19)));
+    assert_eq!(first[0], format!("  acme-api {} ○ 4", "─".repeat(15)));
     assert_eq!(first[1], format!("▌ ○ one{}3m", " ".repeat(21)));
     assert_eq!(first[2], "▌");
     assert_eq!(first[3], "");

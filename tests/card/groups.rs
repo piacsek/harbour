@@ -9,13 +9,13 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
 
-use crate::{idle, row};
+use crate::{blocked, exited, idle, row, working};
 
 #[test]
 fn a_group_draws_its_repository_and_a_rule_above_its_first_card() {
     let rows = drawn(&[idle(), idle()], 1, 30, 11);
 
-    assert_eq!(rows[0], format!("  acme-api {}", "─".repeat(19)));
+    assert!(rows[0].starts_with("  acme-api ─"));
     assert_eq!(rows[1], "  ○ acme-api 1              3m");
 }
 
@@ -23,7 +23,7 @@ fn a_group_draws_its_repository_and_a_rule_above_its_first_card() {
 fn a_card_alone_in_its_repository_draws_its_repository_and_a_rule_above_it() {
     let rows = drawn(&[idle()], 0, 30, 6);
 
-    assert_eq!(rows[0], format!("  acme-api {}", "─".repeat(19)));
+    assert_eq!(rows[0], format!("  acme-api {} ○ 1", "─".repeat(15)));
     assert_eq!(rows[1], "▌ ○ acme-api 1              3m");
 }
 
@@ -49,7 +49,7 @@ fn a_lone_card_after_a_group_gets_its_own_heading_after_the_blank_line() {
     let rows = drawn(&cards, 2, 30, 16);
 
     assert_eq!(rows[10], "");
-    assert_eq!(rows[11], format!("  acme-web {}", "─".repeat(19)));
+    assert!(rows[11].starts_with("  acme-web ─"));
     assert_eq!(rows[12], "▌ ○ acme-web 1              3m");
 }
 
@@ -67,7 +67,7 @@ fn the_header_is_never_drawn_as_selected() {
 
     assert_eq!(
         row(&buffer, 0, 30),
-        format!("  acme-api {}", "─".repeat(19))
+        format!("  acme-api {} ○ 2", "─".repeat(15))
     );
     assert!(!buffer[(2, 0)].modifier.contains(Modifier::BOLD));
 }
@@ -148,7 +148,7 @@ fn scrolling_up_to_a_groups_first_card_shows_its_header() {
 
     let rows = scrolled(&mut sidebar, &cards, 1, 5);
 
-    assert_eq!(rows[0], format!("  acme-api {}", "─".repeat(19)));
+    assert_eq!(rows[0], format!("  acme-api {} ○ 2", "─".repeat(15)));
     assert_eq!(rows[1], "▌ ○ acme-api 1              3m");
 }
 
@@ -160,7 +160,7 @@ fn scrolling_down_to_a_groups_first_card_shows_its_header() {
 
     let rows = scrolled(&mut sidebar, &cards, 1, 5);
 
-    assert_eq!(rows[0], format!("  acme-api {}", "─".repeat(19)));
+    assert_eq!(rows[0], format!("  acme-api {} ○ 2", "─".repeat(15)));
     assert_eq!(rows[1], "▌ ○ acme-api 1              3m");
 }
 
@@ -182,6 +182,83 @@ fn a_header_with_no_room_for_its_first_card_below_it_is_not_drawn() {
     let rows = drawn(&cards, 0, 30, 7);
 
     assert_eq!(rows[6], "");
+}
+
+#[test]
+fn a_heading_ends_with_its_groups_count_at_the_edge_when_its_sessions_share_one_state() {
+    let rows = drawn(&[idle(), idle()], 1, 30, 11);
+
+    assert_eq!(rows[0], format!("  acme-api {} ○ 2", "─".repeat(15)));
+}
+
+#[test]
+fn a_heading_counts_each_state_above_zero_in_the_top_borders_order() {
+    let cards = [unknown(), idle(), blocked(), working("fix it")];
+
+    let rows = drawn(&cards, 0, 30, 6);
+
+    assert_eq!(
+        rows[0],
+        format!("  acme-api {} ● 1 ◉ 1 ○ 1 · 1", "─".repeat(3))
+    );
+}
+
+#[test]
+fn a_heading_counts_an_exited_session_as_idle() {
+    let rows = drawn(&[exited(), idle()], 1, 30, 11);
+
+    assert_eq!(rows[0], format!("  acme-api {} ○ 2", "─".repeat(15)));
+}
+
+#[test]
+fn a_heading_keeps_its_counts_with_one_column_of_rule_before_them() {
+    let rows = drawn(&[idle(), idle()], 1, 16, 11);
+
+    assert_eq!(rows[0], "  acme-api ─ ○ 2");
+}
+
+#[test]
+fn a_heading_with_no_room_for_a_column_of_rule_before_its_counts_drops_the_counts_first() {
+    let rows = drawn(&[idle(), idle()], 1, 15, 11);
+
+    assert_eq!(rows[0], "  acme-api ────");
+}
+
+#[test]
+fn a_cjk_heading_counts_its_rule_in_columns_before_the_counts() {
+    let cards = [named("東京リポ"), named("東京リポ")];
+
+    let rows = drawn(&cards, 1, 30, 11);
+
+    assert_eq!(rows[0], format!("  東京リポ {} ○ 2", "─".repeat(15)));
+}
+
+#[test]
+fn a_heading_counts_its_groups_cards_scrolled_out_of_view() {
+    let rows = drawn(&[idle(), working("fix it")], 0, 30, 5);
+
+    assert_eq!(rows[0], format!("  acme-api {} ● 1 ○ 1", "─".repeat(11)));
+}
+
+#[test]
+fn a_headings_dots_keep_their_states_colours_undimmed() {
+    let buffer = buffer(&[blocked(), working("fix it")], 0, 30, 11);
+
+    assert_eq!(buffer[(23, 0)].symbol(), "●");
+    assert_eq!(buffer[(23, 0)].fg, Color::Yellow);
+    assert!(!buffer[(23, 0)].modifier.contains(Modifier::DIM));
+    assert_eq!(buffer[(27, 0)].symbol(), "◉");
+    assert_eq!(buffer[(27, 0)].fg, Color::Red);
+}
+
+#[test]
+fn a_heading_counts_only_its_own_groups_sessions() {
+    let cards = [working("fix it"), idle(), other()];
+
+    let rows = drawn(&cards, 2, 30, 16);
+
+    assert_eq!(rows[0], format!("  acme-api {} ● 1 ○ 1", "─".repeat(11)));
+    assert_eq!(rows[11], format!("  acme-web {} ○ 1", "─".repeat(15)));
 }
 
 fn drawn(cards: &[Card], selected: usize, width: u16, height: u16) -> Vec<String> {
@@ -255,5 +332,19 @@ fn placed(name: &str, place: &Place, facts: &Facts) -> Card {
         place,
         Some(Duration::from_secs(180)),
         Some(facts),
+    )
+}
+
+fn unknown() -> Card {
+    Card::new(
+        "acme-api 1",
+        None,
+        None,
+        &Place {
+            repository: "acme-api".to_string(),
+            branch: None,
+        },
+        Some(Duration::from_secs(180)),
+        None,
     )
 }
