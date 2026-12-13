@@ -84,7 +84,7 @@ never changes shape, shown as a reverse-video chip only while the agent row has 
   `unicode-width`), added by the owner during the build; without it the title is unchanged.
 - Review round 1: one must, fixed in one commit: on a screen about 27 to 35 columns wide the
   label column pushed the chosen agent past the right edge, so Enter could start an agent the
-  window did not show; the labels now go first, then the unchosen agents.
+  window did not show; the labels now go first, then the unchosen agents. Round 2 was clean.
 - `docs/new-session.png` rerendered; `docs/details.png` does not show the window and is
   unchanged.
 
