@@ -30,6 +30,16 @@ fn with_both_agents_n_opens_the_window_naming_both() {
 }
 
 #[test]
+fn with_nerd_fonts_the_window_title_has_its_glyph() {
+    let mut screen = Screen::of(both().with_nerd_font());
+
+    screen.press('n');
+
+    let shown = screen.wait_for(new_session::title(true));
+    assert!(!shown.contains(new_session::TITLE), "{shown}");
+}
+
+#[test]
 fn with_no_card_the_window_asks_for_a_directory_and_enter_does_nothing() {
     let mut screen = Screen::of(both());
     screen.press('n');
@@ -89,10 +99,7 @@ fn j_then_l_chooses_codex_and_enter_starts_it() {
     let chosen = screen.wait_for("h l");
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
-    assert!(
-        line_with(&chosen, "h l").contains("│ >_ codex │"),
-        "{chosen}"
-    );
+    assert!(line_with(&chosen, "h l").contains("● >_ codex"), "{chosen}");
     let shown = screen.wait_for("acme codex ready");
     assert!(shown.contains("acme codex ready"), "{shown}");
 }
@@ -108,10 +115,10 @@ fn h_stops_at_the_first_agent_and_l_at_the_last() {
     let first = screen.wait_for("h l");
     screen.key(KeyCode::Right, KeyModifiers::NONE);
     screen.key(KeyCode::Right, KeyModifiers::NONE);
-    let last = screen.wait_for("│ >_ codex │");
+    let last = screen.wait_for("● >_ codex");
 
-    assert!(line_with(&first, "h l").contains("│ ✻ claude │"), "{first}");
-    assert!(line_with(&last, "h l").contains("│ >_ codex │"), "{last}");
+    assert!(line_with(&first, "h l").contains("● ✻ claude"), "{first}");
+    assert!(line_with(&last, "h l").contains("● >_ codex"), "{last}");
 }
 
 #[test]
@@ -164,7 +171,7 @@ fn esc_in_the_picker_comes_back_to_the_window_unchanged() {
     screen.press('j');
     screen.press('l');
     screen.press('k');
-    screen.wait_for("❯ ▸ l pick a directory");
+    screen.wait_for("▌ directory   ▸ l pick a directory");
 
     screen.press('l');
     screen.wait_for("acme picker");
@@ -172,10 +179,13 @@ fn esc_in_the_picker_comes_back_to_the_window_unchanged() {
 
     let shown = screen.wait_for(new_session::TITLE);
     assert!(
-        line_with(&shown, ">_ codex").contains("│ >_ codex │"),
+        line_with(&shown, ">_ codex").contains("● >_ codex"),
         "{shown}"
     );
-    assert!(shown.contains("❯ ▸ l pick a directory"), "{shown}");
+    assert!(
+        shown.contains("▌ directory   ▸ l pick a directory"),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -190,7 +200,7 @@ fn a_picked_directory_starts_the_chosen_agent_there_at_once() {
     screen.press('j');
     screen.press('l');
     screen.press('k');
-    screen.wait_for("❯ ▸ l pick a directory");
+    screen.wait_for("▌ directory   ▸ l pick a directory");
 
     screen.press('l');
 
@@ -249,7 +259,7 @@ fn the_window_starts_on_the_agent_last_started_with() {
 
     let shown = screen.wait_for(new_session::TITLE);
     assert!(
-        line_with(&shown, ">_ codex").contains("│ >_ codex │"),
+        line_with(&shown, ">_ codex").contains("● >_ codex"),
         "{shown}"
     );
 }
@@ -264,7 +274,7 @@ fn a_garbled_last_agent_means_claude_code() {
 
     let shown = screen.wait_for(new_session::TITLE);
     assert!(
-        line_with(&shown, "✻ claude").contains("│ ✻ claude │"),
+        line_with(&shown, "✻ claude").contains("● ✻ claude"),
         "{shown}"
     );
 }
@@ -278,7 +288,7 @@ fn starting_with_codex_writes_it_as_the_last_agent() {
     screen.wait_for(new_session::TITLE);
     screen.press('j');
     screen.press('l');
-    screen.wait_for("│ >_ codex │");
+    screen.wait_for("● >_ codex");
 
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
