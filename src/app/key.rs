@@ -312,6 +312,9 @@ pub(super) fn beside(session: &Session, key: KeyEvent) -> Vec<u8> {
 }
 
 pub(super) fn to_agent(session: &Session, key: KeyEvent) -> Vec<u8> {
+    if is_ctrl(key, '/') || is_ctrl(key, 'j') {
+        return keys::encode(key, session.application_cursor());
+    }
     keys::encode_as(
         control_as_named(key),
         session.application_cursor(),

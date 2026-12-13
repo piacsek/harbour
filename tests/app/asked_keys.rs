@@ -9,6 +9,7 @@ const XTERM: &str = "\\033[>4;2m";
 const KITTY: &str = "\\033[>1u";
 const XTERM_ONE: &str = "\\033[>4;1m";
 const CLAUDE_CODE: &str = "\\033[<u\\033[>5u\\033[>4;2m";
+const PUSHED: &str = "\\033[>5u";
 const CODEX: &str = "\\033[>4;0m\\033[>5u";
 
 #[test]
@@ -109,6 +110,27 @@ fn ctrl_escape_reaches_claude_code_that_asked_for_nothing_as_escape() {
 
     let shown = screen.wait_for("acme agent read:");
     assert!(shown.contains("acme agent read: 1b 7a"), "{shown}");
+}
+
+#[test]
+fn the_prefix_then_p_reaches_claude_code_that_pushed_its_kitty_flags_as_its_undo_byte() {
+    let mut screen = focused(PUSHED, 1);
+
+    screen.key(KeyCode::Char('/'), KeyModifiers::CONTROL);
+    screen.press('p');
+
+    let shown = screen.wait_for("acme agent read:");
+    assert!(shown.contains("acme agent read: 1f"), "{shown}");
+}
+
+#[test]
+fn ctrl_j_reaches_claude_code_that_pushed_its_kitty_flags_as_a_line_feed() {
+    let mut screen = focused(PUSHED, 1);
+
+    screen.key(KeyCode::Char('j'), KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for("acme agent read:");
+    assert!(shown.contains("acme agent read: 0a"), "{shown}");
 }
 
 #[test]
