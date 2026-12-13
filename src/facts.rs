@@ -70,6 +70,16 @@ pub fn fitted(
     cut(&segments, &whole, &shown)
 }
 
+pub fn joined(
+    first: &[(Kind, String)],
+    second: &[(Kind, String)],
+    iconed: bool,
+    colors: &Colors,
+    room: usize,
+) -> Vec<Span<'static>> {
+    fitted(&[first, second].concat(), iconed, colors, room)
+}
+
 fn segments(parts: &[(Kind, String)], iconed: bool, colors: &Colors) -> Vec<(String, Style)> {
     let mut segments = Vec::new();
     for (kind, text) in parts {

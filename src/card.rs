@@ -30,6 +30,7 @@ pub struct Card {
     age: Option<String>,
     repository: String,
     rows: usize,
+    compact: bool,
 }
 
 impl Card {
@@ -103,6 +104,7 @@ impl Card {
             age: elapsed.map(age),
             repository: clean(&place.repository),
             rows: FULL,
+            compact: false,
         }
     }
 
@@ -120,6 +122,18 @@ impl Card {
 
     pub fn with_rows(mut self, rows: usize) -> Card {
         self.rows = rows;
+        self
+    }
+
+    pub fn compact(mut self, selected: bool) -> Card {
+        self.compact = true;
+        if !selected {
+            self.rows = match self.state {
+                State::Working => 2,
+                State::Blocked => 3,
+                State::Idle | State::Exited | State::Unknown => 1,
+            };
+        }
         self
     }
 
@@ -148,6 +162,31 @@ impl Card {
         let mut fourth = vec![Span::from(INDENT)];
         fourth.extend(facts::fitted(&self.activity, self.iconed, colors, room));
         [first, second, Line::from(third), Line::from(fourth)]
+    }
+
+    fn compact_lines(&self, width: usize, colors: &Colors) -> [Line<'static>; FULL] {
+        let room = width.saturating_sub(INDENT.len());
+        let mut facts = vec![Span::from(INDENT)];
+        facts.extend(facts::joined(
+            &self.parts,
+            &self.activity,
+            self.iconed,
+            colors,
+            room,
+        ));
+        let facts = Line::from(facts);
+        let first = self.first_line(width);
+        if self.state != State::Blocked {
+            return [first, facts, Line::default(), Line::default()];
+        }
+        let waiting = match &self.doing {
+            Some((text, style)) => Line::from(vec![
+                Span::from(INDENT),
+                Span::styled(fit(text, room), *style),
+            ]),
+            None => Line::default(),
+        };
+        [first, waiting, facts, Line::default()]
     }
 
     fn first_line(&self, width: usize) -> Line<'static> {
@@ -217,7 +256,11 @@ impl Sidebar {
                 continue;
             }
             let chosen = index == selected;
-            let lines = card.lines(width, chosen, &self.colors);
+            let lines = if card.compact && !chosen {
+                card.compact_lines(width, &self.colors)
+            } else {
+                card.lines(width, chosen, &self.colors)
+            };
             for (line_index, line) in lines.iter().take(card.rows).enumerate() {
                 let Some(row) = u16::try_from(top + line_index)
                     .ok()
@@ -278,6 +321,9 @@ fn items(cards: &[Card]) -> Vec<Item> {
         let heads = card
             .checked_sub(1)
             .is_none_or(|above| cards[above].repository != shown.repository);
+        if heads && card > 0 && shown.compact {
+            top += 1;
+        }
         if heads {
             items.push(Item {
                 top,
@@ -293,7 +339,7 @@ fn items(cards: &[Card]) -> Vec<Item> {
             card,
             header: false,
         });
-        top += shown.rows + 1;
+        top += shown.rows + usize::from(!shown.compact);
     }
     items
 }
