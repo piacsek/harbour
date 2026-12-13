@@ -33,7 +33,8 @@ sessions' counts by state, in the form the sidebar's top border already uses for
   sidebar's last column, like the time on line 1.
 - Counts show only with at least one column of rule before them; otherwise the heading is
   today's (the counts go first, then the rule, the name is cut last).
-- A group's counts cover every card of its run, whether scrolled into view or not.
+- A group's counts cover every card of its run, whether scrolled into view or not, except a
+  stopped one, which the top border leaves out too.
 
 ## States
 
@@ -42,7 +43,8 @@ sessions' counts by state, in the form the sidebar's top border already uses for
 | Two idle cards, 30 columns | `acme-api ─────────────── ○ 2` |
 | One card of each state | `acme-api ─── ● 1 ◉ 1 ○ 1 · 1`, in the top border's order |
 | A group whose cards share one state | that state's count alone |
-| An exited or stopped card | counted under `○`, as in the top border |
+| An exited card | counted under `○`, as in the top border |
+| A stopped card (remembered, not running) | left out, as in the top border; a group of only stopped cards shows no counts |
 | Room for the name and the counts but no column of rule | today's heading, no counts |
 | Narrowest sidebar (13 columns), a short name | `acme-api ──`, no counts |
 | Narrowest sidebar, a long name | the name cut with `…`, no rule, no counts |
@@ -91,7 +93,8 @@ issue or is declined and that no rule changes.
 
 ### What shipped
 
-- Each repository heading ends with its run's counts by state, the last count at the sidebar's
+- Each repository heading ends with its run's counts by state, stopped cards left out as the
+  top border leaves them out, the last count at the sidebar's
   last column; with less room than a column of rule before them the heading is phase 79's.
   `state::tally` draws the counts and the top border's titles build on it; `Counts::of` folds
   states, and `state::counts` builds on it.
@@ -103,6 +106,13 @@ issue or is declined and that no rule changes.
   both restored.
 - Every sidebar screenshot under `docs/` rerendered; `docs/details.png` shows `● 1 ◉ 1`, `○ 2`
   and `· 1` on the demo's headings. `kind: feat` fragment.
+- Review round 1: one should, fixed in one commit: a stopped card counted under `○` on its
+  heading while the top border and `harbour status` leave stopped sessions out, so three
+  remembered sessions after a restart read `○ 3` on the heading and nothing in the title. A card
+  now knows it is stopped and `group_counts` skips it;
+  `a_heading_leaves_its_stopped_sessions_out_of_its_counts_as_the_title_does` and
+  `a_heading_of_only_stopped_sessions_shows_no_counts` failed first (`○ 3` for `○ 1`, `○ 2` for
+  no counts).
 
 ## Hurdles
 

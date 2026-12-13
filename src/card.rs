@@ -30,6 +30,7 @@ pub struct Card {
     age: Option<String>,
     repository: String,
     rows: usize,
+    stopped: bool,
 }
 
 impl Card {
@@ -42,6 +43,7 @@ impl Card {
         facts: Option<&Facts>,
     ) -> Card {
         let state = State::of(ended.is_some(), record);
+        let stopped = matches!(ended, Some(Ended::Stopped(_)));
         let fact = |pick: fn(&Facts) -> Option<&String>| {
             facts
                 .and_then(pick)
@@ -103,6 +105,7 @@ impl Card {
             age: elapsed.map(age),
             repository: clean(&place.repository),
             rows: FULL,
+            stopped,
         }
     }
 
@@ -317,6 +320,7 @@ fn group_counts(cards: &[Card]) -> Counts {
         cards
             .iter()
             .take_while(|card| Some(&card.repository) == repository)
+            .filter(|card| !card.stopped)
             .map(|card| card.state),
     )
 }

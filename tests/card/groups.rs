@@ -9,7 +9,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
 
-use crate::{blocked, exited, idle, row, working};
+use crate::{blocked, exited, idle, row, stopped, working};
 
 #[test]
 fn a_group_draws_its_repository_and_a_rule_above_its_first_card() {
@@ -208,6 +208,20 @@ fn a_heading_counts_an_exited_session_as_idle() {
     let rows = drawn(&[exited(), idle()], 1, 30, 11);
 
     assert_eq!(rows[0], format!("  acme-api {} ○ 2", "─".repeat(15)));
+}
+
+#[test]
+fn a_heading_leaves_its_stopped_sessions_out_of_its_counts_as_the_title_does() {
+    let rows = drawn(&[idle(), stopped(), stopped()], 0, 30, 6);
+
+    assert_eq!(rows[0], format!("  acme-api {} ○ 1", "─".repeat(15)));
+}
+
+#[test]
+fn a_heading_of_only_stopped_sessions_shows_no_counts() {
+    let rows = drawn(&[stopped(), stopped()], 0, 30, 6);
+
+    assert_eq!(rows[0], format!("  acme-api {}", "─".repeat(19)));
 }
 
 #[test]
