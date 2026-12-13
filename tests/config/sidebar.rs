@@ -1,69 +1,54 @@
-use std::path::Path;
-
-use harbour::card::Layout;
-use harbour::config::Source;
-
 use crate::{read_at, write_config};
 
-const SIDEBAR: &str = "expected \"cards\" or \"compact\"";
+const IGNORED: &str =
+    "\nsidebar: ignored (the file's sidebar line); the compact sidebar is the only one\n";
 
 #[test]
-fn the_sidebar_draws_full_cards_by_default() {
-    let home = tempfile::tempdir().unwrap();
-
-    let config = read_at(home.path(), None).unwrap();
-
-    assert_eq!(config.sidebar().value, Layout::Cards);
-    assert_eq!(config.sidebar().source, Source::Default);
-}
-
-#[test]
-fn the_file_makes_the_sidebar_compact() {
+fn an_old_compact_sidebar_line_still_loads() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "sidebar = \"compact\"\n");
 
-    let config = read_at(home.path(), None).unwrap();
+    let config = read_at(home.path(), None);
 
-    assert_eq!(config.sidebar().value, Layout::Compact);
-    assert_eq!(config.sidebar().source, Source::File);
+    assert!(config.is_ok());
 }
 
 #[test]
-fn the_file_can_name_full_cards() {
+fn an_old_cards_sidebar_line_still_loads() {
     let home = tempfile::tempdir().unwrap();
     write_config(home.path(), "sidebar = \"cards\"\n");
 
-    let config = read_at(home.path(), None).unwrap();
+    let config = read_at(home.path(), None);
 
-    assert_eq!(config.sidebar().value, Layout::Cards);
-    assert_eq!(config.sidebar().source, Source::File);
+    assert!(config.is_ok());
 }
 
 #[test]
-fn a_sidebar_harbour_does_not_know_is_refused() {
+fn a_sidebar_line_of_any_type_is_ignored() {
     let home = tempfile::tempdir().unwrap();
-    let path = write_config(home.path(), "hints = true\nsidebar = \"Compact\"\n");
+    write_config(home.path(), "sidebar = true\n");
 
-    assert_eq!(
-        refusal(home.path()),
-        format!("{}:2: sidebar: {SIDEBAR}", path.display())
-    );
+    let config = read_at(home.path(), None);
+
+    assert!(config.is_ok());
 }
 
 #[test]
-fn a_sidebar_given_as_a_boolean_is_refused() {
+fn harbour_config_says_a_sidebar_line_is_ignored() {
     let home = tempfile::tempdir().unwrap();
-    let path = write_config(home.path(), "sidebar = true\n");
+    write_config(home.path(), "sidebar = \"compact\"\n");
 
-    assert_eq!(
-        refusal(home.path()),
-        format!("{}:1: sidebar: {SIDEBAR}", path.display())
-    );
+    let report = read_at(home.path(), None).unwrap().report();
+
+    assert!(report.contains(IGNORED), "{report}");
 }
 
-fn refusal(home: &Path) -> String {
-    match read_at(home, None) {
-        Ok(_) => "read without a refusal".to_string(),
-        Err(refusal) => refusal.to_string(),
-    }
+#[test]
+fn harbour_config_names_no_sidebar_setting_without_the_line() {
+    let home = tempfile::tempdir().unwrap();
+
+    let report = read_at(home.path(), None).unwrap().report();
+
+    assert!(!report.contains("\nsidebar "), "{report}");
+    assert!(!report.contains("\nsidebar:"), "{report}");
 }

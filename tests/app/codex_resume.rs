@@ -58,7 +58,6 @@ fn claude_codes_and_codexs_remembered_sessions_come_back_in_their_saved_order() 
         in_order(&shown, &["acme claude conversation", TITLE]),
         "{shown}"
     );
-    assert_eq!(below(&shown, TITLE), "stopped");
     assert_eq!(below(&shown, "acme claude conversation"), "stopped");
 }
 

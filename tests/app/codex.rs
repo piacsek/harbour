@@ -188,8 +188,9 @@ fn a_card_left_alone_by_a_tidied_card_keeps_its_own_rollout() {
     screen.press('k');
     fs::write(&go, "").unwrap();
 
-    screen.wait_for("exited");
-    screen.wait_until("the exited card tidied", |shown| !shown.contains("exited"));
+    screen.wait_until("the exited card tidied", |shown| {
+        !shown.contains("acme later card")
+    });
 
     let shown = settled(&mut screen, |shown| shown.contains("acme later card"));
     assert!(shown.contains("acme earlier card"), "{shown}");

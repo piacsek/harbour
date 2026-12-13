@@ -82,7 +82,7 @@ fn the_selected_session_has_a_cyan_bar_on_its_left_edge() {
 
     assert_eq!(screen.cell(1, 2).symbol(), "▌");
     assert_eq!(screen.cell(1, 2).fg, Color::Cyan);
-    assert_eq!(screen.cell(1, 6).symbol(), " ");
+    assert_ne!(screen.cell(1, 6).symbol(), "▌");
 }
 
 #[test]

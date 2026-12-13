@@ -14,21 +14,6 @@ use ratatui::text::{Line, Span};
 const FULL: usize = 4;
 const INDENT: &str = "  ";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Layout {
-    Cards,
-    Compact,
-}
-
-impl Layout {
-    pub fn name(self) -> &'static str {
-        match self {
-            Layout::Cards => "cards",
-            Layout::Compact => "compact",
-        }
-    }
-}
-
 pub enum Ended {
     Exited(String),
     Stopped(&'static str),
@@ -38,15 +23,13 @@ pub struct Card {
     state: State,
     title: String,
     doing: Option<(String, Style)>,
-    moves: bool,
     parts: Vec<(Kind, String)>,
     activity: Vec<(Kind, String)>,
     iconed: bool,
     age: Option<String>,
     repository: String,
-    rows: usize,
+    rows: Option<usize>,
     stopped: bool,
-    compact: bool,
 }
 
 impl Card {
@@ -75,8 +58,6 @@ impl Card {
             (None, State::Blocked) => record
                 .and_then(|record| record.waiting_for.as_deref())
                 .map(|reason| (clean(reason), state.style())),
-            (None, State::Working | State::Idle) => fact(|facts| facts.prompt.as_ref())
-                .map(|prompt| (prompt, Style::default().add_modifier(Modifier::DIM))),
             _ => None,
         };
         let branch = facts
@@ -114,15 +95,13 @@ impl Card {
             state,
             title: fact(|facts| facts.title.as_ref()).unwrap_or_else(|| clean(title)),
             doing,
-            moves: matches!(state, State::Working | State::Idle),
             parts,
             activity,
             iconed: false,
             age: elapsed.map(age),
             repository: clean(&place.repository),
-            rows: FULL,
+            rows: None,
             stopped,
-            compact: false,
         }
     }
 
@@ -139,20 +118,17 @@ impl Card {
     }
 
     pub fn with_rows(mut self, rows: usize) -> Card {
-        self.rows = rows;
+        self.rows = Some(rows);
         self
     }
 
-    pub fn compact(mut self, selected: bool) -> Card {
-        self.compact = true;
-        if !selected {
-            self.rows = match self.state {
-                State::Working => 2,
-                State::Blocked => 3,
-                State::Idle | State::Exited | State::Unknown => 1,
-            };
-        }
-        self
+    fn rows(&self, selected: bool) -> usize {
+        self.rows.unwrap_or(match self.state {
+            _ if selected => FULL,
+            State::Working => 2,
+            State::Blocked => 3,
+            State::Idle | State::Exited | State::Unknown => 1,
+        })
     }
 
     fn header_line(&self, room: usize, counts: Counts) -> Line<'static> {
@@ -178,10 +154,10 @@ impl Card {
         Line::styled(text, Modifier::DIM)
     }
 
-    fn lines(&self, width: usize, selected: bool, colors: &Colors) -> [Line<'static>; FULL] {
+    fn selected_lines(&self, width: usize, colors: &Colors) -> [Line<'static>; FULL] {
         let room = width.saturating_sub(INDENT.len());
         let first = self.first_line(width);
-        let second = match self.doing.as_ref().filter(|_| !(selected && self.moves)) {
+        let second = match &self.doing {
             Some((text, style)) => Line::from(vec![
                 Span::from(INDENT),
                 Span::styled(fit(text, room), *style),
@@ -195,7 +171,7 @@ impl Card {
         [first, second, Line::from(third), Line::from(fourth)]
     }
 
-    fn compact_lines(&self, width: usize, colors: &Colors) -> [Line<'static>; FULL] {
+    fn lines(&self, width: usize, colors: &Colors) -> [Line<'static>; FULL] {
         let room = width.saturating_sub(INDENT.len());
         let mut facts = vec![Span::from(INDENT)];
         facts.extend(facts::joined(
@@ -264,7 +240,7 @@ impl Sidebar {
             return;
         }
         let height = usize::from(area.height);
-        let items = items(cards);
+        let items = items(cards, selected);
         self.scroll(&items, selected, height);
         let width = usize::from(area.width.saturating_sub(2));
         let first = items.get(self.offset).map_or(0, |item| item.top);
@@ -297,12 +273,12 @@ impl Sidebar {
                     Style::default().add_modifier(Modifier::DIM),
                 );
             }
-            let lines = if card.compact && !chosen {
-                card.compact_lines(width, &self.colors)
+            let lines = if chosen {
+                card.selected_lines(width, &self.colors)
             } else {
-                card.lines(width, chosen, &self.colors)
+                card.lines(width, &self.colors)
             };
-            for (line_index, line) in lines.iter().take(card.rows).enumerate() {
+            for (line_index, line) in lines.iter().take(item.rows).enumerate() {
                 let Some(row) = u16::try_from(top + line_index)
                     .ok()
                     .filter(|row| *row < area.height)
@@ -355,14 +331,14 @@ struct Item {
     header: bool,
 }
 
-fn items(cards: &[Card]) -> Vec<Item> {
+fn items(cards: &[Card], selected: usize) -> Vec<Item> {
     let mut items = Vec::new();
     let mut top = 0;
     for (card, shown) in cards.iter().enumerate() {
         let heads = card
             .checked_sub(1)
             .is_none_or(|above| cards[above].repository != shown.repository);
-        if heads && card > 0 && shown.compact {
+        if heads && card > 0 {
             top += 1;
         }
         if heads {
@@ -374,13 +350,14 @@ fn items(cards: &[Card]) -> Vec<Item> {
             });
             top += 1;
         }
+        let rows = shown.rows(card == selected);
         items.push(Item {
             top,
-            rows: shown.rows,
+            rows,
             card,
             header: false,
         });
-        top += shown.rows + usize::from(!shown.compact);
+        top += rows;
     }
     items
 }
@@ -408,7 +385,7 @@ fn digit(index: usize, count: usize) -> Option<usize> {
 }
 
 pub fn needed(cards: &[Card], selected: usize) -> usize {
-    cards.get(selected).map_or(FULL, |card| card.rows)
+    cards.get(selected).map_or(FULL, |card| card.rows(true))
 }
 
 pub fn exited(note: &str) -> (String, Style) {

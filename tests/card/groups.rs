@@ -35,22 +35,14 @@ fn a_card_alone_in_its_repository_drops_the_repository_from_its_third_line() {
 }
 
 #[test]
-fn the_cards_of_a_group_keep_a_blank_line_between_them() {
-    let rows = drawn(&[idle(), idle()], 1, 30, 11);
-
-    assert_eq!(rows[5], "");
-    assert_eq!(rows[6], "▌ ○ acme-api 1              3m");
-}
-
-#[test]
 fn a_lone_card_after_a_group_gets_its_own_heading_after_the_blank_line() {
     let cards = [idle(), idle(), other()];
 
     let rows = drawn(&cards, 2, 30, 16);
 
-    assert_eq!(rows[10], "");
-    assert!(rows[11].starts_with("  acme-web ─"));
-    assert_eq!(rows[12], "▌ ○ acme-web 1              3m");
+    assert_eq!(rows[3], "");
+    assert!(rows[4].starts_with("  acme-web ─"));
+    assert_eq!(rows[5], "▌ ○ acme-web 1              3m");
 }
 
 #[test]
@@ -76,25 +68,25 @@ fn the_header_is_never_drawn_as_selected() {
 fn a_card_in_a_group_drops_the_repository_from_its_third_line() {
     let cards = [branched("fix-login"), idle()];
 
-    let rows = drawn(&cards, 1, 30, 11);
+    let rows = drawn(&cards, 0, 30, 11);
 
-    assert_eq!(rows[3], "    fix-login");
+    assert_eq!(rows[3], "▌   fix-login");
 }
 
 #[test]
 fn a_card_in_a_group_with_no_branch_has_an_empty_third_line() {
-    let rows = drawn(&[idle(), idle()], 0, 30, 11);
+    let rows = drawn(&[idle(), idle()], 1, 30, 11);
 
-    assert_eq!(rows[8], "");
+    assert_eq!(rows[4], "▌");
 }
 
 #[test]
 fn with_icons_a_card_in_a_group_keeps_its_branch_glyph_and_no_repository_glyph() {
     let cards = [branched("fix-login").with_icons(), idle()];
 
-    let rows = drawn(&cards, 1, 30, 11);
+    let rows = drawn(&cards, 0, 30, 11);
 
-    assert_eq!(rows[3], format!("    {BRANCH} fix-login"));
+    assert_eq!(rows[3], format!("▌   {BRANCH} fix-login"));
 }
 
 #[test]
@@ -272,7 +264,7 @@ fn a_heading_counts_only_its_own_groups_sessions() {
     let rows = drawn(&cards, 2, 30, 16);
 
     assert_eq!(rows[0], format!("  acme-api {} ● 1 ○ 1", "─".repeat(11)));
-    assert_eq!(rows[11], format!("  acme-web {} ○ 1", "─".repeat(15)));
+    assert_eq!(rows[5], format!("  acme-web {} ○ 1", "─".repeat(15)));
 }
 
 fn drawn(cards: &[Card], selected: usize, width: u16, height: u16) -> Vec<String> {

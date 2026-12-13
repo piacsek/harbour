@@ -38,7 +38,7 @@ use draw::exit_note;
 use logging::Input;
 
 use crate::agent::Agent;
-use crate::card::{Layout, Sidebar};
+use crate::card::Sidebar;
 use crate::editor::{Changes, Editor, EditorDir, Program};
 use crate::facts::Colors;
 use crate::follow::{self, Follow};
@@ -82,7 +82,6 @@ pub struct App {
     beside: Rect,
     sidebar: Rect,
     cards: Sidebar,
-    layout: Layout,
     colors: Colors,
     accent: Color,
     nerd_font: bool,
@@ -247,7 +246,6 @@ impl App {
             beside: Rect::default(),
             sidebar: Rect::default(),
             cards: Sidebar::default(),
-            layout: Layout::Cards,
             colors: Colors::default(),
             accent: Color::Cyan,
             nerd_font: false,

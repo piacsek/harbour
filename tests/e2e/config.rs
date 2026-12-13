@@ -568,9 +568,9 @@ fn the_fact_colours_from_the_file_colour_the_cards_third_line() {
 
 #[test]
 #[ignore]
-fn a_compact_sidebar_from_the_file_grows_a_card_when_it_starts_waiting() {
+fn an_old_sidebar_line_is_ignored_and_a_card_grows_when_it_starts_waiting() {
     let home = tempfile::tempdir().unwrap();
-    write_config(home.path(), "sidebar = \"compact\"\n");
+    write_config(home.path(), "sidebar = \"cards\"\n");
     let server = Server::start("config-compact", 160, 24);
     server.run(home.path(), &[(SESSION_COMMAND, REGISTERED_AGENT)], &[]);
     server.wait_for_screen("press n to start one");

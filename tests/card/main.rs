@@ -8,7 +8,7 @@ use harbour::text::columns;
 use harbour::transcript::Facts;
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier};
+use ratatui::style::Color;
 
 mod activity;
 mod colours;
@@ -38,31 +38,14 @@ fn minutes_hours_and_days_are_whole_and_rounded_down() {
 fn a_card_of_emoji_at_the_narrowest_sidebar_keeps_every_line_inside_it() {
     let facts = Facts {
         title: Some("⚠\u{fe0f} ship ⚠\u{fe0f} the 👩\u{200d}💻 api ✅\u{fe0f}".to_string()),
-        prompt: Some("✔\u{fe0f} run 🇧🇷 the cafe\u{301} 東京 tests".to_string()),
         branch: Some("fix-⚠\u{fe0f}-東京-🇧🇷-retry".to_string()),
         ..Facts::default()
     };
 
     let rows = drawn(&facts, 20);
 
-    assert_eq!(rows[1], "1 ● ⚠\u{fe0f} ship ⚠\u{fe0f} t… 3m");
-    assert_eq!(rows[2], "    ✔\u{fe0f} run 🇧🇷 the c…");
-    assert_eq!(rows[3], "    fix-⚠\u{fe0f}-東京-🇧🇷-…");
-}
-
-#[test]
-fn a_cjk_prompt_at_the_narrowest_sidebar_is_cut_between_wide_characters() {
-    let (rows, _) = sidebar(&[working("東京の テストを 直して"), idle()], 1, 20);
-
-    assert_eq!(rows[2], "    東京の テストを…");
-}
-
-#[test]
-fn an_unselected_working_card_shows_its_last_prompt_dimmed() {
-    let (rows, buffer) = sidebar(&[working("fix the flaky retry test"), idle()], 1, 40);
-
-    assert_eq!(rows[2], "    fix the flaky retry test");
-    assert!(buffer[(4, 2)].modifier.contains(Modifier::DIM));
+    assert_eq!(rows[1], "▌ ● ⚠\u{fe0f} ship ⚠\u{fe0f} t… 3m");
+    assert_eq!(rows[3], "▌   fix-⚠\u{fe0f}-東京-🇧🇷-…");
 }
 
 #[test]
@@ -94,24 +77,10 @@ fn a_selected_exited_card_still_shows_its_exit() {
 }
 
 #[test]
-fn an_unselected_exited_card_shows_its_exit() {
-    let (rows, _) = sidebar(&[exited(), idle()], 1, 40);
-
-    assert_eq!(rows[2], "    exited 1");
-}
-
-#[test]
 fn a_selected_stopped_card_still_shows_why_it_cannot_resume() {
     let (rows, _) = sidebar(&[stopped(), idle()], 0, 40);
 
     assert_eq!(rows[2], "▌   directory gone");
-}
-
-#[test]
-fn an_unselected_stopped_card_shows_why_it_cannot_resume() {
-    let (rows, _) = sidebar(&[stopped(), idle()], 1, 40);
-
-    assert_eq!(rows[2], "    directory gone");
 }
 
 #[test]
@@ -126,26 +95,6 @@ fn a_selected_idle_card_shows_no_second_line() {
 }
 
 #[test]
-fn a_working_card_with_no_prompt_read_yet_shows_no_second_line() {
-    let (rows, _) = sidebar(
-        &[card(Status::Busy, None, &Facts::default()), idle()],
-        1,
-        40,
-    );
-
-    assert_eq!(rows[2], "");
-}
-
-#[test]
-fn a_card_below_starts_on_the_same_row_whichever_card_above_is_selected() {
-    let (above, _) = sidebar(&[working("fix the retry"), idle()], 0, 40);
-    let (below, _) = sidebar(&[working("fix the retry"), idle()], 1, 40);
-
-    assert_eq!(above[6], "2 ○ acme-api 1                        3m");
-    assert_eq!(below[6], "▌ ○ acme-api 1                        3m");
-}
-
-#[test]
 fn with_icons_the_branch_gets_its_glyph_instead_of_a_dot() {
     let facts = Facts {
         branch: Some("fix-retry".to_string()),
@@ -154,7 +103,7 @@ fn with_icons_the_branch_gets_its_glyph_instead_of_a_dot() {
 
     let line = third(card(Status::Idle, None, &facts).with_icons(), 40);
 
-    assert_eq!(line, format!("    {BRANCH} fix-retry"));
+    assert_eq!(line, format!("▌   {BRANCH} fix-retry"));
 }
 
 #[test]
@@ -166,21 +115,21 @@ fn with_icons_the_pull_request_gets_its_glyph_instead_of_a_dot() {
 
     let line = third(card(Status::Idle, None, &facts).with_icons(), 40);
 
-    assert_eq!(line, format!("    {PULL_REQUEST} #40"));
+    assert_eq!(line, format!("▌   {PULL_REQUEST} #40"));
 }
 
 #[test]
 fn with_icons_a_glyph_never_shows_without_a_column_of_its_text() {
     let line = third(every_fact(&place()), 18);
 
-    assert_eq!(line, format!("    {BRANCH} fix-retry …"));
+    assert_eq!(line, format!("▌   {BRANCH} fix-retry …"));
 }
 
 #[test]
 fn with_icons_at_the_narrowest_sidebar_the_branch_is_cut_beside_its_glyph() {
     let line = third(every_fact(&place()), 13);
 
-    assert_eq!(line, format!("    {BRANCH} fix-re…"));
+    assert_eq!(line, format!("▌   {BRANCH} fix-re…"));
 }
 
 #[test]
@@ -192,7 +141,7 @@ fn with_icons_a_cjk_branch_at_the_narrowest_sidebar_is_cut_at_a_whole_character(
 
     let line = third(card(Status::Idle, None, &facts).with_icons(), 13);
 
-    assert_eq!(line, format!("    {BRANCH} 修正-…"));
+    assert_eq!(line, format!("▌   {BRANCH} 修正-…"));
 }
 
 #[test]
@@ -204,7 +153,7 @@ fn with_icons_a_cjk_branch_drops_the_pull_request_glyph_with_no_room() {
 
     let line = third(every_fact_on(&place, "日本語-acme"), 20);
 
-    assert_eq!(line, format!("    {BRANCH} 日本語-acme …"));
+    assert_eq!(line, format!("▌   {BRANCH} 日本語-acme …"));
 }
 
 fn drawn(facts: &Facts, width: u16) -> Vec<String> {
@@ -227,10 +176,10 @@ fn drawn(facts: &Facts, width: u16) -> Vec<String> {
         Some(Duration::from_secs(180)),
         Some(facts),
     );
-    let area = Rect::new(0, 0, width, 4);
+    let area = Rect::new(0, 0, width, 5);
     let mut buffer = Buffer::empty(area);
-    Sidebar::default().draw(&[card], 1, Color::Cyan, area, &mut buffer);
-    (0..4).map(|y| row(&buffer, y, width)).collect()
+    Sidebar::default().draw(&[card], 0, Color::Cyan, area, &mut buffer);
+    (0..5).map(|y| row(&buffer, y, width)).collect()
 }
 
 fn row(buffer: &Buffer, y: u16, width: u16) -> String {
@@ -328,13 +277,13 @@ fn with_icons_a_branch_starting_with_a_combining_mark_drops_its_glyph_with_no_co
 
     let line = third(card(Status::Idle, None, &facts).with_icons(), 7);
 
-    assert_eq!(line, "    …");
+    assert_eq!(line, "▌   …");
 }
 
 fn third(card: Card, width: u16) -> String {
-    let area = Rect::new(0, 0, width, 4);
+    let area = Rect::new(0, 0, width, 5);
     let mut buffer = Buffer::empty(area);
-    Sidebar::default().draw(&[card], 1, Color::Cyan, area, &mut buffer);
+    Sidebar::default().draw(&[card], 0, Color::Cyan, area, &mut buffer);
     row(&buffer, 3, width)
 }
 
@@ -377,9 +326,9 @@ fn all_facts() -> Facts {
 }
 
 fn alone(card: Card, width: u16) -> Buffer {
-    let area = Rect::new(0, 0, width, 4);
+    let area = Rect::new(0, 0, width, 5);
     let mut buffer = Buffer::empty(area);
-    Sidebar::default().draw(&[card], 1, Color::Cyan, area, &mut buffer);
+    Sidebar::default().draw(&[card], 0, Color::Cyan, area, &mut buffer);
     buffer
 }
 

@@ -173,5 +173,7 @@ fn a_session_that_exits_while_its_pane_has_focus_still_lets_ctrl_h_back() {
     let row = format!("{} 2", directory());
     let shown = screen.wait_for(&row);
     assert!(shown.contains(&row), "{shown}");
+    screen.press('k');
+    let shown = screen.wait_for("exited");
     assert_eq!(below(&shown, &format!("○ {} 1", directory())), "exited");
 }
