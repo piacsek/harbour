@@ -1,5 +1,5 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use harbour::keys::{Keyboard, encode, encode_as};
+use harbour::keys::{Keyboard, encode, encode_as, encode_beyond_legacy};
 
 const SHIFT: KeyModifiers = KeyModifiers::SHIFT;
 const CONTROL: KeyModifiers = KeyModifiers::CONTROL;
@@ -370,6 +370,68 @@ fn a_program_that_asked_for_kitty_disambiguation_gets_the_kitty_bytes() {
 }
 
 #[test]
+fn a_key_with_legacy_bytes_of_its_own_gets_them_from_an_agent_that_asked_for_kitty() {
+    assert_eq!(beyond(plain('a')), b"a");
+    assert_eq!(beyond(shift('A')), b"A");
+    assert_eq!(beyond(alt('a')), b"\x1ba");
+    assert_eq!(beyond(ctrl('a')), [0x01]);
+    assert_eq!(beyond(ctrl('j')), [0x0a]);
+    assert_eq!(beyond(ctrl('J')), [0x0a]);
+    assert_eq!(beyond(ctrl('M')), [0x0d]);
+    assert_eq!(beyond(ctrl('h')), [0x08]);
+    assert_eq!(beyond(ctrl_alt('a')), b"\x1b\x01");
+    assert_eq!(beyond(ctrl('/')), [0x1f]);
+    assert_eq!(beyond(ctrl('_')), [0x1f]);
+    assert_eq!(beyond(ctrl('[')), [0x1b]);
+    assert_eq!(beyond(ctrl(' ')), [0x00]);
+    assert_eq!(beyond(ctrl('3')), [0x1b]);
+    assert_eq!(beyond(key(KeyCode::Up)), b"\x1b[A");
+    assert_eq!(beyond(with(KeyCode::Up, CONTROL)), b"\x1b[1;5A");
+    assert_eq!(beyond(with(KeyCode::BackTab, SHIFT)), b"\x1b[Z");
+    assert_eq!(beyond(key(KeyCode::F(1))), b"\x1bOP");
+}
+
+#[test]
+fn a_key_legacy_bytes_cannot_tell_apart_gets_the_kitty_form_from_an_agent_that_asked_for_it() {
+    assert_eq!(beyond(key(KeyCode::Esc)), b"\x1b[27u");
+    assert_eq!(beyond(with(KeyCode::Esc, CONTROL)), b"\x1b[27;5u");
+    assert_eq!(beyond(key(KeyCode::Enter)), b"\r");
+    assert_eq!(beyond(with(KeyCode::Enter, SHIFT)), b"\x1b[13;2u");
+    assert_eq!(beyond(with(KeyCode::Enter, CONTROL)), b"\x1b[13;5u");
+    assert_eq!(beyond(with(KeyCode::Enter, ALT)), b"\x1b[13;3u");
+    assert_eq!(beyond(key(KeyCode::Tab)), b"\t");
+    assert_eq!(beyond(with(KeyCode::Tab, CONTROL)), b"\x1b[9;5u");
+    assert_eq!(beyond(with(KeyCode::Backspace, ALT)), b"\x1b[127;3u");
+    assert_eq!(
+        beyond(with(KeyCode::BackTab, CONTROL | SHIFT)),
+        b"\x1b[9;6u"
+    );
+    assert_eq!(beyond(ctrl_shift('j')), b"\x1b[106;6u");
+    assert_eq!(beyond(ctrl_shift('P')), b"\x1b[112;6u");
+    assert_eq!(beyond(ctrl('1')), b"\x1b[49;5u");
+    assert_eq!(beyond(ctrl('9')), b"\x1b[57;5u");
+    assert_eq!(beyond(ctrl(',')), b"\x1b[44;5u");
+}
+
+#[test]
+fn a_key_reaches_an_agent_that_asked_for_nothing_as_its_legacy_bytes() {
+    assert_eq!(
+        encode_beyond_legacy(with(KeyCode::Esc, CONTROL), false, Keyboard::Legacy),
+        [0x1b]
+    );
+    assert_eq!(
+        encode_beyond_legacy(with(KeyCode::Enter, SHIFT), false, Keyboard::Legacy),
+        b"\x1b\r"
+    );
+}
+
+#[test]
+fn ctrl_and_z_never_reaches_an_agent_whatever_it_asked_for() {
+    assert_eq!(beyond(ctrl('z')), b"");
+    assert_eq!(beyond(ctrl_shift('z')), b"");
+}
+
+#[test]
 fn ctrl_and_z_is_never_sent_so_a_program_cannot_suspend_itself() {
     assert_eq!(encode(ctrl('z'), false), b"");
     assert_eq!(legacy(ctrl('z')), b"");
@@ -442,4 +504,8 @@ fn xterm_two(key: KeyEvent) -> Vec<u8> {
 
 fn kitty(key: KeyEvent) -> Vec<u8> {
     encode_as(key, false, Keyboard::Kitty)
+}
+
+fn beyond(key: KeyEvent) -> Vec<u8> {
+    encode_beyond_legacy(key, false, Keyboard::Kitty)
 }

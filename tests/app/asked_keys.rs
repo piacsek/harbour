@@ -10,6 +10,8 @@ const KITTY: &str = "\\033[>1u";
 const XTERM_ONE: &str = "\\033[>4;1m";
 const CLAUDE_CODE: &str = "\\033[<u\\033[>5u\\033[>4;2m";
 const PUSHED: &str = "\\033[>5u";
+const ALTERNATE: &str = "\\033[?1049h";
+const MAIN: &str = "\\033[?1049l";
 const CODEX: &str = "\\033[>4;0m\\033[>5u";
 
 #[test]
@@ -82,12 +84,71 @@ fn ctrl_shift_p_reaches_codex_after_its_startup_request_as_ctrl_shift_p() {
 
 #[test]
 fn ctrl_opening_bracket_reaches_claude_code_that_asked_for_the_kitty_protocol_as_escape() {
-    let mut screen = focused(KITTY, 5);
+    let mut screen = focused(KITTY, 2);
 
     screen.key(KeyCode::Char('['), KeyModifiers::CONTROL);
+    screen.press('z');
 
     let shown = screen.wait_for("acme agent read:");
-    assert!(shown.contains("acme agent read: 1b 5b 32 37 75"), "{shown}");
+    assert!(shown.contains("acme agent read: 1b 7a"), "{shown}");
+}
+
+#[test]
+fn ctrl_j_with_caps_lock_reaches_claude_code_that_pushed_its_kitty_flags_as_a_line_feed() {
+    let mut screen = focused(PUSHED, 1);
+
+    screen.key(KeyCode::Char('J'), KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for("acme agent read:");
+    assert!(shown.contains("acme agent read: 0a"), "{shown}");
+}
+
+#[test]
+fn ctrl_m_with_caps_lock_reaches_claude_code_that_pushed_its_kitty_flags_as_enter() {
+    let mut screen = focused(PUSHED, 1);
+
+    screen.key(KeyCode::Char('M'), KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for("acme agent read:");
+    assert!(shown.contains("acme agent read: 0d"), "{shown}");
+}
+
+#[test]
+fn escape_reaches_a_program_claude_code_opened_on_the_alternate_screen_as_a_bare_escape() {
+    let mut screen = focused(&format!("{CLAUDE_CODE}{ALTERNATE}"), 2);
+
+    screen.key(KeyCode::Esc, KeyModifiers::NONE);
+    screen.press('z');
+
+    let shown = screen.wait_for("acme agent read:");
+    assert!(shown.contains("acme agent read: 1b 7a"), "{shown}");
+}
+
+#[test]
+fn ctrl_escape_reaches_claude_code_back_from_the_alternate_screen_as_ctrl_escape() {
+    let mut screen = focused(&format!("{CLAUDE_CODE}{ALTERNATE}{MAIN}"), 7);
+
+    screen.key(KeyCode::Esc, KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for("acme agent read:");
+    assert!(
+        shown.contains("acme agent read: 1b 5b 32 37 3b 35 75"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn ctrl_escape_reaches_an_editor_that_pushed_its_kitty_flags_on_the_alternate_screen_as_ctrl_escape()
+ {
+    let mut screen = editing(&format!("{ALTERNATE}{KITTY}"), 7);
+
+    screen.key(KeyCode::Esc, KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for("acme editor read:");
+    assert!(
+        shown.contains("acme editor read: 1b 5b 32 37 3b 35 75"),
+        "{shown}"
+    );
 }
 
 #[test]

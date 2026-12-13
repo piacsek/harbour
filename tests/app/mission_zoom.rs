@@ -137,6 +137,20 @@ fn ctrl_escape_reaches_a_zoomed_session_that_asked_for_the_kitty_protocol_as_ctr
 }
 
 #[test]
+fn ctrl_backspace_reaches_a_zoomed_session_that_asked_for_the_kitty_protocol_as_ctrl_h() {
+    let mut screen = Screen::new(kitty_reader(1));
+    screen.press('n');
+    screen.wait_for("acme agent ready");
+    mission(&mut screen);
+    screen.press('z');
+
+    screen.key(KeyCode::Backspace, KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for("acme agent read:");
+    assert!(shown.contains("acme agent read: 08"), "{shown}");
+}
+
+#[test]
 fn a_paste_goes_to_the_zoomed_session() {
     let mut screen = Screen::new(raw_reader(2));
     screen.press('n');

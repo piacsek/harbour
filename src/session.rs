@@ -222,7 +222,11 @@ impl Session {
     }
 
     pub fn keyboard(&self) -> Keyboard {
-        self.parser.lock().unwrap().callbacks().asked.keyboard()
+        let parser = self.parser.lock().unwrap();
+        parser
+            .callbacks()
+            .asked
+            .keyboard(parser.screen().alternate_screen())
     }
 
     pub fn draw(&self, area: Rect, buffer: &mut Buffer, now: Instant) -> (Option<Position>, u8) {
@@ -636,7 +640,10 @@ impl vt100::Callbacks for Replies {
             }
             _ => {}
         }
-        if let Some(reply) = self.asked.csi(first, parameters, last) {
+        if let Some(reply) = self
+            .asked
+            .csi(screen.alternate_screen(), first, parameters, last)
+        {
             self.bytes.extend(reply);
             return;
         }

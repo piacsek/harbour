@@ -331,8 +331,8 @@ fn claude_code_after_its_startup_request_gets_its_keys_in_the_kitty_form_and_ctr
 
     server.send_keys(&["C-Escape", "S-Enter", "C-[", "z"]);
 
-    let screen = server.wait_for_screen("read:^[27;5u^[13;2u^[27uz");
-    assert!(screen.contains("read:^[27;5u^[13;2u^[27uz"), "{screen}");
+    let screen = server.wait_for_screen("read:^[27;5u^[13;2u^z");
+    assert!(screen.contains("read:^[27;5u^[13;2u^z"), "{screen}");
 }
 
 #[test]

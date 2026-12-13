@@ -312,28 +312,7 @@ pub(super) fn beside(session: &Session, key: KeyEvent) -> Vec<u8> {
 }
 
 pub(super) fn to_agent(session: &Session, key: KeyEvent) -> Vec<u8> {
-    if is_ctrl(key, '/') || is_ctrl(key, 'j') {
-        return keys::encode(key, session.application_cursor());
-    }
-    keys::encode_as(
-        control_as_named(key),
-        session.application_cursor(),
-        session.keyboard(),
-    )
-}
-
-fn control_as_named(key: KeyEvent) -> KeyEvent {
-    let named = match key.code {
-        KeyCode::Char('[') => KeyCode::Esc,
-        KeyCode::Char('m') => KeyCode::Enter,
-        KeyCode::Char('i') => KeyCode::Tab,
-        _ => return key,
-    };
-    if key.modifiers == KeyModifiers::CONTROL {
-        KeyEvent::new(named, KeyModifiers::NONE)
-    } else {
-        key
-    }
+    keys::encode_beyond_legacy(key, session.application_cursor(), session.keyboard())
 }
 
 fn plain_enter(key: KeyEvent) -> KeyEvent {
