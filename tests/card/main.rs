@@ -13,6 +13,7 @@ use ratatui::style::{Color, Modifier};
 mod activity;
 mod colours;
 mod compact;
+mod digits;
 mod groups;
 mod heights;
 mod titles;
@@ -44,7 +45,7 @@ fn a_card_of_emoji_at_the_narrowest_sidebar_keeps_every_line_inside_it() {
 
     let rows = drawn(&facts, 20);
 
-    assert_eq!(rows[1], "  ● ⚠\u{fe0f} ship ⚠\u{fe0f} t… 3m");
+    assert_eq!(rows[1], "1 ● ⚠\u{fe0f} ship ⚠\u{fe0f} t… 3m");
     assert_eq!(rows[2], "    ✔\u{fe0f} run 🇧🇷 the c…");
     assert_eq!(rows[3], "    fix-⚠\u{fe0f}-東京-🇧🇷-…");
 }
@@ -140,7 +141,7 @@ fn a_card_below_starts_on_the_same_row_whichever_card_above_is_selected() {
     let (above, _) = sidebar(&[working("fix the retry"), idle()], 0, 40);
     let (below, _) = sidebar(&[working("fix the retry"), idle()], 1, 40);
 
-    assert_eq!(above[6], "  ○ acme-api 1                        3m");
+    assert_eq!(above[6], "2 ○ acme-api 1                        3m");
     assert_eq!(below[6], "▌ ○ acme-api 1                        3m");
 }
 

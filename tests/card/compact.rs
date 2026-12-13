@@ -15,33 +15,33 @@ use crate::{at, blocked, card, exited, idle, row, stopped};
 fn an_idle_card_takes_one_row_and_the_next_card_follows_with_no_blank() {
     let rows = compact(vec![named("chosen"), named("quiet"), named("next")], 0, 40);
 
-    assert_eq!(rows[5], format!("  ○ quiet{}3m", " ".repeat(29)));
-    assert_eq!(rows[6], format!("  ○ next{}3m", " ".repeat(30)));
+    assert_eq!(rows[5], format!("2 ○ quiet{}3m", " ".repeat(29)));
+    assert_eq!(rows[6], format!("3 ○ next{}3m", " ".repeat(30)));
 }
 
 #[test]
 fn an_exited_card_takes_one_row() {
     let rows = compact(vec![named("chosen"), exited(), named("next")], 0, 40);
 
-    assert_eq!(rows[5], format!("  ○ acme-api 1{}3m", " ".repeat(24)));
-    assert_eq!(rows[6], format!("  ○ next{}3m", " ".repeat(30)));
+    assert_eq!(rows[5], format!("2 ○ acme-api 1{}3m", " ".repeat(24)));
+    assert_eq!(rows[6], format!("3 ○ next{}3m", " ".repeat(30)));
 }
 
 #[test]
 fn a_stopped_card_takes_one_row_without_a_time() {
     let rows = compact(vec![named("chosen"), stopped(), named("next")], 0, 40);
 
-    assert_eq!(rows[5], "  ○ acme-api 1");
-    assert_eq!(rows[6], format!("  ○ next{}3m", " ".repeat(30)));
+    assert_eq!(rows[5], "2 ○ acme-api 1");
+    assert_eq!(rows[6], format!("3 ○ next{}3m", " ".repeat(30)));
 }
 
 #[test]
 fn a_working_card_takes_two_rows_with_every_fact_joined_on_the_second() {
     let rows = compact(vec![named("chosen"), working(), named("next")], 0, 48);
 
-    assert_eq!(rows[5], format!("  ● acme-api 1{}3m", " ".repeat(32)));
+    assert_eq!(rows[5], format!("2 ● acme-api 1{}3m", " ".repeat(32)));
     assert_eq!(rows[6], "    fix-retry · #40 · 1 subagent · tasks 0/1");
-    assert_eq!(rows[7], format!("  ○ next{}3m", " ".repeat(38)));
+    assert_eq!(rows[7], format!("3 ○ next{}3m", " ".repeat(38)));
 }
 
 #[test]
@@ -51,17 +51,17 @@ fn a_working_card_with_no_fact_keeps_its_second_row_blank() {
     let rows = compact(vec![named("chosen"), busy, named("next")], 0, 40);
 
     assert_eq!(rows[6], "");
-    assert_eq!(rows[7], format!("  ○ next{}3m", " ".repeat(30)));
+    assert_eq!(rows[7], format!("3 ○ next{}3m", " ".repeat(30)));
 }
 
 #[test]
 fn a_waiting_card_takes_three_rows_with_what_it_waits_for_between() {
     let rows = compact(vec![named("chosen"), waiting(), named("next")], 0, 48);
 
-    assert_eq!(rows[5], format!("  ◉ acme-api 1{}3m", " ".repeat(32)));
+    assert_eq!(rows[5], format!("2 ◉ acme-api 1{}3m", " ".repeat(32)));
     assert_eq!(rows[6], "    allow `cargo nextest run`?");
     assert_eq!(rows[7], "    fix-retry · #40 · 1 subagent · tasks 0/1");
-    assert_eq!(rows[8], format!("  ○ next{}3m", " ".repeat(38)));
+    assert_eq!(rows[8], format!("3 ○ next{}3m", " ".repeat(38)));
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn a_waiting_card_with_no_reason_keeps_its_middle_row_blank() {
     );
 
     assert_eq!(rows[6], "");
-    assert_eq!(rows[8], format!("  ○ next{}3m", " ".repeat(30)));
+    assert_eq!(rows[8], format!("3 ○ next{}3m", " ".repeat(30)));
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn the_selected_card_keeps_its_four_rows() {
     assert_eq!(rows[3], "▌   permission prompt");
     assert_eq!(rows[4], "▌");
     assert_eq!(rows[5], "▌");
-    assert_eq!(rows[6], format!("  ○ below{}3m", " ".repeat(29)));
+    assert_eq!(rows[6], format!("3 ○ below{}3m", " ".repeat(29)));
 }
 
 #[test]
@@ -120,11 +120,11 @@ fn a_blank_row_separates_repositories_not_cards() {
     let rows = compact(vec![named("one"), named("two"), web, named("three")], 3, 40);
 
     assert_eq!(rows[0], format!("  acme-api {} ○ 2", "─".repeat(25)));
-    assert_eq!(rows[1], format!("  ○ one{}3m", " ".repeat(31)));
-    assert_eq!(rows[2], format!("  ○ two{}3m", " ".repeat(31)));
+    assert_eq!(rows[1], format!("1 ○ one{}3m", " ".repeat(31)));
+    assert_eq!(rows[2], format!("2 ○ two{}3m", " ".repeat(31)));
     assert_eq!(rows[3], "");
     assert_eq!(rows[4], format!("  acme-web {} ○ 1", "─".repeat(25)));
-    assert_eq!(rows[5], format!("  ○ acme-web 1{}3m", " ".repeat(24)));
+    assert_eq!(rows[5], format!("3 ○ acme-web 1{}3m", " ".repeat(24)));
     assert_eq!(rows[6], "");
     assert_eq!(rows[7], format!("  acme-api {} ○ 1", "─".repeat(25)));
     assert_eq!(rows[8], format!("▌ ○ three{}3m", " ".repeat(29)));
@@ -187,7 +187,7 @@ fn the_newly_selected_card_grows_whole_as_the_old_one_shrinks() {
     assert_eq!(back[0], format!("  acme-api {} ○ 3", "─".repeat(15)));
     assert_eq!(back[1], format!("▌ ○ one{}3m", " ".repeat(21)));
     assert_eq!(back[4], "▌");
-    assert_eq!(back[5], format!("  ○ two{}3m", " ".repeat(21)));
+    assert_eq!(back[5], format!("2 ○ two{}3m", " ".repeat(21)));
 }
 
 fn compact(cards: Vec<Card>, selected: usize, width: u16) -> Vec<String> {
