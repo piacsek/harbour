@@ -5,12 +5,14 @@ use harbour::hints;
 use harbour::icons::{ClaudeIcon, CodexIcon};
 use harbour::keymap::{self, Keymap};
 use harbour::picker;
+use harbour::state::State;
 use harbour::tabs;
 use harbour::tui::{DIR_PICKER, SESSION_COMMAND};
 use ratatui::style::Color;
 
 use crate::{
-    AGENT, ARGS_AGENT, FAKE_FZF, PICKER, Server, focused_corner, in_order, pane_corner, tools,
+    AGENT, ARGS_AGENT, FAKE_FZF, PICKER, REGISTERED_AGENT, Server, focused_corner, in_order,
+    pane_corner, tools,
 };
 
 const HOME_FZF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/home-fzf/fzf");
@@ -562,6 +564,45 @@ fn the_fact_colours_from_the_file_colour_the_cards_third_line() {
 
     let third = coloured_row(&server, 4);
     assert!(third.contains("\u{1b}[38;5;1macme-fix"), "{third:?}");
+}
+
+#[test]
+#[ignore]
+fn a_compact_sidebar_from_the_file_grows_a_card_when_it_starts_waiting() {
+    let home = tempfile::tempdir().unwrap();
+    write_config(home.path(), "sidebar = \"compact\"\n");
+    let server = Server::start("config-compact", 160, 24);
+    server.run(home.path(), &[(SESSION_COMMAND, REGISTERED_AGENT)], &[]);
+    server.wait_for_screen("press n to start one");
+    server.send_keys(&["n"]);
+    server.wait_for_screen("acme-api 1");
+    server.send_keys(&["C-/", "n"]);
+    let dot = State::Working.glyph();
+    let working =
+        server.wait_for_screen_all(&[&format!("{dot} acme-api 1"), &format!("{dot} acme-api 2")]);
+    assert_eq!(rows_between(&working, "acme-api 1", "acme-api 2"), Some(2));
+
+    let sessions = home.path().join(".claude/sessions");
+    for file in std::fs::read_dir(&sessions).unwrap() {
+        std::fs::write(
+            file.unwrap().path(),
+            "{\"status\":\"waiting\",\"waitingFor\":\"acme approval\"}",
+        )
+        .unwrap();
+    }
+
+    let waiting = server.wait_until("the first card waiting", |screen| {
+        rows_between(screen, "acme-api 1", "acme-api 2") == Some(3)
+    });
+    assert!(
+        in_order(&waiting, &["acme-api 1", "acme approval", "acme-api 2"]),
+        "{waiting}"
+    );
+}
+
+fn rows_between(screen: &str, first: &str, second: &str) -> Option<usize> {
+    let row = |text: &str| screen.lines().position(|line| line.contains(text));
+    row(second)?.checked_sub(row(first)?)
 }
 
 fn coloured(server: &Server) -> String {

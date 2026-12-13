@@ -13,6 +13,7 @@ mod keys;
 mod naming;
 mod precedence;
 mod refusals;
+mod sidebar;
 mod tidy;
 
 #[test]
