@@ -179,7 +179,7 @@ reading another Markdown file of this repository joins that list in `gates.sh`.
 Otherwise, outside CI, `gates.sh` leaves out the `scripts` test target (`tests/scripts/`, most
 of a warm test run) when `scripts/script-tests-skippable.sh` finds nothing between the merge
 base with `origin/main` and the working tree, untracked files included, under `scripts/`,
-`tests/scripts/`, `tests/fixtures/`, `.github/`, `changes/`, or in `Cargo.toml`, `Cargo.lock`,
+`tests/scripts/`, `tests/fixtures/`, `.github/`, `changes/`, `examples/`, or in `Cargo.toml`, `Cargo.lock`,
 `CHANGELOG.md` or `flake.nix`: the paths those tests read from this repository. It then runs
 `cargo nextest run --config-file .github/nextest.toml --lib --bins` with a `--test` for every
 other target it finds as `tests/*.rs` or `tests/*/main.rs` (but `e2e` when tmux is installed, since its own step runs it), then `cargo test --doc`, and prints `==> skipping the script tests: <reason>; CI runs them`. No

@@ -31,6 +31,7 @@ src/                 the binary and its library; every file's entry is in src/AG
 tests/               tests by level, fixtures, the testing traps and where a test belongs; tests/AGENTS.md
 scripts/             gates, ship, scrub, dev install, release and sweep scripts; scripts/AGENTS.md
 docs/                screenshots, the docs rule (docs/AGENTS.md), process.md, known-limits.md
+examples/            ratknife.rs runs the shared ratknife dev toolkit, a dev-dependency pinned to a tag
 changes/             one fragment per pull request that feeds the binary; add-only (see Releasing)
 plans/               one plan file per phase, ending with ## Outcome and ## Hurdles; metrics.md
 .github/             workflows, ruleset, release internals, templates, CONTRIBUTING; .github/AGENTS.md
