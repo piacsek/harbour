@@ -136,6 +136,22 @@ fn the_changelog_needs_the_script_tests() {
 }
 
 #[test]
+fn an_example_needs_the_script_tests() {
+    let dir = tempfile::tempdir().unwrap();
+    let work = checked_repository(dir.path());
+    fs::create_dir_all(work.join("examples")).unwrap();
+    fs::write(work.join("examples/ratknife.rs"), "fn main() {}\n").unwrap();
+
+    let output = skippable(dir.path());
+
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "examples/ratknife.rs needs the script tests\n"
+    );
+}
+
+#[test]
 fn the_flake_needs_the_script_tests() {
     let dir = tempfile::tempdir().unwrap();
     let work = checked_repository(dir.path());

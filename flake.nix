@@ -51,6 +51,7 @@
               ];
             };
             cargoLock.lockFile = ./Cargo.lock;
+            cargoLock.allowBuiltinFetchGit = true;
             doCheck = false;
             meta = {
               description = manifest.package.description;

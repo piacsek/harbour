@@ -14,6 +14,7 @@ mod pipe_readers;
 mod previous_tag;
 #[path = "../support/pty_slots.rs"]
 mod pty_slots;
+mod ratknife;
 mod release_commit;
 mod release_commit_cargo;
 mod release_commit_first;

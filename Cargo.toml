@@ -37,3 +37,6 @@ tui-term = "0.3.4"
 unicode-segmentation = "1.13.3"
 unicode-width = "0.2.3"
 vt100 = "0.16.2"
+
+[dev-dependencies]
+ratknife = { git = "https://github.com/piacsek/ratknife", tag = "v0.0.2" }
