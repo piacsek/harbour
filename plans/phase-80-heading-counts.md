@@ -89,6 +89,21 @@ issue or is declined and that no rule changes.
   figures (187109, 281544, 184000, 284070) follow each phase's size. Process drift: none; every
   phase had a worktree, a review and a metrics row.
 
+### What shipped
+
+- Each repository heading ends with its run's counts by state, the last count at the sidebar's
+  last column; with less room than a column of rule before them the heading is phase 79's.
+  `state::tally` draws the counts and the top border's titles build on it; `Counts::of` folds
+  states, and `state::counts` builds on it.
+- Red runs: 13 of `tests/card` failed on the heading without counts (`left: "  acme-api
+  ───────────────────"`, `right: "  acme-api ─────────────── ○ 1"`). Green on their first run,
+  `a_heading_with_no_room_for_a_column_of_rule_before_its_counts_drops_the_counts_first` was made
+  red by letting the counts show with no rule, and `a_headings_counts_follow_a_change_of_status`
+  (`tests/app/status.rs`) by counting every card as working (`waited ... for the idle count`);
+  both restored.
+- Every sidebar screenshot under `docs/` rerendered; `docs/details.png` shows `● 1 ◉ 1`, `○ 2`
+  and `· 1` on the demo's headings. `kind: feat` fragment.
+
 ## Hurdles
 
 - none recorded
