@@ -54,6 +54,11 @@ impl Config {
             ),
             line("sidebar_width", &width, &self.sidebar_width.source),
             line(
+                "sidebar",
+                &quoted(self.sidebar.value.name()),
+                &self.sidebar.source,
+            ),
+            line(
                 "accent",
                 &quoted(&named(self.accent.value)),
                 &self.accent.source,

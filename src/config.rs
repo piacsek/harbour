@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use toml::{Spanned, Value};
 
+use crate::card::Layout;
 use crate::editor::EditorDir;
 use crate::facts::Colors;
 use crate::icons::{ClaudeIcon, CodexIcon};
@@ -20,6 +21,7 @@ use crate::tui::{DIR_PICKER, EDITOR, SESSION_COMMAND};
 
 mod agent;
 mod report;
+mod sidebar;
 mod tidy;
 
 const LONGEST: u64 = 64 * 1024;
@@ -73,6 +75,7 @@ pub struct Config {
     picker_list: Setting<Option<Vec<String>>>,
     session_command: Setting<Vec<String>>,
     sidebar_width: Setting<Option<u16>>,
+    sidebar: Setting<Layout>,
     accent: Setting<Color>,
     nerd_font: Setting<bool>,
     hints: Setting<bool>,
@@ -96,6 +99,7 @@ struct Written {
     picker_list: Option<Spanned<Value>>,
     session_command: Option<Spanned<Value>>,
     sidebar_width: Option<Spanned<Value>>,
+    sidebar: Option<Spanned<Value>>,
     accent: Option<Spanned<Value>>,
     nerd_font: Option<Spanned<Value>>,
     hints: Option<Spanned<Value>>,
@@ -218,6 +222,9 @@ impl Config {
                 Some(width) => from_file(Some(width)),
                 None => default(None),
             },
+            sidebar: reader
+                .sidebar(written.sidebar)?
+                .map_or_else(|| default(Layout::Cards), from_file),
             accent: reader
                 .accent(written.accent)?
                 .map_or_else(|| default(Color::Cyan), from_file),
@@ -276,6 +283,10 @@ impl Config {
 
     pub fn sidebar_width(&self) -> &Setting<Option<u16>> {
         &self.sidebar_width
+    }
+
+    pub fn sidebar(&self) -> &Setting<Layout> {
+        &self.sidebar
     }
 
     pub fn accent(&self) -> &Setting<Color> {
