@@ -67,6 +67,22 @@ have, a single session included, and no card carries the repository on its third
 
 ## Outcome
 
+- Every repository's first card in the sidebar has the heading groups had, a lone card and a
+  folder outside a repository included; line 3 of every card holds only the branch and the pull
+  request. The zoomed row, the side-by-side border and Mission Control's tiles keep the
+  repository, and `J`/`K`, the scroll and the order of the cards are unchanged.
+- The sidebar decides the heading from the cards' order (`items` in `src/card.rs`); `in_group`,
+  `group::member`, `Member` and `App::members` are gone.
+- `tests/card/` rows shift by the heading's row; the card tests that cut a line through the
+  repository now cut it through the branch or the pull request. The end-to-end colour test of
+  `[colors]` moved from the repository to the branch, the only fact colour left on a card; the
+  zoomed row's repository colour stays covered in `tests/app/zoom_border.rs`.
+- The demo's tests at 26 rows waited for its last card, which the extra headings pushed below
+  the sidebar; they run at 28 rows.
+- #365 (#370) gave each card and item its own rows while this phase was built; the heading over
+  a lone card is an `Item` of 1 row like a group's.
+
 ## Hurdles
 
-- none recorded
+- `process` Phase 78 (#361) and #365 (#370) merged while this branch was unshipped, so the screenshots were shot three times and `src/card.rs` and `src/AGENTS.md` met conflicts twice → none
+- `test-seam` App and card tests count the first card's rows from the sidebar's top, so a heading over a lone card moved about thirty row numbers across nine test files → none
