@@ -31,6 +31,7 @@ harbour             # on a terminal: a sidebar of Claude Code sessions beside a 
 harbour --demo      # the same with made-up acme sessions: no claude needed
 harbour --version   # or -V, or version
 harbour --help      # or -h, or help
+harbour help <word> # a topic, or every entry that mentions the word
 harbour changelog   # what each release changed
 harbour status      # blocked, working and idle counts for the tmux status line
 harbour edit <file> # open the file in the editor of the session that holds it

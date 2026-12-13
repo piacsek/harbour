@@ -9,7 +9,7 @@ have none: their rules are Releasing below and `docs/process.md`.
 
 Harbour: where shipping begins. A terminal workspace for agent work: with no argument on a
 terminal it opens a sidebar of agent sessions beside a live pane; it also answers `--help`,
-`--version`, `changelog`, `status`, `log`, `config` and `edit <file>`, runs `codex-hook` for
+`help <topic or word>`, `--version`, `changelog`, `status`, `log`, `config` and `edit <file>`, runs `codex-hook` for
 Codex's hook (internal, not in the usage), and `--demo` shows made-up sessions, the only kind a screenshot may show. Phase 0 scaffolded it from
 the `rust_tui` recipe, which descends from conveyor, an earlier project; "conveyor" in these
 files means that project. `PLAN.md` indexes the phases and the
@@ -59,10 +59,11 @@ Read the file for a directory before changing anything in it. A `CLAUDE.md` syml
 
 ## Behaviour that is easy to break
 
-- **`--help`/`-h`/`help` and `--version`/`-V`/`version`** print to stdout and exit 0; anything
-  else prints the usage to stderr and exits 1, and so does no argument when stdin or stdout is not
-  a terminal. The Homebrew formula's `test` block and the `flake` and `stable-build` jobs rely on
-  both; `tests/cli.rs` pins it.
+- **`--help`/`-h`/`help`, `help <word>` and `--version`/`-V`/`version`** print to stdout and exit
+  0, but a word no help mentions says so on stderr and exits 1; anything else prints the
+  two-line usage (`usage: harbour`) to stderr and exits 1, and so does no argument when stdin or
+  stdout is not a terminal. The Homebrew formula's `test` block and the `flake` and
+  `stable-build` jobs rely on both; `tests/cli.rs` pins it.
 - **`status`** prints one line of tmux status-line text or nothing, and always exits 0, whatever
   it finds on disk: tmux shows whatever it prints. `tests/status.rs` pins it.
 - **`changelog`** prints the bundled `CHANGELOG.md` and exits 0: the heading alone from `main`,
@@ -82,7 +83,8 @@ new impact. A finding declined for good is added there first.
 `## Installation`, `## Usage`, `## Development` and `## Test health`; `tests/readme.rs` pins it. Every visible change
 to the main interface shows in `docs/details.png`, rerendered by `scripts/screenshots.sh` and
 committed in the same pull request (details: `docs/AGENTS.md`). Never screenshot real data. Do
-not add prose for a feature; the binary's help carries it.
+not add prose for a feature; the binary's help carries it, as an entry in its topic
+(`src/topics/notes.rs`), never a paragraph.
 
 ## Working agreements
 

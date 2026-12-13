@@ -45,6 +45,38 @@ fn the_demo_offers_a_newer_release_on_the_sidebar_and_in_the_help() {
     assert!(screen.contains(text(&upgrade[1]).trim()), "{screen}");
 }
 
+#[test]
+#[ignore]
+fn harbour_help_on_a_terminal_draws_its_headings_bold() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("help-styled", 100, 30);
+
+    server.run(home.path(), &[("NO_COLOR", "")], &["--help"]);
+
+    server.wait_for_screen("harbour exited 0");
+    assert!(styled_screen(&server).contains("\x1b[1m"));
+}
+
+#[test]
+#[ignore]
+fn harbour_help_with_no_color_set_draws_plain_text() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("help-no-color", 100, 30);
+
+    server.run(home.path(), &[("NO_COLOR", "1")], &["--help"]);
+
+    server.wait_for_screen("harbour exited 0");
+    assert!(!styled_screen(&server).contains("\x1b[1m"));
+}
+
+fn styled_screen(server: &Server) -> String {
+    let output = server
+        .tmux(&["capture-pane", "-p", "-e", "-t", "e2e"])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&output.stdout).to_string()
+}
+
 fn text(line: &ratatui::text::Line) -> String {
     line.spans
         .iter()

@@ -1,5 +1,5 @@
 use harbour::help::{
-    KEYS, Row, TITLE, footer, found, groups, lines, matching, prefix_title, upgrade, width,
+    KEYS, Row, TITLE, every, footer, found, groups, lines, matching, prefix_title, upgrade, width,
 };
 use harbour::keymap::{Action, Keymap};
 use harbour::state;
@@ -581,6 +581,30 @@ fn a_narrow_help_cuts_the_upgrade_line() {
         text(&lines[1]),
         "  harbour v0.41.2 \u{b7} v0.42.0 a\u{2026}"
     );
+}
+
+#[test]
+fn every_group_keeps_the_help_key() {
+    let groups = every(&Keymap::default());
+
+    assert_eq!(written(&groups, 4, 4), default(4, 4));
+}
+
+#[test]
+fn every_group_names_the_help_key_in_force() {
+    let groups = every(&Keymap::default().bind(Action::Help, Some('y')));
+
+    assert_eq!(
+        written(&groups, 4, 4),
+        ("C-/ y".to_string(), "this help".to_string())
+    );
+}
+
+#[test]
+fn every_group_leaves_out_an_unbound_help_key() {
+    let groups = every(&Keymap::default().bind(Action::Help, None));
+
+    assert_eq!(groups[4].1.len(), KEYS[4].1.len() - 1);
 }
 
 fn keys(group: usize, row: usize) -> (&'static str, &'static str) {

@@ -66,11 +66,10 @@ opens with the sweep of phases 81 to 83.
 
 ### Sweep
 
-Phases 81 to 83, `scripts/sweep-report.sh` (6 hurdles: `test-seam` 4, `process` 2; 4 went
-`→ none`). Phase 84 was not on `main` yet, so it falls to the next sweep. Phase 83's ready
-(20:59:23Z), merged (20:59:38Z) and released (21:02:04Z, v0.73.0) were read from GitHub; its
-row is left to phase 84's backfill. The owner decided in advance that every finding becomes an
-issue and that no rule changes.
+Phases 81 to 84, `scripts/sweep-report.sh 81`, rerun once phase 84 (#381) was on `main` (8
+hurdles: `test-seam` 4, `process` 2, `review-loop` and `tooling` 1 each; 4 went `→ none`).
+Phase 83's and 84's ready, merged and released were read from GitHub; this phase backfills 84's
+row. The owner decided in advance that every finding becomes an issue and that no rule changes.
 
 - `process` (81, 83, both `→ none`): the builder's brief stated something about the code that
   did not hold (no screenshot change in 81, an unknown config key skipped in 83), found only
@@ -79,11 +78,16 @@ issue and that no rule changes.
   scrolling and waits for text no card drew passed at once or timed out, caught only by
   reading → issue #379, blocked by #373, which rewrites the same tests.
 - Not findings: 81's expectations written at a width that cuts the line and 82's test helper
-  widened past need (each `test-seam`, `→ none`) are two different one-offs.
-- Metrics: 1 review round in each of 81 to 83 (2 in each of 76 to 80). Reviewer tokens per
-  round 1: 183027, 116347, 182407, within the 100179 to 183027 of every round 1 since phase 76
-  (80's unknown): no drift. Build start to release: 36 min 59 s, 37 min 15 s, 50 min 31 s. Process drift: none;
-  every phase had a worktree, a review and a metrics row.
+  widened past need (each `test-seam`, `→ none`) are two different one-offs; 84's `review-loop`
+  (the search missed the first page's commands) and `tooling` (`src/topics.rs` over the
+  700-line cap, split) are one-offs fixed in code. A file over its cap also came up in 76; both
+  times the cap did its job and the split was cheap, so no new issue.
+- Metrics: 1 review round in each of 81 to 83 and 2 in 84 (2 in each of 76 to 80). Reviewer
+  tokens per round 1: 183027, 116347, 182407, 127985 (84's round 2: 135480), within the 100179
+  to 183027 of every round 1 since phase 76 (80's unknown): no drift. Build start to release:
+  36 min 59 s, 37 min 15 s, 50 min 31 s, 55 min 0 s; the builder's last figures (289936, 196587,
+  362389, 327760) follow each phase's size. Process drift: none; every phase had a worktree, a
+  review and a metrics row.
 
 ### What shipped
 
@@ -117,4 +121,6 @@ issue and that no rule changes.
 
 ## Hurdles
 
-- none recorded
+- `review-loop` Round 1 found a Codex card drawing the same text twice: its title is its first prompt and its prompt the latest, which the plan's states table did not list → code
+- `process` The first `### Sweep` left phase 84, still in flight, to the next sweep, but the sweep report starts after the newest `### Sweep`, so phase 84 would never have been swept; round 2 caught it, and the sweep was rerun over 81 to 84 once 84 merged → code
+- `ci` A second `version` run, started by the PR body's edit, hung in "Complete job" while GitHub's API answered 502 and was cancelled at its 10-minute limit; one rerun passed in 8 s → none

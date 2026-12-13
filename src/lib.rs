@@ -37,6 +37,7 @@ pub mod tabs;
 pub mod text;
 pub mod tidy;
 pub mod tmux;
+pub mod topics;
 pub mod transcript;
 pub mod tui;
 pub mod update;
