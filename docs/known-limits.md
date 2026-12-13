@@ -204,14 +204,15 @@ good; a finding on one still counts as must when it shows new impact.
   them in start order, so the one whose `codex` wrote first goes to the card started first.
   A card moves to a newer rollout of its directory (`/new`) only
   while it is the only running Codex card there; two cards sharing a directory keep the
-  rollouts they first took (`plans/phase-62-codex-cards.md`). Once the hook names a conversation
-  the card follows only what the hook names next.
+  rollouts they first took (`plans/phase-62-codex-cards.md`). Once the card follows a conversation
+  the hook named, it moves only to what the hook names next.
 - **A Codex card shows the conversation it had until the first hook event after a resume inside
   it**: `/resume`, or `codex resume --last` as the session command, switches the card at the end
   of the resumed conversation's first turn or at its first tool call, the first hook events
-  harbour installs; a conversation not typed in a terminal (`source` other than `cli`, such as a
-  `codex exec` run from inside the card, which inherits `HARBOUR_CARD`) is never followed, and
-  each card's record stays in the hook's status folder until 30 days untouched.
+  harbour installs, and up to 5 s later when its rollout was not written yet; a conversation of a
+  source other than `cli` or `vscode` (such as a `codex exec` run from inside the card, which
+  inherits `HARBOUR_CARD`) is never followed, and each card's record stays in the hook's status
+  folder until 30 days untouched.
 - **A Codex card whose rollout is moved or deleted while it runs stays without a conversation
   until it is restarted**: a card that lost its rollout looks for it again only by its id.
 - **Harbour cannot tell when a Codex conversation is open elsewhere**: Codex keeps no registry
