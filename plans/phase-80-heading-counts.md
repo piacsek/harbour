@@ -116,6 +116,7 @@ issue or is declined and that no rule changes.
 - `origin/main` (phase 81, #374) merged in: the compact layout's headings go through the same
   `header_line`, so they show the counts too; two of its tests in `tests/card/compact.rs` that
   pinned a heading without counts now pin it with them.
+- Review round 2 was clean, at 19:29:58Z: 49 min 41 s from build start, 2 rounds.
 
 ## Hurdles
 
