@@ -81,8 +81,12 @@ have, a single session included, and no card carries the repository on its third
   the sidebar; they run at 28 rows.
 - #365 (#370) gave each card and item its own rows while this phase was built; the heading over
   a lone card is an `Item` of 1 row like a group's.
+- Review round 1: one should, fixed in one commit: `harbour --help` and `src/AGENTS.md` still
+  said the `[colors]` table colours a card's repository; the help now says `repository` colours
+  the zoomed headline and Mission Control, and `docs/help.png` is rerendered.
 
 ## Hurdles
 
 - `process` Phase 78 (#361) and #365 (#370) merged while this branch was unshipped, so the screenshots were shot three times and `src/card.rs` and `src/AGENTS.md` met conflicts twice → none
+- `review-loop` Round 1 found `harbour --help` still promising a repository colour on cards; the grep for text about line 3 missed the help's wording "a card's repository" → code
 - `test-seam` App and card tests count the first card's rows from the sidebar's top, so a heading over a lone card moved about thirty row numbers across nine test files → none
