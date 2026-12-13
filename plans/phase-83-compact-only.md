@@ -91,4 +91,6 @@ layout of an unselected card and the `sidebar` setting are deleted in the same c
 
 ## Hurdles
 
-- none recorded
+- `process` The brief expected an old `sidebar` line to fall to the config reader's handling of unknown keys, but the reader refuses them (`deny_unknown_fields`), so removing the key would have stopped harbour from starting; the build stopped and asked, and the line is kept as `IgnoredAny` like `agent` → none
+- `test-seam` Waits for `exited` and `stopped`, which an unselected card no longer draws, timed out or passed at once; they wait for the dot, the title's counts or the jump digits instead → code
+- `test-seam` Six cards no longer overflowed the app tests' screen once they shrank to one row each, so four scroll tests passed without scrolling; they shrink the terminal first → code
