@@ -13,6 +13,7 @@ use ratatui::style::{Color, Modifier};
 mod activity;
 mod colours;
 mod groups;
+mod heights;
 mod titles;
 
 #[test]
