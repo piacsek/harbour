@@ -84,6 +84,8 @@ rows its state needs; the default, `"cards"`, is today's sidebar, untouched.
   keeps a blank facts row, a waiting card with no reason a blank middle row), the facts row uses
   ` · ` as lines 3 and 4 do (the issue's drawing shows two spaces between branch and pull
   request), an unknown state takes 1 row, and no jump digits (#364).
+- Review round 1 was clean: 29 min 35 s from build start (18:40:10Z) to the end of the clean
+  round (19:09:45Z). Phase 80 (#363, #375) was built beside this one.
 
 ## Hurdles
 
