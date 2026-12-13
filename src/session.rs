@@ -96,10 +96,7 @@ impl Session {
             rows,
             cols,
             0,
-            Replies {
-                asked: (role != Role::Agent).then(Asked::default),
-                ..Replies::default()
-            },
+            Replies::default(),
         )));
         let shared = Arc::clone(&parser);
         let replier = writer.clone();
@@ -225,13 +222,7 @@ impl Session {
     }
 
     pub fn keyboard(&self) -> Keyboard {
-        self.parser
-            .lock()
-            .unwrap()
-            .callbacks()
-            .asked
-            .as_ref()
-            .map_or(Keyboard::Legacy, Asked::keyboard)
+        self.parser.lock().unwrap().callbacks().asked.keyboard()
     }
 
     pub fn draw(&self, area: Rect, buffer: &mut Buffer, now: Instant) -> (Option<Position>, u8) {
@@ -582,7 +573,7 @@ struct Replies {
     bytes: Vec<u8>,
     repaint: bool,
     panics: usize,
-    asked: Option<Asked>,
+    asked: Asked,
     shape: u8,
     seen: Option<(u16, u16)>,
     hidden_at: Option<Instant>,
@@ -617,9 +608,7 @@ impl Replies {
     }
 
     fn forget_asked(&mut self) {
-        if let Some(asked) = &mut self.asked {
-            *asked = Asked::default();
-        }
+        self.asked = Asked::default();
     }
 }
 
@@ -647,11 +636,7 @@ impl vt100::Callbacks for Replies {
             }
             _ => {}
         }
-        if let Some(reply) = self
-            .asked
-            .as_mut()
-            .and_then(|asked| asked.csi(first, parameters, last))
-        {
+        if let Some(reply) = self.asked.csi(first, parameters, last) {
             self.bytes.extend(reply);
             return;
         }

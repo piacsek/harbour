@@ -120,6 +120,23 @@ fn escape_goes_to_the_zoomed_session() {
 }
 
 #[test]
+fn ctrl_escape_reaches_a_zoomed_session_that_asked_for_the_kitty_protocol_as_ctrl_escape() {
+    let mut screen = Screen::new(kitty_reader(7));
+    screen.press('n');
+    screen.wait_for("acme agent ready");
+    mission(&mut screen);
+    screen.press('z');
+
+    screen.key(KeyCode::Esc, KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for("acme agent read:");
+    assert!(
+        shown.contains("acme agent read: 1b 5b 32 37 3b 35 75"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn a_paste_goes_to_the_zoomed_session() {
     let mut screen = Screen::new(raw_reader(2));
     screen.press('n');
@@ -377,4 +394,12 @@ fn chips(count: usize, zoomed: usize) -> String {
 
 fn bottom(screen: &mut Screen) -> String {
     screen.draw().lines().last().unwrap_or_default().to_string()
+}
+
+fn kitty_reader(length: usize) -> Vec<String> {
+    script(&format!(
+        "stty raw -echo; printf '\\033[>1u' >&2; echo 'acme agent ready' >&2; \
+         dd bs=1 count={length} 2>/dev/null | od -An -tx1 | tr -s ' \\n' '  ' | \
+         sed 's/^/acme agent read:/' >&2; exec sleep 600"
+    ))
 }

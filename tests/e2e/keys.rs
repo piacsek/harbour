@@ -8,6 +8,7 @@ use crate::{
 const XTERM: &str = "\\033[>4;2m";
 const KITTY: &str = "\\033[>1u";
 const XTERM_ONE: &str = "\\033[>4;1m";
+const CLAUDE_CODE: &str = "\\033[<u\\033[>5u\\033[>4;2m";
 
 #[test]
 #[ignore]
@@ -322,15 +323,16 @@ fn ctrl_i_reaches_an_editor_that_asked_for_modify_other_keys_apart_from_tab() {
 
 #[test]
 #[ignore]
-fn claude_code_that_asked_for_the_kitty_protocol_gets_the_keys_it_gets_without_asking() {
-    let Some((_home, server)) = asking_raw_agent("asked-kitty-agent", "csi-u", KITTY) else {
+fn claude_code_after_its_startup_request_gets_its_keys_in_the_kitty_form_and_ctrl_bracket_as_escape()
+ {
+    let Some((_home, server)) = asking_raw_agent("asked-kitty-agent", "csi-u", CLAUDE_CODE) else {
         return;
     };
 
-    server.send_keys(&["C-Escape", "S-Enter", "z"]);
+    server.send_keys(&["C-Escape", "S-Enter", "C-[", "z"]);
 
-    let screen = server.wait_for_screen("read:^^|z");
-    assert!(screen.contains("read:^^|z"), "{screen}");
+    let screen = server.wait_for_screen("read:^[27;5u^[13;2u^[27uz");
+    assert!(screen.contains("read:^[27;5u^[13;2u^[27uz"), "{screen}");
 }
 
 #[test]
