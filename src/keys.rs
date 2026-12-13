@@ -21,6 +21,30 @@ pub fn encode_as(key: KeyEvent, application_cursor: bool, keyboard: Keyboard) ->
     }
 }
 
+pub fn encode_beyond_legacy(
+    key: KeyEvent,
+    application_cursor: bool,
+    keyboard: Keyboard,
+) -> Vec<u8> {
+    if legacy_falls_short(key) {
+        encode_as(key, application_cursor, keyboard)
+    } else {
+        encode(key, application_cursor)
+    }
+}
+
+fn legacy_falls_short(key: KeyEvent) -> bool {
+    let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+    match key.code {
+        KeyCode::Esc | KeyCode::Enter | KeyCode::Tab | KeyCode::Backspace => true,
+        KeyCode::BackTab => key.modifiers - KeyModifiers::SHIFT != KeyModifiers::NONE,
+        KeyCode::Char(c) if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            shift && c.is_ascii_alphabetic() || control(c).is_none()
+        }
+        _ => false,
+    }
+}
+
 fn xterm(key: KeyEvent, application_cursor: bool, every_modified_key: bool) -> Vec<u8> {
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -203,13 +227,24 @@ const KITTY_DEPTH: usize = 16;
 #[derive(Clone, Debug, Default)]
 pub struct Asked {
     level: u16,
+    main: Flags,
+    alternate: Flags,
+}
+
+#[derive(Clone, Debug, Default)]
+struct Flags {
     kitty: u16,
     pushed: Vec<u16>,
 }
 
 impl Asked {
-    pub fn keyboard(&self) -> Keyboard {
-        if self.kitty & 1 == 1 {
+    pub fn keyboard(&self, alternate: bool) -> Keyboard {
+        let flags = if alternate {
+            &self.alternate
+        } else {
+            &self.main
+        };
+        if flags.kitty & 1 == 1 {
             Keyboard::Kitty
         } else if self.level > 1 {
             Keyboard::XtermTwo
@@ -220,7 +255,18 @@ impl Asked {
         }
     }
 
-    pub fn csi(&mut self, first: Option<u8>, parameters: &[&[u16]], last: char) -> Option<Vec<u8>> {
+    pub fn csi(
+        &mut self,
+        alternate: bool,
+        first: Option<u8>,
+        parameters: &[&[u16]],
+        last: char,
+    ) -> Option<Vec<u8>> {
+        let flags = if alternate {
+            &mut self.alternate
+        } else {
+            &mut self.main
+        };
         let value = |index: usize| {
             parameters
                 .get(index)
@@ -233,26 +279,26 @@ impl Asked {
             }
             (Some(b'>'), 'n') if value(0) == Some(4) => self.level = 0,
             (Some(b'>'), 'u') => {
-                if self.pushed.len() == KITTY_DEPTH {
-                    self.pushed.remove(0);
+                if flags.pushed.len() == KITTY_DEPTH {
+                    flags.pushed.remove(0);
                 }
-                self.pushed.push(self.kitty);
-                self.kitty = value(0).unwrap_or(0) & 1;
+                flags.pushed.push(flags.kitty);
+                flags.kitty = value(0).unwrap_or(0) & 1;
             }
             (Some(b'<'), 'u') => {
                 for _ in 0..value(0).unwrap_or(1).max(1) {
-                    self.kitty = self.pushed.pop().unwrap_or(0);
+                    flags.kitty = flags.pushed.pop().unwrap_or(0);
                 }
             }
             (Some(b'='), 'u') => {
-                let flags = value(0).unwrap_or(0) & 1;
-                self.kitty = match value(1).unwrap_or(1) {
-                    2 => self.kitty | flags,
-                    3 => self.kitty & !flags,
-                    _ => flags,
+                let asked = value(0).unwrap_or(0) & 1;
+                flags.kitty = match value(1).unwrap_or(1) {
+                    2 => flags.kitty | asked,
+                    3 => flags.kitty & !asked,
+                    _ => asked,
                 };
             }
-            (Some(b'?'), 'u') => return Some(format!("\x1b[?{}u", self.kitty).into_bytes()),
+            (Some(b'?'), 'u') => return Some(format!("\x1b[?{}u", flags.kitty).into_bytes()),
             _ => {}
         }
         None

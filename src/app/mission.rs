@@ -15,7 +15,6 @@ use crate::agent::Agent;
 use crate::card::Ended;
 use crate::field::Field;
 use crate::keymap::Action;
-use crate::keys;
 use crate::mission::{
     Marks, Move, border, dots, footer, input_box, label, marks, matches, note, nothing, order,
     page, small, step, strip, summary, tiles, title, turn, typing, zoom_areas, zoom_footer,
@@ -159,7 +158,7 @@ impl App {
             }
             return;
         };
-        let bytes = keys::encode(key, session.application_cursor());
+        let bytes = super::key::to_agent(session, key);
         if bytes.is_empty() {
             return;
         }

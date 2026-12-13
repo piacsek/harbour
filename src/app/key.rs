@@ -192,7 +192,7 @@ impl App {
         let bytes = if on_editor {
             beside(session, key)
         } else {
-            keys::encode(key, session.application_cursor())
+            to_agent(session, key)
         };
         if bytes.is_empty() {
             return true;
@@ -309,6 +309,10 @@ pub(super) fn beside(session: &Session, key: KeyEvent) -> Vec<u8> {
         Keyboard::Legacy => keys::encode(plain_enter(key), session.application_cursor()),
         keyboard => keys::encode_as(key, session.application_cursor(), keyboard),
     }
+}
+
+pub(super) fn to_agent(session: &Session, key: KeyEvent) -> Vec<u8> {
+    keys::encode_beyond_legacy(key, session.application_cursor(), session.keyboard())
 }
 
 fn plain_enter(key: KeyEvent) -> KeyEvent {
