@@ -61,8 +61,8 @@ fn the_selected_card_is_bold_on_every_line() {
 
     screen.wait_for("exited 3");
 
-    assert!(screen.cell(5, 1).modifier.contains(Modifier::BOLD));
     assert!(screen.cell(5, 2).modifier.contains(Modifier::BOLD));
+    assert!(screen.cell(5, 3).modifier.contains(Modifier::BOLD));
 }
 
 #[test]
@@ -203,14 +203,45 @@ fn the_narrow_layout_shows_the_same_cards_across_the_whole_width() {
 }
 
 #[test]
-fn the_third_line_shows_the_repository_and_branch_the_session_started_in() {
+fn the_third_line_shows_the_branch_the_session_started_in() {
     let scratch = tempfile::tempdir().unwrap();
     let repository = repository(scratch.path(), "acme-api", "main");
     let mut screen = picked_in(&repository, "sleep 600");
 
-    let shown = screen.wait_for("acme-api · main");
+    let shown = wait_for_third_line(&mut screen, "main");
 
-    assert_eq!(third_line(&shown, "acme-api 1"), "acme-api · main");
+    assert_eq!(third_line(&shown, "acme-api 1"), "main");
+}
+
+#[test]
+fn a_lone_session_has_its_repositorys_heading_above_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = repository(scratch.path(), "acme-api", "main");
+    let mut screen = picked_in(&repository, "sleep 600");
+
+    let shown = wait_for_third_line(&mut screen, "main");
+
+    assert!(
+        heading(&shown, "acme-api 1").starts_with("acme-api ─"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_session_outside_a_repository_has_its_folders_name_as_its_heading() {
+    let scratch = tempfile::tempdir().unwrap();
+    let folder = scratch.path().join("acme-notes");
+    fs::create_dir_all(&folder).unwrap();
+    let mut screen = picked_in(&folder, "sleep 600");
+
+    let shown = screen.wait_until("the folder's heading", |shown| {
+        heading(shown, "acme-notes 1").starts_with("acme-notes ─")
+    });
+
+    assert!(
+        heading(&shown, "acme-notes 1").starts_with("acme-notes ─"),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -218,13 +249,13 @@ fn the_third_line_follows_a_branch_switch() {
     let scratch = tempfile::tempdir().unwrap();
     let repository = repository(scratch.path(), "acme-api", "main");
     let mut screen = picked_in(&repository, "sleep 600");
-    let before = screen.wait_for("acme-api · main");
-    assert!(before.contains("acme-api · main"), "{before}");
+    let before = wait_for_third_line(&mut screen, "main");
+    assert_eq!(third_line(&before, "acme-api 1"), "main");
 
     fs::write(repository.join(".git/HEAD"), "ref: refs/heads/fix-login\n").unwrap();
 
-    let shown = screen.wait_for("acme-api · fix-login");
-    assert_eq!(third_line(&shown, "acme-api 1"), "acme-api · fix-login");
+    let shown = wait_for_third_line(&mut screen, "fix-login");
+    assert_eq!(third_line(&shown, "acme-api 1"), "fix-login");
 }
 
 #[test]
@@ -232,15 +263,17 @@ fn an_exited_session_keeps_the_place_it_last_ran_in() {
     let scratch = tempfile::tempdir().unwrap();
     let repository = repository(scratch.path(), "acme-api", "main");
     let mut screen = picked_in(&repository, "exit 3");
-    let before = screen.wait_for_all(&["exited 3", "acme-api · main"]);
+    let before = screen.wait_until("the exit and the branch", |shown| {
+        shown.contains("exited 3") && third_line(shown, "acme-api 1") == "main"
+    });
     assert!(before.contains("exited 3"), "{before}");
-    assert!(before.contains("acme-api · main"), "{before}");
+    assert_eq!(third_line(&before, "acme-api 1"), "main");
 
     fs::write(repository.join(".git/HEAD"), "ref: refs/heads/fix-login\n").unwrap();
     sleep(Duration::from_millis(700));
 
     let shown = screen.draw();
-    assert_eq!(third_line(&shown, "acme-api 1"), "acme-api · main");
+    assert_eq!(third_line(&shown, "acme-api 1"), "main");
 }
 
 #[test]
@@ -259,13 +292,10 @@ fn the_third_line_draws_in_the_colours_the_app_was_given() {
     let mut screen = Screen::of(app);
     screen.press('n');
 
-    screen.wait_for("acme-api · main");
+    let shown = wait_for_third_line(&mut screen, "main");
 
-    let shown = screen.draw();
-    let repository = column_of(&shown, 3, "acme-api");
-    let branch = column_of(&shown, 3, "main");
-    assert_eq!(screen.cell(repository, 3).fg, Color::Green);
-    assert_eq!(screen.cell(branch, 3).fg, Color::Yellow);
+    let branch = column_of(&shown, 4, "main");
+    assert_eq!(screen.cell(branch, 4).fg, Color::Yellow);
 }
 
 fn picked_in(directory: &Path, agent: &str) -> Screen {
@@ -284,6 +314,20 @@ fn repository(parent: &Path, name: &str, branch: &str) -> PathBuf {
     )
     .unwrap();
     repository
+}
+
+fn wait_for_third_line(screen: &mut Screen, line: &str) -> String {
+    screen.wait_until(line, |shown| third_line(shown, "acme-api 1") == line)
+}
+
+fn heading(shown: &str, title: &str) -> String {
+    let lines: Vec<&str> = shown.lines().collect();
+    lines
+        .iter()
+        .position(|line| line.contains(title))
+        .and_then(|at| at.checked_sub(1))
+        .map(|above| crate::inside(lines[above]).trim().to_string())
+        .unwrap_or_default()
 }
 
 fn third_line(shown: &str, title: &str) -> String {

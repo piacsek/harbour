@@ -13,34 +13,49 @@ use crate::{idle, row};
 
 #[test]
 fn a_group_draws_its_repository_and_a_rule_above_its_first_card() {
-    let rows = drawn(&[idle().in_group(true), idle().in_group(false)], 1, 30, 11);
+    let rows = drawn(&[idle(), idle()], 1, 30, 11);
 
     assert_eq!(rows[0], format!("  acme-api {}", "─".repeat(19)));
     assert_eq!(rows[1], "  ○ acme-api 1              3m");
 }
 
 #[test]
+fn a_card_alone_in_its_repository_draws_its_repository_and_a_rule_above_it() {
+    let rows = drawn(&[idle()], 0, 30, 6);
+
+    assert_eq!(rows[0], format!("  acme-api {}", "─".repeat(19)));
+    assert_eq!(rows[1], "▌ ○ acme-api 1              3m");
+}
+
+#[test]
+fn a_card_alone_in_its_repository_drops_the_repository_from_its_third_line() {
+    let rows = drawn(&[branched("fix-login")], 0, 30, 6);
+
+    assert_eq!(rows[3], "▌   fix-login");
+}
+
+#[test]
 fn the_cards_of_a_group_keep_a_blank_line_between_them() {
-    let rows = drawn(&[idle().in_group(true), idle().in_group(false)], 1, 30, 11);
+    let rows = drawn(&[idle(), idle()], 1, 30, 11);
 
     assert_eq!(rows[5], "");
     assert_eq!(rows[6], "▌ ○ acme-api 1              3m");
 }
 
 #[test]
-fn a_card_after_a_group_starts_after_the_blank_line() {
-    let cards = [idle().in_group(true), idle().in_group(false), other()];
+fn a_lone_card_after_a_group_gets_its_own_heading_after_the_blank_line() {
+    let cards = [idle(), idle(), other()];
 
-    let rows = drawn(&cards, 2, 30, 15);
+    let rows = drawn(&cards, 2, 30, 16);
 
     assert_eq!(rows[10], "");
-    assert_eq!(rows[11], "▌ ○ acme-web 1              3m");
-    assert_eq!(rows[13], "▌   acme-web");
+    assert_eq!(rows[11], format!("  acme-web {}", "─".repeat(19)));
+    assert_eq!(rows[12], "▌ ○ acme-web 1              3m");
 }
 
 #[test]
 fn the_header_is_dimmed() {
-    let buffer = buffer(&[idle().in_group(true), idle().in_group(false)], 1, 30, 11);
+    let buffer = buffer(&[idle(), idle()], 1, 30, 11);
 
     assert!(buffer[(2, 0)].modifier.contains(Modifier::DIM));
     assert!(buffer[(12, 0)].modifier.contains(Modifier::DIM));
@@ -48,7 +63,7 @@ fn the_header_is_dimmed() {
 
 #[test]
 fn the_header_is_never_drawn_as_selected() {
-    let buffer = buffer(&[idle().in_group(true), idle().in_group(false)], 0, 30, 11);
+    let buffer = buffer(&[idle(), idle()], 0, 30, 11);
 
     assert_eq!(
         row(&buffer, 0, 30),
@@ -59,7 +74,7 @@ fn the_header_is_never_drawn_as_selected() {
 
 #[test]
 fn a_card_in_a_group_drops_the_repository_from_its_third_line() {
-    let cards = [branched("fix-login").in_group(true), idle().in_group(false)];
+    let cards = [branched("fix-login"), idle()];
 
     let rows = drawn(&cards, 1, 30, 11);
 
@@ -68,17 +83,14 @@ fn a_card_in_a_group_drops_the_repository_from_its_third_line() {
 
 #[test]
 fn a_card_in_a_group_with_no_branch_has_an_empty_third_line() {
-    let rows = drawn(&[idle().in_group(true), idle().in_group(false)], 0, 30, 11);
+    let rows = drawn(&[idle(), idle()], 0, 30, 11);
 
     assert_eq!(rows[8], "");
 }
 
 #[test]
 fn with_icons_a_card_in_a_group_keeps_its_branch_glyph_and_no_repository_glyph() {
-    let cards = [
-        branched("fix-login").with_icons().in_group(true),
-        idle().in_group(false),
-    ];
+    let cards = [branched("fix-login").with_icons(), idle()];
 
     let rows = drawn(&cards, 1, 30, 11);
 
@@ -87,10 +99,7 @@ fn with_icons_a_card_in_a_group_keeps_its_branch_glyph_and_no_repository_glyph()
 
 #[test]
 fn at_the_narrowest_sidebar_a_long_name_is_cut_and_shows_no_rule() {
-    let cards = [
-        named("acme-platform-api").in_group(true),
-        idle().in_group(false),
-    ];
+    let cards = [named("acme-platform-api"), idle()];
 
     let rows = drawn(&cards, 1, 13, 11);
 
@@ -99,7 +108,7 @@ fn at_the_narrowest_sidebar_a_long_name_is_cut_and_shows_no_rule() {
 
 #[test]
 fn at_the_narrowest_sidebar_a_name_that_leaves_no_column_after_its_space_shows_no_rule() {
-    let cards = [named("acme-infra").in_group(true), idle().in_group(false)];
+    let cards = [named("acme-infra"), idle()];
 
     let rows = drawn(&cards, 1, 13, 11);
 
@@ -108,17 +117,14 @@ fn at_the_narrowest_sidebar_a_name_that_leaves_no_column_after_its_space_shows_n
 
 #[test]
 fn at_the_narrowest_sidebar_a_short_name_keeps_the_rule_to_the_edge() {
-    let rows = drawn(&[idle().in_group(true), idle().in_group(false)], 1, 13, 11);
+    let rows = drawn(&[idle(), idle()], 1, 13, 11);
 
     assert_eq!(rows[0], "  acme-api ──");
 }
 
 #[test]
 fn a_cjk_name_at_the_narrowest_sidebar_is_cut_between_wide_characters() {
-    let cards = [
-        named("東京リポジトリ").in_group(true),
-        idle().in_group(false),
-    ];
+    let cards = [named("東京リポジトリ"), idle()];
 
     let rows = drawn(&cards, 1, 13, 11);
 
@@ -127,7 +133,7 @@ fn a_cjk_name_at_the_narrowest_sidebar_is_cut_between_wide_characters() {
 
 #[test]
 fn a_short_cjk_name_keeps_the_rule_to_the_edge_by_columns() {
-    let cards = [named("東京リポ").in_group(true), idle().in_group(false)];
+    let cards = [named("東京リポ"), idle()];
 
     let rows = drawn(&cards, 1, 13, 11);
 
@@ -136,7 +142,7 @@ fn a_short_cjk_name_keeps_the_rule_to_the_edge_by_columns() {
 
 #[test]
 fn scrolling_up_to_a_groups_first_card_shows_its_header() {
-    let cards = [other(), idle().in_group(true), idle().in_group(false)];
+    let cards = [other(), idle(), idle()];
     let mut sidebar = Sidebar::default();
     scrolled(&mut sidebar, &cards, 2, 5);
 
@@ -148,7 +154,7 @@ fn scrolling_up_to_a_groups_first_card_shows_its_header() {
 
 #[test]
 fn scrolling_down_to_a_groups_first_card_shows_its_header() {
-    let cards = [other(), idle().in_group(true), idle().in_group(false)];
+    let cards = [other(), idle(), idle()];
     let mut sidebar = Sidebar::default();
     scrolled(&mut sidebar, &cards, 0, 5);
 
@@ -160,7 +166,7 @@ fn scrolling_down_to_a_groups_first_card_shows_its_header() {
 
 #[test]
 fn a_sidebar_too_short_for_the_header_keeps_the_selected_card_whole() {
-    let cards = [other(), idle().in_group(true), idle().in_group(false)];
+    let cards = [other(), idle(), idle()];
     let mut sidebar = Sidebar::default();
     scrolled(&mut sidebar, &cards, 2, 4);
 
@@ -171,11 +177,11 @@ fn a_sidebar_too_short_for_the_header_keeps_the_selected_card_whole() {
 
 #[test]
 fn a_header_with_no_room_for_its_first_card_below_it_is_not_drawn() {
-    let cards = [other(), idle().in_group(true), idle().in_group(false)];
+    let cards = [other(), idle(), idle()];
 
-    let rows = drawn(&cards, 0, 30, 6);
+    let rows = drawn(&cards, 0, 30, 7);
 
-    assert_eq!(rows[5], "");
+    assert_eq!(rows[6], "");
 }
 
 fn drawn(cards: &[Card], selected: usize, width: u16, height: u16) -> Vec<String> {

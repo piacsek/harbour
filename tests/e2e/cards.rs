@@ -417,7 +417,7 @@ fn the_demo_shows_a_stopped_session_it_remembers() {
     let rows = [
         "○ acme-docs cleanup",
         "stopped",
-        "acme-docs · main",
+        "acme-docs ─",
         counted.as_str(),
     ];
     let screen = server.wait_for_screen_all(&rows);

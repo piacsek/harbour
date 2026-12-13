@@ -208,7 +208,7 @@ fn the_selected_working_session_shows_no_second_line_beside_its_editor() {
 }
 
 #[test]
-fn the_third_line_takes_the_transcripts_directory_branch_and_pull_request() {
+fn the_heading_and_the_third_line_take_the_transcripts_directory_branch_and_pull_request() {
     let claude = Claude::new();
     let repository = claude.repository("acme-web", "main");
     claude.transcript(ID, r#"{"type":"ai-title","aiTitle":"Ship the web login"}"#);
@@ -223,9 +223,10 @@ fn the_third_line_takes_the_transcripts_directory_branch_and_pull_request() {
     let mut screen = claude.screen("busy", ID);
     screen.press('n');
 
-    let shown = screen.wait_for("acme-web · fix-login · #42");
+    let shown = screen.wait_for_all(&["acme-web ─", "fix-login · #42"]);
 
-    assert!(shown.contains("acme-web · fix-login · #42"), "{shown}");
+    assert!(shown.contains("acme-web ─"), "{shown}");
+    assert!(shown.contains("fix-login · #42"), "{shown}");
 }
 
 #[test]
@@ -301,13 +302,13 @@ fn the_fourth_line_counts_the_subagents_still_running() {
     screen.press('n');
     let one = activity(&[(Kind::Subagents, "1")]);
     let before = screen.wait_for(&one);
-    assert_eq!(below(&before, "acme-api · main"), one, "{before}");
+    assert_eq!(below(&before, "main"), one, "{before}");
 
     claude.subagent(ID, "agent-a2", r#"{"agentType":"Plan"}"#);
 
     let two = activity(&[(Kind::Subagents, "2")]);
     let shown = screen.wait_for(&two);
-    assert_eq!(below(&shown, "acme-api · main"), two, "{shown}");
+    assert_eq!(below(&shown, "main"), two, "{shown}");
 }
 
 #[test]
@@ -327,13 +328,13 @@ fn the_fourth_line_counts_the_tasks_done_in_the_claude_config() {
     screen.press('n');
     let open = activity(&[(Kind::Tasks, "1/2")]);
     let before = screen.wait_for(&open);
-    assert_eq!(below(&before, "acme-api · main"), open, "{before}");
+    assert_eq!(below(&before, "main"), open, "{before}");
 
     claude.task(ID, "2.json", r#"{"id":"2","status":"completed"}"#);
 
     let done = activity(&[(Kind::TasksDone, "2/2")]);
     let shown = screen.wait_for(&done);
-    assert_eq!(below(&shown, "acme-api · main"), done, "{shown}");
+    assert_eq!(below(&shown, "main"), done, "{shown}");
 }
 
 #[test]

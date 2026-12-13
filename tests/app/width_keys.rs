@@ -330,9 +330,9 @@ fn a_cjk_name_stays_whole_in_the_narrowest_sidebar() {
     narrower(&mut screen);
 
     screen.draw();
-    assert_eq!(screen.cell(11, 1).symbol(), "倉");
-    assert_eq!(screen.cell(13, 1).symbol(), "…");
-    assert!(focused(screen.cell(14, 1).symbol()));
+    assert_eq!(screen.cell(11, 2).symbol(), "倉");
+    assert_eq!(screen.cell(13, 2).symbol(), "…");
+    assert!(focused(screen.cell(14, 2).symbol()));
     assert!(unfocused(screen.cell(15, 0).symbol()));
 }
 

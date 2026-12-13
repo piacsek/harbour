@@ -39,9 +39,9 @@ HARBOUR_PREFIX outrank the file's editor, picker, session_command and prefix;
 the other settings are read from the file only. prefix names another prefix
 (C-] or C-Space, for one), and a [keys] table moves an action to another key,
 or to none, as zoom = \"f\" or usage = \"none\". A [colors] table sets the
-colour of a card's repository, branch and pull_request (each a colour name or
-#rrggbb; blue, magenta and cyan by default). config prints each setting and
-where it comes from.
+colour of repository (in the zoomed headline and Mission Control), branch and
+pull_request (each a colour name or #rrggbb; blue, magenta and cyan by
+default). config prints each setting and where it comes from.
 With claude and codex both on PATH, n opens a new session window: the
 directory (the selected card's) and the agent (the last one started), j k
 between them, l picks another directory, h l the agent, Enter starts.

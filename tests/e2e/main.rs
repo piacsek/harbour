@@ -356,7 +356,7 @@ fn the_demo_shows_a_made_up_session_in_each_state() {
         "exited 1",
         "acme-web ─",
         "· acme-infra 5",
-        "acme-infra · tidy-dns",
+        "tidy-dns",
         "fix the flaky retry test in acme/api",
     ];
     let screen = server.wait_for_screen_all(&rows);

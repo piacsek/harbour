@@ -155,8 +155,8 @@ fn the_bar_stays_on_the_selected_session_while_the_pane_has_focus() {
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
     screen.draw();
 
-    assert_eq!(screen.cell(1, 1).symbol(), "▌");
-    assert_eq!(screen.cell(1, 1).fg, Color::Cyan);
+    assert_eq!(screen.cell(1, 2).symbol(), "▌");
+    assert_eq!(screen.cell(1, 2).fg, Color::Cyan);
 }
 
 #[test]
@@ -207,8 +207,8 @@ fn the_bar_of_the_selected_session_takes_the_accent() {
 
     screen.draw();
 
-    assert_eq!(screen.cell(1, 1).symbol(), "▌");
-    assert_eq!(screen.cell(1, 1).fg, ACCENT);
+    assert_eq!(screen.cell(1, 2).symbol(), "▌");
+    assert_eq!(screen.cell(1, 2).fg, ACCENT);
 }
 
 #[test]

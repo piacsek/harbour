@@ -1,21 +1,5 @@
 use std::ops::Range;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Member {
-    Alone,
-    First,
-    Later,
-}
-
-pub fn member<T: PartialEq>(keys: &[T], at: usize) -> Member {
-    match run(keys, at) {
-        Some(group) if group.len() < 2 => Member::Alone,
-        Some(group) if group.start == at => Member::First,
-        Some(_) => Member::Later,
-        None => Member::Alone,
-    }
-}
-
 pub fn order<T: PartialEq>(keys: &[T]) -> Vec<usize> {
     let mut order = Vec::with_capacity(keys.len());
     for (first, key) in keys.iter().enumerate() {

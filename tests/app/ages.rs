@@ -19,7 +19,7 @@ fn a_working_session_shows_how_long_it_has_been_in_its_state_at_the_right_edge()
     let line = first_line(&shown);
     assert!(line.starts_with(&format!("● {} 1", directory())), "{shown}");
     assert!(line.ends_with(" 3m"), "{shown}");
-    assert_eq!(right_edge(&shown, 1), "3m");
+    assert_eq!(right_edge(&shown, 2), "3m");
 }
 
 #[test]
@@ -33,7 +33,7 @@ fn hours_and_days_show_in_whole_units() {
 
     let shown = screen.wait_for(" 2d");
 
-    assert_eq!(right_edge(&shown, 1), "2d");
+    assert_eq!(right_edge(&shown, 2), "2d");
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn an_exited_session_shows_the_time_since_harbour_saw_it_exit() {
 
     let shown = screen.wait_for("exited 3");
 
-    assert_eq!(right_edge(&shown, 1), "<1m");
+    assert_eq!(right_edge(&shown, 2), "<1m");
 }
 
 #[test]
@@ -97,7 +97,7 @@ fn since(registry: &Path, status: &str, seconds: u64) -> Vec<String> {
 }
 
 fn first_line(shown: &str) -> String {
-    crate::inside(shown.lines().nth(1).unwrap())
+    crate::inside(shown.lines().nth(2).unwrap())
         .trim_end()
         .to_string()
 }

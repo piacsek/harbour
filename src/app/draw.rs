@@ -13,7 +13,6 @@ use crate::agent::Agent;
 use crate::card::{self, Card, Ended};
 use crate::editor::Changes;
 use crate::footer;
-use crate::group::Member;
 use crate::help;
 use crate::hints;
 use crate::state;
@@ -134,13 +133,11 @@ impl App {
                 editor.session.resize(editing.height, editing.width);
             }
         }
-        let members = self.members();
         let cards: Vec<Card> = self
             .sessions
             .iter()
             .zip(notes)
-            .zip(members)
-            .map(|((entry, note), member)| {
+            .map(|(entry, note)| {
                 let card = Card::new(
                     &entry.name,
                     note,
@@ -150,11 +147,6 @@ impl App {
                     entry.transcript.as_ref().map(Transcript::facts),
                 )
                 .renamed(entry.given.as_deref());
-                let card = match member {
-                    Member::Alone => card,
-                    Member::First => card.in_group(true),
-                    Member::Later => card.in_group(false),
-                };
                 if self.nerd_font {
                     card.with_icons()
                 } else {

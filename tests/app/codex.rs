@@ -29,7 +29,7 @@ fn a_codex_session_shows_its_rollouts_title_and_works_once_its_task_starts() {
     let shown = screen.wait_for("● Fix the flaky login test");
 
     assert!(shown.contains("● Fix the flaky login test"), "{shown}");
-    assert_eq!(screen.cell(3, 1).fg, Color::Yellow);
+    assert_eq!(screen.cell(3, 2).fg, Color::Yellow);
 }
 
 #[test]

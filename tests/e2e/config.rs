@@ -549,16 +549,19 @@ fn a_ctrl_semicolon_prefix_from_the_file_opens_on_the_xterm_form_of_ctrl_semicol
 #[ignore]
 fn the_fact_colours_from_the_file_colour_the_cards_third_line() {
     let home = tempfile::tempdir().unwrap();
-    write_config(home.path(), "[colors]\nrepository = \"red\"\n");
+    let git = home.path().join("acme-api").join(".git");
+    std::fs::create_dir_all(&git).unwrap();
+    std::fs::write(git.join("HEAD"), "ref: refs/heads/acme-fix\n").unwrap();
+    write_config(home.path(), "[colors]\nbranch = \"red\"\n");
     let server = Server::start("config-colors", 160, 20);
     server.run(home.path(), &[(SESSION_COMMAND, AGENT)], &[]);
     server.wait_for_screen("press n to start one");
 
     server.send_keys(&["n"]);
-    server.wait_for_screen("acme agent in acme-api");
+    server.wait_for_screen_all(&["acme agent in acme-api", "acme-fix"]);
 
-    let third = coloured_row(&server, 3);
-    assert!(third.contains("\u{1b}[38;5;1macme-api"), "{third:?}");
+    let third = coloured_row(&server, 4);
+    assert!(third.contains("\u{1b}[38;5;1macme-fix"), "{third:?}");
 }
 
 fn coloured(server: &Server) -> String {

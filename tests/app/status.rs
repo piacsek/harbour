@@ -27,7 +27,7 @@ fn a_busy_session_shows_a_yellow_filled_dot() {
     let shown = screen.wait_for(&format!("● {} 1", directory()));
 
     assert!(shown.contains(&format!("● {} 1", directory())), "{shown}");
-    assert_eq!(screen.cell(3, 1).fg, Color::Yellow);
+    assert_eq!(screen.cell(3, 2).fg, Color::Yellow);
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn the_accent_leaves_the_dots_their_colours() {
 
     screen.wait_for(&format!("● {} 1", directory()));
 
-    assert_eq!(screen.cell(3, 1).fg, Color::Yellow);
+    assert_eq!(screen.cell(3, 2).fg, Color::Yellow);
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn a_session_running_a_shell_command_shows_as_working() {
     let shown = screen.wait_for(&format!("● {} 1", directory()));
 
     assert!(shown.contains(&format!("● {} 1", directory())), "{shown}");
-    assert_eq!(screen.cell(3, 1).fg, Color::Yellow);
+    assert_eq!(screen.cell(3, 2).fg, Color::Yellow);
 }
 
 #[test]
@@ -183,12 +183,12 @@ fn a_session_waiting_on_you_shows_a_red_target_and_what_it_waits_for() {
     let name = format!("◉ {} 1", directory());
     assert!(shown.contains(&name), "{shown}");
     assert_eq!(below(&shown, &name), "permission prompt");
-    assert_eq!(screen.cell(3, 1).fg, Color::Red);
+    assert_eq!(screen.cell(3, 2).fg, Color::Red);
     assert_eq!(
-        screen.cell(last_column(&shown, "prompt", 2), 2).fg,
+        screen.cell(last_column(&shown, "prompt", 3), 3).fg,
         Color::Red
     );
-    assert_eq!(screen.cell(5, 1).fg, Color::Reset);
+    assert_eq!(screen.cell(5, 2).fg, Color::Reset);
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn a_session_waiting_without_a_reason_shows_the_red_target_alone() {
     let shown = screen.wait_for(&row);
 
     assert_eq!(below(&shown, &row), "");
-    assert_eq!(screen.cell(3, 1).fg, Color::Red);
+    assert_eq!(screen.cell(3, 2).fg, Color::Red);
 }
 
 #[test]
@@ -223,8 +223,8 @@ fn an_exited_session_shows_a_dim_hollow_dot_whatever_its_file_says() {
 
     let name = format!("○ {} 1", directory());
     assert_eq!(below(&shown, &name), "exited 3");
-    assert!(screen.cell(3, 1).modifier.contains(Modifier::DIM));
-    assert_eq!(screen.cell(3, 1).fg, Color::Reset);
+    assert!(screen.cell(3, 2).modifier.contains(Modifier::DIM));
+    assert_eq!(screen.cell(3, 2).fg, Color::Reset);
 }
 
 #[test]
@@ -520,7 +520,7 @@ fn wait_for_dot(
     let until = Instant::now() + patience;
     loop {
         screen.draw();
-        let dot = screen.cell(3, 1);
+        let dot = screen.cell(3, 2);
         if done(&dot) {
             return dot;
         }
@@ -536,7 +536,7 @@ fn after_a_read(screen: &mut Screen) -> Cell {
     screen.draw();
     sleep(Duration::from_millis(600));
     screen.draw();
-    screen.cell(3, 1)
+    screen.cell(3, 2)
 }
 
 fn only_file(registry: &Path) -> PathBuf {
@@ -575,7 +575,7 @@ fn wait_for_sidebar_row(screen: &mut Screen, text: &str) -> String {
     let until = Instant::now() + patience;
     loop {
         let shown = screen.draw();
-        let row: String = shown.lines().nth(2).unwrap().chars().take(19).collect();
+        let row: String = shown.lines().nth(3).unwrap().chars().take(19).collect();
         if row.contains(text) {
             return row;
         }
