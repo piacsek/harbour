@@ -192,11 +192,12 @@ fn the_narrowest_sidebar_shows_why_a_card_is_stopped() {
     fs::remove_dir(&gone).unwrap();
     let mut screen = scratch.watching(script("exec sleep 600"));
     screen.resize(60, 20);
+    screen.wait_for("Gone");
+    screen.press('j');
 
     let shown = screen.wait_for("directory gone");
 
     assert_eq!(below(&shown, "Gone"), "directory gone");
-    assert_eq!(below(&shown, "Fix the flaky"), "stopped");
 }
 
 #[test]

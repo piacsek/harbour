@@ -40,28 +40,6 @@ fn capital_g_selects_the_demos_last_card_and_gg_its_first() {
 
 #[test]
 #[ignore]
-fn the_demo_shows_the_last_prompt_of_its_working_session_once_another_card_is_selected() {
-    let home = tempfile::tempdir().unwrap();
-    let server = Server::start("demo-prompt", 160, 26);
-    server.run(home.path(), &[], &["--demo"]);
-    server.wait_for_screen("permission prompt");
-
-    server.send_keys(&["j"]);
-
-    let screen = server.wait_until("the blocked pane and the working card's prompt", |screen| {
-        screen.contains("Do you want to proceed?")
-            && line_below(screen, "● Fix the flaky retry test")
-                .contains("fix the flaky retry test in acme/api")
-    });
-    let prompt = line_below(&screen, "● Fix the flaky retry test");
-    assert!(
-        prompt.contains("fix the flaky retry test in acme/api"),
-        "{screen}"
-    );
-}
-
-#[test]
-#[ignore]
 fn the_demo_shows_a_codex_card_beside_claude_codes() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("demo-codex", 160, 40);
@@ -414,17 +392,11 @@ fn the_demo_shows_a_stopped_session_it_remembers() {
     server.run(home.path(), &[], &["--demo"]);
 
     let counted = format!(" {} ● 2 ◉ 1 ○ 2 · 1 ", sidebar_name());
-    let rows = [
-        "○ acme-docs cleanup",
-        "stopped",
-        "acme-docs ─",
-        counted.as_str(),
-    ];
+    let rows = ["○ acme-docs cleanup", "acme-docs ─", counted.as_str()];
     let screen = server.wait_for_screen_all(&rows);
     assert!(screen.contains(rows[0]), "{screen}");
     assert!(screen.contains(rows[1]), "{screen}");
     assert!(screen.contains(rows[2]), "{screen}");
-    assert!(screen.contains(rows[3]), "{screen}");
 }
 
 #[test]
@@ -476,12 +448,6 @@ fn sidebar(screen: &str) -> String {
         .map(|line| line.chars().take(30).collect::<String>())
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-fn line_below(screen: &str, text: &str) -> String {
-    let mut lines = screen.lines().skip_while(|line| !line.contains(text));
-    lines.next();
-    lines.next().unwrap_or_default().to_string()
 }
 
 fn remembered_files(dir: &Path) -> Vec<PathBuf> {

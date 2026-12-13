@@ -339,24 +339,18 @@ fn the_demo_shows_a_made_up_session_in_each_state() {
     server.run(home.path(), &[], &["--demo"]);
 
     let working = activity(&[(Kind::Subagents, "2"), (Kind::Tasks, "3/7")]);
-    let finished = activity(&[(Kind::TasksDone, "4/4")]);
     let counted = format!(" {} ● 2 ◉ 1 ○ 2 · 1 ", sidebar_name());
     let rows = [
         counted.as_str(),
         "● Fix the flaky retry test",
         "fix-retry · #128",
         working.as_str(),
-        finished.as_str(),
         "◉ Publish the acme-api crate",
         "permission prompt",
         "○ Bump acme-web to the new client",
-        "bump acme/web to the new api client",
-        "main · #131",
         "○ acme-web 4",
-        "exited 1",
         "acme-web ─",
         "· acme-infra 5",
-        "tidy-dns",
         "fix the flaky retry test in acme/api",
     ];
     let screen = server.wait_for_screen_all(&rows);
@@ -371,11 +365,6 @@ fn the_demo_shows_a_made_up_session_in_each_state() {
     assert!(screen.contains(rows[8]), "{screen}");
     assert!(screen.contains(rows[9]), "{screen}");
     assert!(screen.contains(rows[10]), "{screen}");
-    assert!(screen.contains(rows[11]), "{screen}");
-    assert!(screen.contains(rows[12]), "{screen}");
-    assert!(screen.contains(rows[13]), "{screen}");
-    assert!(screen.contains(rows[14]), "{screen}");
-    assert!(screen.contains(rows[15]), "{screen}");
     assert!(!screen.contains("acme-local-branch"), "{screen}");
 }
 

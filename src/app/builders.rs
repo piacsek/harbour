@@ -5,7 +5,7 @@ use ratatui::style::Color;
 
 use super::App;
 use crate::agent::Agent;
-use crate::card::{Layout, Sidebar};
+use crate::card::Sidebar;
 use crate::demo;
 use crate::editor::{EditorDir, Program};
 use crate::facts::Colors;
@@ -52,11 +52,6 @@ impl App {
     pub fn with_colors(mut self, colors: Colors) -> App {
         self.cards = Sidebar::with_colors(colors);
         self.colors = colors;
-        self
-    }
-
-    pub fn with_layout(mut self, layout: Layout) -> App {
-        self.layout = layout;
         self
     }
 

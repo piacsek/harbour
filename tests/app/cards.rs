@@ -28,12 +28,11 @@ fn the_selected_card_has_the_cyan_bar_on_all_four_lines() {
     assert_eq!(screen.cell(1, 4).symbol(), "▌");
     assert_eq!(screen.cell(1, 5).symbol(), "▌");
     assert_eq!(screen.cell(1, 5).fg, Color::Cyan);
-    assert_eq!(screen.cell(1, 6).symbol(), " ");
-    assert_ne!(screen.cell(1, 7).symbol(), "▌");
+    assert_ne!(screen.cell(1, 6).symbol(), "▌");
 }
 
 #[test]
-fn a_blank_line_separates_one_card_from_the_next() {
+fn with_no_setting_an_unselected_card_takes_one_row_and_the_next_follows_it() {
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = Screen::new(numbered_agent(scratch.path()));
     screen.press('n');
@@ -48,10 +47,9 @@ fn a_blank_line_separates_one_card_from_the_next() {
         "{shown}"
     );
     assert!(
-        lines[7].contains(&format!("· {} 2", directory())),
+        lines[3].contains(&format!("· {} 2", directory())),
         "{shown}"
     );
-    assert_eq!(below(&shown, &format!("· {} 1", directory())), "");
 }
 
 #[test]
@@ -85,12 +83,13 @@ fn more_cards_than_fit_scroll_to_keep_the_selected_one_whole() {
         screen.press('n');
         screen.wait_for(&format!("acme agent {started}"));
     }
+    screen.resize(80, 11);
 
     let shown = screen.draw();
 
     let last = format!("· {} 6", directory());
     let line = shown.lines().position(|line| line.contains(&last));
-    assert!(line.is_some_and(|line| line + 2 <= 18), "{shown}");
+    assert!(line.is_some_and(|line| line + 3 <= 8), "{shown}");
     assert!(!shown.contains(&format!("· {} 1", directory())), "{shown}");
 }
 
@@ -102,6 +101,7 @@ fn the_sidebar_scrolls_back_when_the_selection_moves_up() {
         screen.press('n');
         screen.wait_for(&format!("acme agent {started}"));
     }
+    screen.resize(80, 11);
 
     for _ in 0..5 {
         screen.press('k');
@@ -123,6 +123,7 @@ fn the_sidebar_moves_only_when_the_selection_would_leave_it() {
         screen.press('n');
         screen.wait_for(&format!("acme agent {started}"));
     }
+    screen.resize(80, 11);
     let before = screen.draw();
 
     screen.press('k');
@@ -139,6 +140,7 @@ fn a_taller_terminal_shows_the_cards_scrolled_away_again() {
         screen.press('n');
         screen.wait_for(&format!("acme agent {started}"));
     }
+    screen.resize(80, 11);
     let width = screen.terminal.backend().buffer().area.width;
 
     screen.resize(width, 33);
@@ -154,7 +156,7 @@ fn a_taller_terminal_shows_the_cards_scrolled_away_again() {
 fn the_narrow_sidebar_comes_back_scrolled_where_it_was() {
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = Screen::new(numbered_agent(scratch.path()));
-    screen.resize(50, 26);
+    screen.resize(50, 14);
     for started in 1..=12 {
         screen.press('n');
         screen.wait_for(&format!("acme-home {started} "));

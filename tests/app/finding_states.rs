@@ -8,6 +8,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use harbour::app::App;
 use harbour::handoff::{Reply, Verb};
 use harbour::picker::Picker;
+use harbour::state::State;
 
 use crate::deadline;
 use crate::finding::FINDER;
@@ -15,7 +16,9 @@ use crate::handoff::soon;
 use crate::keeping::titled;
 use crate::remembering::{ID, OTHER_ID, Scratch, TITLE};
 use crate::sidebar_name;
-use crate::{Screen, focused_title, home, needs_a_terminal, pane_corner, raw_reader, script};
+use crate::{
+    Screen, directory, focused_title, home, needs_a_terminal, pane_corner, raw_reader, script,
+};
 
 const GONE: &str = "That session is gone";
 const NTH_FINDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/nth-finder/fzf");
@@ -59,7 +62,7 @@ fn a_stopped_card_merged_while_the_list_was_open_jumps_to_the_session_that_holds
 
     fs::write(&go, "").unwrap();
     screen.wait_until("the stopped card to merge", |shown| {
-        !outside_the_list(shown).contains("stopped")
+        merged(&outside_the_list(shown))
     });
     screen.type_text(&format!("{TITLE}\r"));
     screen.wait_until("the popup to close", |shown| !shown.contains("acme fzf"));
@@ -176,7 +179,7 @@ fn a_session_that_had_exited_before_the_list_opened_is_selected() {
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = stoppable_sessions(scratch.path(), 3);
     stop(scratch.path(), 1);
-    screen.wait_for("exited");
+    screen.wait_for(&format!("{} {} 1", State::Exited.glyph(), directory()));
     find_by_prefix(&mut screen);
     screen.wait_for("acme fzf ready");
 
@@ -585,6 +588,12 @@ fn sidebar_text(shown: &str) -> String {
         .map(|line| crate::inside(line).trim_end().to_string())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn merged(shown: &str) -> bool {
+    !shown
+        .lines()
+        .any(|line| line.chars().nth(1).is_some_and(|c| c.is_ascii_digit()))
 }
 
 fn outside_the_list(shown: &str) -> String {

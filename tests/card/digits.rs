@@ -3,7 +3,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
 
-use crate::{exited, idle, row, sidebar};
+use crate::{blocked, exited, idle, row, sidebar};
 
 #[test]
 fn an_unselected_card_shows_its_digit_before_its_dot() {
@@ -22,11 +22,11 @@ fn the_digit_is_dimmed_in_the_default_colour() {
 
 #[test]
 fn only_a_cards_title_row_shows_its_digit() {
-    let (_, buffer) = sidebar(&[idle(), idle()], 1, 40);
+    let (_, buffer) = sidebar(&[blocked(), idle()], 1, 40);
 
+    assert_eq!(buffer[(0, 1)].symbol(), "1");
     assert_eq!(buffer[(0, 2)].symbol(), " ");
     assert_eq!(buffer[(0, 3)].symbol(), " ");
-    assert_eq!(buffer[(0, 4)].symbol(), " ");
 }
 
 #[test]
@@ -74,24 +74,7 @@ fn the_selected_card_shows_the_bar_and_no_digit() {
 fn an_ended_card_shows_its_digit() {
     let (rows, _) = sidebar(&[idle(), exited()], 0, 40);
 
-    assert!(rows[6].starts_with("2 ○"));
-}
-
-#[test]
-fn compact_cards_show_the_same_digits() {
-    let compact = titled(12)
-        .into_iter()
-        .enumerate()
-        .map(|(index, card)| card.compact(index == 8))
-        .collect();
-
-    let shown = digits(compact, 8);
-
-    assert_eq!(shown[0], "1");
-    assert_eq!(shown[7], "8");
-    assert_eq!(shown[8], "▌");
-    assert_eq!(shown[9], "");
-    assert_eq!(shown[11], "9");
+    assert!(rows[5].starts_with("2 ○"));
 }
 
 fn digits(cards: Vec<Card>, selected: usize) -> Vec<String> {

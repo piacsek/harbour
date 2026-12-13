@@ -278,7 +278,7 @@ fn the_prefix_then_z_from_the_sidebar_on_a_card_showing_its_editor_zooms_claude_
 fn leaving_zoom_keeps_the_sidebar_scrolled_where_it_was() {
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = Screen::new(numbered_agent(scratch.path()));
-    screen.resize(120, 26);
+    screen.resize(120, 14);
     for started in 1..=12 {
         screen.press('n');
         screen.wait_for(&format!("acme agent {started}"));

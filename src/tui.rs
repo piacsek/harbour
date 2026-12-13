@@ -63,7 +63,6 @@ pub fn run(config: Config) -> io::Result<()> {
         .with_editor_dir(config.editor_dir().value)
         .with_accent(config.accent().value)
         .with_colors(config.colors())
-        .with_layout(config.sidebar().value)
         .with_keymap(config.keymap())
         .with_usage_place(summary::directory_from_env().map(|dir| dir.with_file_name("usage")));
     if let Some(width) = config.sidebar_width().value {

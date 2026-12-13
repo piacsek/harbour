@@ -198,35 +198,15 @@ fn compact(cards: Vec<Card>, selected: usize, width: u16) -> Vec<String> {
 fn drawn(cards: Vec<Card>, selected: usize, width: u16) -> Buffer {
     let area = Rect::new(0, 0, width, 12);
     let mut buffer = Buffer::empty(area);
-    Sidebar::default().draw(
-        &shrunk(cards, selected),
-        selected,
-        Color::Cyan,
-        area,
-        &mut buffer,
-    );
+    Sidebar::default().draw(&cards, selected, Color::Cyan, area, &mut buffer);
     buffer
 }
 
 fn scrolled(sidebar: &mut Sidebar, cards: Vec<Card>, selected: usize, height: u16) -> Vec<String> {
     let area = Rect::new(0, 0, 30, height);
     let mut buffer = Buffer::empty(area);
-    sidebar.draw(
-        &shrunk(cards, selected),
-        selected,
-        Color::Cyan,
-        area,
-        &mut buffer,
-    );
+    sidebar.draw(&cards, selected, Color::Cyan, area, &mut buffer);
     (0..height).map(|y| row(&buffer, y, 30)).collect()
-}
-
-fn shrunk(cards: Vec<Card>, selected: usize) -> Vec<Card> {
-    cards
-        .into_iter()
-        .enumerate()
-        .map(|(index, card)| card.compact(index == selected))
-        .collect()
 }
 
 fn named(title: &str) -> Card {

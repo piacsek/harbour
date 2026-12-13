@@ -9,12 +9,13 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use harbour::app::App;
 use harbour::mission::nothing;
 use harbour::picker::Picker;
+use harbour::state::State;
 
 use crate::logging::{logged, only, read};
 use crate::remembering::{ID, OTHER_ID, Scratch};
 use crate::{
-    Screen, deadline, directory, mission, mission_footer, needs_a_terminal, script, settled, text,
-    zoomed_footer,
+    Screen, deadline, directory, mission, mission_footer, needs_a_terminal, script, settled,
+    sidebar_title, text, zoomed_footer,
 };
 
 const HOUR: Duration = Duration::from_secs(60 * 60);
@@ -250,8 +251,9 @@ fn kept_while_in(
     screen.press('k');
     open(&mut screen);
     ahead.store(2 * HOUR.as_secs(), Ordering::SeqCst);
-    let kept = settled(&mut screen, |shown| !shown.contains("exited"));
-    assert!(kept.contains("exited"), "{kept}");
+    let idle = format!("{} 1", State::Idle.glyph());
+    let kept = settled(&mut screen, |shown| !sidebar_title(shown).contains(&idle));
+    assert!(sidebar_title(&kept).contains(&idle), "{kept}");
 
     close(&mut screen);
 

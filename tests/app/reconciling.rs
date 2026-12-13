@@ -1,6 +1,6 @@
 use crate::keeping::{registered, remembered_soon, titled};
 use crate::remembering::{ID, Scratch, TITLE};
-use crate::script;
+use crate::{directory, script};
 
 #[test]
 fn a_title_written_just_before_the_session_exits_is_remembered() {
@@ -88,9 +88,9 @@ fn a_new_session_that_resumes_a_stopped_card_merges_the_two() {
     screen.press('n');
 
     let shown = screen.wait_until("the stopped card merged", |shown| {
-        !shown.contains("stopped")
+        !shown.contains(&format!("{} 1", directory()))
     });
-    assert!(!shown.contains("stopped"), "{shown}");
+    assert!(!shown.contains(&format!("{} 1", directory())), "{shown}");
     assert_eq!(shown.matches(TITLE).count(), 1, "{shown}");
     assert!(shown.contains("acme agent registered"), "{shown}");
     assert_eq!(scratch.memory().recall().len(), 1);

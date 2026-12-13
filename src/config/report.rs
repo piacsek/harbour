@@ -6,6 +6,9 @@ use super::{Config, HOUR, PREFIX_VARIABLE, Source, TIDY_VARIABLE};
 use crate::keymap;
 use crate::tui::{DIR_PICKER, SESSION_COMMAND};
 
+const SIDEBAR_NOTE: &str =
+    "sidebar: ignored (the file's sidebar line); the compact sidebar is the only one";
+
 impl Config {
     pub fn report(&self) -> String {
         let file = match &self.path {
@@ -54,11 +57,6 @@ impl Config {
             ),
             line("sidebar_width", &width, &self.sidebar_width.source),
             line(
-                "sidebar",
-                &quoted(self.sidebar.value.name()),
-                &self.sidebar.source,
-            ),
-            line(
                 "accent",
                 &quoted(&named(self.accent.value)),
                 &self.accent.source,
@@ -87,6 +85,7 @@ impl Config {
         ]
         .into_iter()
         .chain(self.agent_note())
+        .chain(self.left_sidebar.then(|| SIDEBAR_NOTE.to_string()))
         .chain([self.line_of(
             PREFIX_VARIABLE,
             "prefix",

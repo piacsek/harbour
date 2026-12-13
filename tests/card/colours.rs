@@ -40,7 +40,7 @@ fn the_facts_themselves_are_not_dimmed() {
 fn a_cut_branch_keeps_its_colour_up_to_the_ellipsis() {
     let buffer = alone(card(Status::Busy, None, &all_facts()), 13);
 
-    assert_eq!(row(&buffer, 3, 13), "    fix-retr…");
+    assert_eq!(row(&buffer, 3, 13), "▌   fix-retr…");
     assert_eq!(at(&buffer, 3, "fix-").fg, Color::Magenta);
     assert_eq!(at(&buffer, 3, "…").fg, Color::Magenta);
 }
@@ -54,7 +54,7 @@ fn a_cjk_branch_at_the_narrowest_sidebar_keeps_its_colour_up_to_the_ellipsis() {
 
     let buffer = alone(card(Status::Idle, None, &facts), 13);
 
-    assert_eq!(row(&buffer, 3, 13), "    修正-東…");
+    assert_eq!(row(&buffer, 3, 13), "▌   修正-東…");
     assert_eq!(at(&buffer, 3, "修").fg, Color::Magenta);
     assert_eq!(at(&buffer, 3, "…").fg, Color::Magenta);
 }
@@ -91,7 +91,7 @@ fn with_icons_each_fact_keeps_its_colour_behind_its_glyph() {
 fn with_icons_a_dropped_pull_request_glyph_leaves_an_ellipsis_in_the_pull_request_colour() {
     let buffer = alone(every_fact(&place()), 18);
 
-    assert_eq!(row(&buffer, 3, 18), format!("    {BRANCH} fix-retry …"));
+    assert_eq!(row(&buffer, 3, 18), format!("▌   {BRANCH} fix-retry …"));
     assert_eq!(at(&buffer, 3, "fix-retry").fg, Color::Magenta);
     assert_eq!(at(&buffer, 3, "…").fg, Color::Cyan);
 }
@@ -145,23 +145,15 @@ fn the_unknown_dot_is_in_the_default_foreground() {
 }
 
 #[test]
-fn an_unselected_exited_card_is_dimmed_on_every_row() {
+fn an_unselected_exited_card_is_dimmed_across_its_row() {
     let (_, buffer) = sidebar(&[idle(), exited()], 0, 40);
 
     assert!(
-        at(&buffer, 6, "acme-api 1")
+        at(&buffer, 5, "acme-api 1")
             .modifier
             .contains(Modifier::DIM)
     );
-    assert!(at(&buffer, 7, "exited 1").modifier.contains(Modifier::DIM));
-    assert!(buffer[(4, 8)].modifier.contains(Modifier::DIM));
-}
-
-#[test]
-fn an_unselected_exited_card_keeps_its_red_exit_under_the_dim() {
-    let (_, buffer) = sidebar(&[idle(), exited()], 0, 40);
-
-    assert_eq!(at(&buffer, 7, "exited 1").fg, Color::Red);
+    assert!(at(&buffer, 5, "3m").modifier.contains(Modifier::DIM));
 }
 
 #[test]
@@ -169,7 +161,7 @@ fn an_unselected_stopped_card_is_dimmed() {
     let (_, buffer) = sidebar(&[idle(), stopped()], 0, 40);
 
     assert!(
-        at(&buffer, 6, "acme-api 1")
+        at(&buffer, 5, "acme-api 1")
             .modifier
             .contains(Modifier::DIM)
     );
@@ -180,7 +172,7 @@ fn a_selected_exited_card_is_not_dimmed() {
     let (_, buffer) = sidebar(&[idle(), exited()], 1, 40);
 
     assert!(
-        !at(&buffer, 6, "acme-api 1")
+        !at(&buffer, 2, "acme-api 1")
             .modifier
             .contains(Modifier::DIM)
     );
@@ -191,7 +183,7 @@ fn a_running_card_is_not_dimmed() {
     let (_, buffer) = sidebar(&[exited(), idle()], 0, 40);
 
     assert!(
-        !at(&buffer, 6, "acme-api 1")
+        !at(&buffer, 5, "acme-api 1")
             .modifier
             .contains(Modifier::DIM)
     );
