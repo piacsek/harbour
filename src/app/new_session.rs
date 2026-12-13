@@ -285,7 +285,7 @@ impl App {
         let mut block = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(self.accent)
-            .title(new_session::TITLE);
+            .title(new_session::title(self.nerd_font));
         if columns(new_session::FOOTER) + 2 <= usize::from(width) {
             block = block.title_bottom(Line::from(new_session::FOOTER).dim().centered());
         }

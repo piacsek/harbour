@@ -3,7 +3,7 @@ use std::path::Path;
 use harbour::agent::Agent;
 use harbour::new_session::{self, Checkout, Form};
 use ratatui::style::{Color, Modifier};
-use ratatui::text::Line;
+use ratatui::text::{Line, Span};
 
 #[test]
 fn a_clean_checkout_reads_its_branch() {
@@ -102,27 +102,34 @@ fn a_directory_outside_home_stays_whole() {
 }
 
 #[test]
-fn the_focused_directory_row_has_the_marker_the_path_and_the_pick_hint() {
+fn the_focused_directory_row_has_the_bar_the_label_the_path_and_the_pick_hint() {
     let lines = drawn(&form(Some("~/projects/acme"), &clean(), false), 60);
 
     assert_eq!(
         lines[1],
-        "  ❯ ▸ ~/projects/acme                             l pick ›  "
+        "  ▌ directory   ▸ ~/projects/acme                 l pick ›  "
     );
 }
 
 #[test]
-fn the_unfocused_directory_row_has_neither_marker_nor_hint() {
+fn the_unfocused_directory_row_has_its_label_but_neither_bar_nor_hint() {
     let lines = drawn(&form(Some("~/projects/acme"), &clean(), true), 60);
 
-    assert_eq!(lines[1], "    ▸ ~/projects/acme");
+    assert_eq!(lines[1], "    directory   ▸ ~/projects/acme");
 }
 
 #[test]
-fn the_checkout_line_sits_under_the_path() {
+fn the_checkout_line_sits_under_the_path_with_the_bar() {
     let lines = drawn(&form(Some("~/acme"), &clean(), false), 60);
 
-    assert_eq!(lines[2], "      main · clean");
+    assert_eq!(lines[2], "  ▌               main · clean");
+}
+
+#[test]
+fn the_unfocused_checkout_line_has_no_bar() {
+    let lines = drawn(&form(Some("~/acme"), &clean(), true), 60);
+
+    assert_eq!(lines[2], "                  main · clean");
 }
 
 #[test]
@@ -131,21 +138,21 @@ fn a_changed_checkout_says_changed() {
 
     let lines = drawn(&form(Some("~/acme"), &changed, false), 60);
 
-    assert_eq!(lines[2], "      fix-retry · changed");
+    assert_eq!(lines[2], "  ▌               fix-retry · changed");
 }
 
 #[test]
 fn an_unknown_checkout_is_an_ellipsis() {
     let lines = drawn(&form(Some("~/acme"), &Checkout::Unknown, false), 60);
 
-    assert_eq!(lines[2], "      …");
+    assert_eq!(lines[2], "  ▌               …");
 }
 
 #[test]
 fn a_directory_outside_a_repository_says_so() {
     let lines = drawn(&form(Some("/tmp"), &Checkout::NotRepository, false), 60);
 
-    assert_eq!(lines[2], "      not a git repository");
+    assert_eq!(lines[2], "  ▌               not a git repository");
 }
 
 #[test]
@@ -156,73 +163,145 @@ fn an_unreadable_checkout_leaves_its_line_empty() {
 }
 
 #[test]
-fn without_a_directory_the_row_asks_to_pick_one() {
+fn without_a_directory_the_row_asks_to_pick_one_after_its_label() {
     let lines = drawn(&form(None, &Checkout::Unknown, false), 60);
 
-    assert_eq!(lines[1], "  ❯ ▸ l pick a directory");
+    assert_eq!(lines[1], "  ▌ directory   ▸ l pick a directory");
     assert_eq!(lines[2], "");
 }
 
 #[test]
-fn the_checkout_line_is_dimmed() {
-    let rendered = new_session::lines(&form(Some("~/acme"), &clean(), false), 60, Color::Cyan);
-
-    assert!(
-        rendered[2]
-            .spans
-            .iter()
-            .all(|span| span.style.add_modifier.contains(Modifier::DIM))
-    );
-}
-
-#[test]
-fn the_chosen_agent_sits_in_a_rounded_box() {
+fn the_unfocused_agent_row_has_its_label_and_a_radio_mark_on_each_agent() {
     let lines = drawn(&form(Some("~/acme"), &clean(), false), 60);
 
-    assert_eq!(lines[4], "      ╭──────────╮");
-    assert_eq!(lines[5], "      │ ✻ claude │  >_ codex  ");
-    assert_eq!(lines[6], "      ╰──────────╯");
+    assert_eq!(lines[4], "    agent       ● ✻ claude   ○ >_ codex ");
 }
 
 #[test]
-fn the_box_moves_to_the_second_agent() {
+fn the_radio_mark_moves_to_the_second_agent() {
     let checkout = clean();
     let mut chosen = form(Some("~/acme"), &checkout, false);
     chosen.chosen = 1;
 
     let lines = drawn(&chosen, 60);
 
-    assert_eq!(lines[4], "                  ╭──────────╮");
-    assert_eq!(lines[5], "        ✻ claude  │ >_ codex │");
-    assert_eq!(lines[6], "                  ╰──────────╯");
+    assert_eq!(lines[4], "    agent       ○ ✻ claude   ● >_ codex ");
 }
 
 #[test]
-fn the_focused_agent_row_shows_its_hint() {
+fn the_focused_agent_row_has_the_bar_and_its_hint() {
     let lines = drawn(&form(Some("~/acme"), &clean(), true), 60);
 
     assert_eq!(
-        lines[5],
-        "  ❯   │ ✻ claude │  >_ codex                           h l  "
+        lines[4],
+        "  ▌ agent       ● ✻ claude   ○ >_ codex         h l switch  "
     );
 }
 
 #[test]
-fn only_the_focused_tabs_row_has_the_marker_in_the_accent() {
+fn while_the_agent_row_has_focus_the_chosen_agent_is_a_reverse_video_chip() {
     let checkout = clean();
     let mut chosen = form(Some("~/acme"), &checkout, true);
     chosen.chosen = 1;
 
-    let rendered = new_session::lines(&chosen, 30, Color::Red);
-    let lines = drawn(&chosen, 30);
+    let rendered = new_session::lines(&chosen, 60, Color::Cyan);
 
-    assert_eq!(lines[1], "    ▸ ~/acme");
-    assert_eq!(lines[5], "  ❯     ✻ claude  │ >_ codex │");
     assert!(
-        rendered[5]
+        rendered[4]
             .spans
             .iter()
-            .any(|span| span.content == "❯" && span.style.fg == Some(Color::Red))
+            .any(|span| span.content == " ● >_ codex "
+                && span.style.add_modifier.contains(Modifier::REVERSED))
+    );
+    assert!(
+        !rendered[4]
+            .spans
+            .iter()
+            .any(|span| span.content.contains("claude")
+                && span.style.add_modifier.contains(Modifier::REVERSED))
+    );
+}
+
+#[test]
+fn while_the_directory_row_has_focus_no_agent_is_reverse_video() {
+    let rendered = new_session::lines(&form(Some("~/acme"), &clean(), false), 60, Color::Cyan);
+
+    assert!(
+        !rendered[4]
+            .spans
+            .iter()
+            .any(|span| span.style.add_modifier.contains(Modifier::REVERSED))
+    );
+}
+
+#[test]
+fn the_unfocused_directory_row_is_dimmed_whole() {
+    let rendered = new_session::lines(&form(Some("~/acme"), &clean(), true), 60, Color::Cyan);
+
+    assert!(rendered[1].spans.iter().all(is_dim));
+    assert!(rendered[2].spans.iter().all(is_dim));
+}
+
+#[test]
+fn the_unfocused_agent_row_is_dimmed_whole() {
+    let rendered = new_session::lines(&form(Some("~/acme"), &clean(), false), 60, Color::Cyan);
+
+    assert!(rendered[4].spans.iter().all(is_dim));
+}
+
+#[test]
+fn the_focused_row_is_bright_but_for_its_hint() {
+    let rendered = new_session::lines(&form(Some("~/acme"), &clean(), false), 60, Color::Cyan);
+
+    assert!(
+        rendered[1]
+            .spans
+            .iter()
+            .any(|span| span.content == "~/acme" && !is_dim(span))
+    );
+    assert!(
+        rendered[1]
+            .spans
+            .iter()
+            .any(|span| span.content == "l pick ›" && is_dim(span))
+    );
+    assert!(
+        rendered[2]
+            .spans
+            .iter()
+            .any(|span| span.content.contains("main · clean") && !is_dim(span))
+    );
+}
+
+#[test]
+fn only_the_focused_row_carries_the_bar_in_the_accent() {
+    let rendered = new_session::lines(&form(Some("~/acme"), &clean(), true), 40, Color::Red);
+    let lines = drawn(&form(Some("~/acme"), &clean(), true), 40);
+
+    assert!(!lines[1].contains('▌'));
+    assert!(!lines[2].contains('▌'));
+    assert!(lines[4].starts_with("  ▌ agent"));
+    assert!(
+        rendered[4]
+            .spans
+            .iter()
+            .any(|span| span.content == "▌" && span.style.fg == Some(Color::Red))
+    );
+}
+
+#[test]
+fn the_bar_shows_on_each_line_of_the_focused_directory_row() {
+    let rendered = new_session::lines(&form(Some("~/acme"), &clean(), false), 60, Color::Red);
+    let lines = drawn(&form(Some("~/acme"), &clean(), false), 60);
+
+    assert!(lines[1].starts_with("  ▌ directory"));
+    assert!(lines[2].starts_with("  ▌ "));
+    assert!(!lines[4].contains('▌'));
+    assert!(
+        rendered[2]
+            .spans
+            .iter()
+            .any(|span| span.content == "▌" && span.style.fg == Some(Color::Red))
     );
 }
 
@@ -233,33 +312,9 @@ fn the_rows_around_the_two_are_blank_and_there_are_eight() {
     assert_eq!(lines.len(), 8);
     assert_eq!(lines[0], "");
     assert_eq!(lines[3], "");
+    assert_eq!(lines[5], "");
+    assert_eq!(lines[6], "");
     assert_eq!(lines[7], "");
-}
-
-#[test]
-fn the_box_and_the_chosen_name_take_the_accent_and_bold() {
-    let rendered = new_session::lines(&form(Some("~/acme"), &clean(), false), 60, Color::Red);
-
-    assert!(
-        rendered[4]
-            .spans
-            .iter()
-            .any(|span| span.content.contains('╭') && span.style.fg == Some(Color::Red))
-    );
-    assert!(
-        rendered[5]
-            .spans
-            .iter()
-            .any(|span| span.content.contains("claude")
-                && span.style.add_modifier.contains(Modifier::BOLD))
-    );
-    assert!(
-        rendered[5]
-            .spans
-            .iter()
-            .any(|span| span.content.contains("codex")
-                && span.style.add_modifier.contains(Modifier::DIM))
-    );
 }
 
 #[test]
@@ -270,31 +325,58 @@ fn a_long_path_loses_its_start_and_keeps_the_hint() {
             &clean(),
             false,
         ),
-        40,
+        52,
     );
 
-    assert_eq!(lines[1], "  ❯ ▸ …/services/billing-api  l pick ›  ");
+    assert_eq!(
+        lines[1],
+        "  ▌ directory   ▸ …/services/billing-api  l pick ›  "
+    );
 }
 
 #[test]
 fn a_narrow_row_drops_the_hint_before_the_path() {
-    let lines = drawn(&form(Some("~/projects/acme"), &clean(), false), 28);
+    let lines = drawn(&form(Some("~/projects/acme"), &clean(), false), 40);
 
-    assert_eq!(lines[1], "  ❯ ▸ ~/projects/acme");
+    assert_eq!(lines[1], "  ▌ directory   ▸ ~/projects/acme");
 }
 
 #[test]
 fn a_cjk_path_is_cut_at_a_whole_character() {
-    let lines = drawn(&form(Some("~/東京/会議の準備"), &clean(), false), 20);
+    let lines = drawn(&form(Some("~/東京/会議の準備/資料"), &clean(), false), 40);
 
-    assert_eq!(lines[1], "  ❯ ▸ …/会議の準備");
+    assert_eq!(lines[1], "  ▌ directory   ▸ …京/会議の準備/資料");
 }
 
 #[test]
-fn the_agent_hint_goes_when_the_tabs_leave_no_room() {
-    let lines = drawn(&form(Some("~/acme"), &clean(), true), 30);
+fn the_agent_hint_goes_when_the_agents_leave_no_room() {
+    let lines = drawn(&form(Some("~/acme"), &clean(), true), 50);
 
-    assert_eq!(lines[5], "  ❯   │ ✻ claude │  >_ codex  ");
+    assert_eq!(lines[4], "  ▌ agent       ● ✻ claude   ○ >_ codex ");
+}
+
+#[test]
+fn a_window_too_narrow_for_the_labels_drops_them_from_both_rows() {
+    let checkout = clean();
+    let mut chosen = form(Some("~/acme"), &checkout, false);
+    chosen.chosen = 1;
+
+    let lines = drawn(&chosen, 28);
+
+    assert_eq!(lines[1], "  ▌ ▸ ~/acme");
+    assert_eq!(lines[2], "  ▌   main · clean");
+    assert_eq!(lines[4], "    ○ ✻ claude   ● >_ codex ");
+}
+
+#[test]
+fn a_window_too_narrow_for_every_agent_shows_the_chosen_one() {
+    let checkout = clean();
+    let mut chosen = form(Some("~/acme"), &checkout, true);
+    chosen.chosen = 1;
+
+    let lines = drawn(&chosen, 20);
+
+    assert_eq!(lines[4], "  ▌ ● >_ codex ");
 }
 
 #[test]
@@ -311,8 +393,8 @@ fn with_icons_the_glyphs_given_show() {
 
     let lines = drawn(&iconed, 60);
 
-    assert!(lines[1].starts_with("  ❯ F ~/acme"));
-    assert_eq!(lines[5], "      │ C claude │  X codex  ");
+    assert!(lines[1].starts_with("  ▌ directory   F ~/acme"));
+    assert_eq!(lines[4], "    agent       ● C claude   ○ X codex ");
 }
 
 #[test]
@@ -322,6 +404,16 @@ fn without_icons_each_agent_and_the_folder_have_their_own_mark() {
     assert_eq!(new_session::glyph(Agent::Codex, Some("X")), "X");
     assert_eq!(new_session::folder(false), "▸");
     assert_eq!(new_session::folder(true), "\u{F024B}");
+}
+
+#[test]
+fn with_nerd_fonts_the_title_has_the_tab_plus_glyph() {
+    assert_eq!(new_session::title(true), " \u{F075C} new session ");
+}
+
+#[test]
+fn without_nerd_fonts_the_title_keeps_its_star() {
+    assert_eq!(new_session::title(false), " ✦ new session ");
 }
 
 #[test]
@@ -352,6 +444,10 @@ fn drawn(form: &Form, width: usize) -> Vec<String> {
         .iter()
         .map(text)
         .collect()
+}
+
+fn is_dim(span: &Span) -> bool {
+    span.style.add_modifier.contains(Modifier::DIM)
 }
 
 fn text(line: &Line) -> String {

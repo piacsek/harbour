@@ -1,20 +1,25 @@
 use std::path::Path;
 
-use ratatui::style::{Color, Modifier, Style, Stylize};
+use ratatui::style::{Color, Stylize};
 use ratatui::text::{Line, Span};
 
 use crate::agent::Agent;
 use crate::text::{columns, fit, fit_end};
 
 pub const TITLE: &str = " ✦ new session ";
+const NERD_TITLE: &str = " \u{F075C} new session ";
 pub const FOOTER: &str = " j k move · ⏎ start · Esc cancel ";
 pub const FOLDER: &str = "\u{F024B}";
-const MARKER: &str = "❯";
+const BAR: &str = "▌";
+const CHOSEN: &str = "●";
+const UNCHOSEN: &str = "○";
 const PLAIN_FOLDER: &str = "▸";
-const INDENT: &str = "      ";
+const DIRECTORY: &str = " directory   ";
+const AGENT: &str = " agent      ";
+const EDGE: usize = 3;
 const PICK: &str = "l pick ›";
 const NO_DIRECTORY: &str = "l pick a directory";
-const SWITCH: &str = "h l";
+const SWITCH: &str = "h l switch";
 const MARGIN: usize = 2;
 const GAP: usize = 2;
 const NARROWEST_PATH: usize = 12;
@@ -76,37 +81,42 @@ pub fn glyph(agent: Agent, icon: Option<&str>) -> &str {
     })
 }
 
+pub fn title(nerd_font: bool) -> &'static str {
+    if nerd_font { NERD_TITLE } else { TITLE }
+}
+
 pub fn folder(nerd_font: bool) -> &'static str {
     if nerd_font { FOLDER } else { PLAIN_FOLDER }
 }
 
 pub fn lines(form: &Form, width: usize, accent: Color) -> Vec<Line<'static>> {
-    let [top, tabs, bottom] = agent_rows(form, width, accent);
     vec![
         Line::default(),
         directory_row(form, width, accent),
-        checkout_row(form, width),
+        checkout_row(form, width, accent),
         Line::default(),
-        top,
-        tabs,
-        bottom,
+        agent_row(form, width, accent),
+        Line::default(),
+        Line::default(),
         Line::default(),
     ]
 }
 
 fn directory_row(form: &Form, width: usize, accent: Color) -> Line<'static> {
-    let marker = if form.on_agents { " " } else { MARKER };
-    let mut spans = vec![
-        Span::raw("  "),
-        Span::styled(marker, accent),
-        Span::raw(format!(" {} ", form.folder)),
-    ];
-    let lead = INDENT.len();
+    let focused = !form.on_agents;
+    let label = if labelled(form, width) {
+        DIRECTORY
+    } else {
+        " "
+    };
+    let lead = EDGE + columns(label) + 2;
+    let mut spans = edge(focused, accent);
+    spans.push(Span::raw(format!("{label}{} ", form.folder)));
     let Some(directory) = form.directory else {
         spans.push(Span::raw(NO_DIRECTORY).dim());
-        return Line::from(spans);
+        return shown(focused, spans);
     };
-    let hinted = !form.on_agents && width >= lead + NARROWEST_PATH + columns(PICK) + MARGIN + GAP;
+    let hinted = focused && width >= lead + NARROWEST_PATH + columns(PICK) + MARGIN + GAP;
     let room = if hinted {
         width - lead - columns(PICK) - MARGIN - GAP
     } else {
@@ -121,10 +131,10 @@ fn directory_row(form: &Form, width: usize, accent: Color) -> Line<'static> {
         spans.push(Span::raw(PICK).dim());
         spans.push(Span::raw(" ".repeat(MARGIN)));
     }
-    Line::from(spans)
+    shown(focused, spans)
 }
 
-fn checkout_row(form: &Form, width: usize) -> Line<'static> {
+fn checkout_row(form: &Form, width: usize, accent: Color) -> Line<'static> {
     if form.directory.is_none() {
         return Line::default();
     }
@@ -135,62 +145,93 @@ fn checkout_row(form: &Form, width: usize) -> Line<'static> {
         Checkout::NotRepository => "not a git repository".to_string(),
         Checkout::Unreadable => return Line::default(),
     };
-    let room = width.saturating_sub(INDENT.len() + MARGIN);
-    Line::from(Span::raw(format!("{INDENT}{}", fit(&said, room))).dim())
+    let focused = !form.on_agents;
+    let label = if labelled(form, width) {
+        DIRECTORY
+    } else {
+        " "
+    };
+    let indent = columns(label) + 2;
+    let mut spans = edge(focused, accent);
+    let room = width.saturating_sub(EDGE + indent + MARGIN);
+    spans.push(Span::raw(format!(
+        "{}{}",
+        " ".repeat(indent),
+        fit(&said, room)
+    )));
+    shown(focused, spans)
 }
 
-fn agent_rows(form: &Form, width: usize, accent: Color) -> [Line<'static>; 3] {
-    let mut top = vec![Span::raw(INDENT)];
-    let mut tabs = if form.on_agents {
-        vec![
-            Span::raw("  "),
-            Span::styled(MARKER, accent),
-            Span::raw("   "),
-        ]
-    } else {
-        vec![Span::raw(INDENT)]
-    };
-    let mut bottom = vec![Span::raw(INDENT)];
-    let mut used = INDENT.len();
-    for (index, (agent, glyph)) in form.agents.iter().enumerate() {
-        let name = format!("{glyph} {}", agent.program());
-        let inner = columns(&name) + 2;
-        if index == form.chosen {
-            let rule = "─".repeat(inner);
-            top.push(Span::styled(format!("╭{rule}╮"), accent));
-            bottom.push(Span::styled(format!("╰{rule}╯"), accent));
-            tabs.push(Span::styled("│ ", accent));
-            tabs.push(Span::styled(
-                name,
-                Style::new().add_modifier(Modifier::BOLD),
-            ));
-            tabs.push(Span::styled(" │", accent));
-        } else {
-            let blank = " ".repeat(inner + 2);
-            top.push(Span::raw(blank.clone()));
-            bottom.push(Span::raw(blank));
-            tabs.push(Span::raw("  "));
-            tabs.push(Span::raw(name).dim());
-            tabs.push(Span::raw("  "));
+fn agent_row(form: &Form, width: usize, accent: Color) -> Line<'static> {
+    let focused = form.on_agents;
+    let label = if labelled(form, width) { AGENT } else { "" };
+    let mut spans = edge(focused, accent);
+    spans.push(Span::raw(label));
+    let mut used = EDGE + columns(label);
+    let all = cells(form);
+    let fitting = used + spread(&all) <= width;
+    let shown_cells = all
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| fitting || *index == form.chosen);
+    for (place, (index, cell)) in shown_cells.enumerate() {
+        if place > 0 {
+            spans.push(Span::raw(" "));
+            used += 1;
         }
-        used += inner + 2;
+        used += columns(&cell);
+        spans.push(if focused && index == form.chosen {
+            Span::raw(cell).reversed()
+        } else {
+            Span::raw(cell)
+        });
     }
-    if form.on_agents && width >= used + GAP + columns(SWITCH) + MARGIN {
-        tabs.push(Span::raw(
+    if focused && width >= used + GAP + columns(SWITCH) + MARGIN {
+        spans.push(Span::raw(
             " ".repeat(width - MARGIN - columns(SWITCH) - used),
         ));
-        tabs.push(Span::raw(SWITCH).dim());
-        tabs.push(Span::raw(" ".repeat(MARGIN)));
+        spans.push(Span::raw(SWITCH).dim());
+        spans.push(Span::raw(" ".repeat(MARGIN)));
     }
-    [trimmed(top), Line::from(tabs), trimmed(bottom)]
+    shown(focused, spans)
 }
 
-fn trimmed(mut spans: Vec<Span<'static>>) -> Line<'static> {
-    while spans
-        .last()
-        .is_some_and(|span| span.content.trim().is_empty())
-    {
-        spans.pop();
+fn cells(form: &Form) -> Vec<String> {
+    form.agents
+        .iter()
+        .enumerate()
+        .map(|(index, (agent, glyph))| {
+            let mark = if index == form.chosen {
+                CHOSEN
+            } else {
+                UNCHOSEN
+            };
+            format!(" {mark} {glyph} {} ", agent.program())
+        })
+        .collect()
+}
+
+fn spread(cells: &[String]) -> usize {
+    cells.iter().map(|cell| columns(cell)).sum::<usize>() + cells.len().saturating_sub(1)
+}
+
+fn labelled(form: &Form, width: usize) -> bool {
+    EDGE + columns(AGENT) + spread(&cells(form)) <= width
+}
+
+fn edge(focused: bool, accent: Color) -> Vec<Span<'static>> {
+    let bar = if focused {
+        Span::styled(BAR, accent)
+    } else {
+        Span::raw(" ")
+    };
+    vec![Span::raw("  "), bar]
+}
+
+fn shown(focused: bool, spans: Vec<Span<'static>>) -> Line<'static> {
+    if focused {
+        Line::from(spans)
+    } else {
+        Line::from(spans.into_iter().map(Stylize::dim).collect::<Vec<_>>())
     }
-    Line::from(spans)
 }
