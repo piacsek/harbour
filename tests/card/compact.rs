@@ -316,6 +316,48 @@ fn the_selected_card_shows_no_last_prompt_while_working() {
     assert_eq!(rows[5], format!("2 ○ next{}3m", " ".repeat(38)));
 }
 
+#[test]
+fn a_working_card_whose_last_prompt_is_its_title_keeps_two_rows() {
+    let rows = compact(
+        vec![named("chosen"), titled(Status::Busy), named("next")],
+        0,
+        48,
+    );
+
+    assert_eq!(
+        rows[5],
+        format!("2 ● fix the flaky retry test{}3m", " ".repeat(18))
+    );
+    assert_eq!(rows[6], "    fix-retry · #40 · 1 subagent · tasks 0/1");
+    assert_eq!(rows[7], format!("3 ○ next{}3m", " ".repeat(38)));
+}
+
+#[test]
+fn an_idle_card_whose_last_prompt_is_its_title_keeps_one_row() {
+    let rows = compact(
+        vec![named("chosen"), titled(Status::Idle), named("next")],
+        0,
+        48,
+    );
+
+    assert_eq!(
+        rows[5],
+        format!("2 ○ fix the flaky retry test{}3m", " ".repeat(18))
+    );
+    assert_eq!(rows[6], format!("3 ○ next{}3m", " ".repeat(38)));
+}
+
+#[test]
+fn a_renamed_card_shows_the_last_prompt_its_old_title_repeated() {
+    let renamed = titled(Status::Idle).renamed(Some("acme retry"));
+
+    let rows = compact(vec![named("chosen"), renamed, named("next")], 0, 48);
+
+    assert_eq!(rows[5], format!("2 ○ acme retry{}3m", " ".repeat(32)));
+    assert_eq!(rows[6], "    fix the flaky retry test");
+    assert_eq!(rows[7], format!("3 ○ next{}3m", " ".repeat(38)));
+}
+
 fn compact(cards: Vec<Card>, selected: usize, width: u16) -> Vec<String> {
     let buffer = drawn(cards, selected, width);
     (0..12).map(|y| row(&buffer, y, width)).collect()
@@ -358,6 +400,14 @@ fn with_prompt(prompt: &str) -> Facts {
 
 fn prompted(status: Status) -> Card {
     card(status, None, &with_prompt("fix the flaky retry test"))
+}
+
+fn titled(status: Status) -> Card {
+    let facts = Facts {
+        title: Some("fix the flaky retry test".to_string()),
+        ..with_prompt("fix the flaky retry test")
+    };
+    card(status, None, &facts)
 }
 
 fn working() -> Card {

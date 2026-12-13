@@ -43,6 +43,8 @@ opens with the sweep of phases 81 to 83.
 | Unselected idle card with a prompt | title, the prompt dimmed (2 rows) |
 | Unselected idle card without a prompt | title (1 row) |
 | A prompt of spaces or control characters only | as without a prompt |
+| A prompt the same as the title the card draws (a Codex card's first prompt) | as without a prompt |
+| A renamed card whose old title was its prompt | the prompt shows under the new name |
 | Selected working or idle card | 4 rows, line 2 blank, as today |
 | Waiting, exited, stopped, unknown card | as today; a prompt never shows |
 | A long prompt | one line, cut with `…` at the sidebar's edge |
@@ -101,6 +103,13 @@ issue and that no rule changes.
   state its prompt row, and drawing it on the selected card's line 2.
   `an_unselected_working_session_shows_its_last_prompt_under_its_title` (`tests/app/`) by
   dropping the prompt in `Card::new` (`waited 10s for ["fix the login test"]`).
+- Review round 1: one should, fixed in one commit: a Codex card's title is its first prompt
+  and its prompt the latest, so until a second prompt the card drew the same text twice (the
+  demo's `acme-cli` card). A card now leaves out a prompt equal to the title it draws, read at
+  draw time so a given title counts: `a_working_card_whose_last_prompt_is_its_title_keeps_two_rows`
+  and `an_idle_card_whose_last_prompt_is_its_title_keeps_one_row` failed first (`left: "    fix
+  the flaky retry test"`); `a_renamed_card_shows_the_last_prompt_its_old_title_repeated`, green
+  first, was made red by comparing with the transcript's title in `Card::new`, then restored.
 - `a_heading_counts_only_its_own_groups_sessions` reads the second heading a row lower: its
   working card has a prompt, so it takes 3 rows.
 - The backlog line "Show a session's last prompt again somewhere, or stop reading it" is

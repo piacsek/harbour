@@ -127,7 +127,7 @@ impl Card {
     }
 
     fn rows(&self, selected: bool) -> usize {
-        let prompted = usize::from(self.prompt.is_some());
+        let prompted = usize::from(self.prompt().is_some());
         self.rows.unwrap_or(match self.state {
             _ if selected => FULL,
             State::Working => 2 + prompted,
@@ -186,7 +186,7 @@ impl Card {
         ));
         let facts = Line::from(facts);
         let first = self.first_line(width);
-        let under = match (&self.doing, &self.prompt) {
+        let under = match (&self.doing, self.prompt()) {
             (Some((text, style)), _) if self.state == State::Blocked => {
                 indented(text, *style, room)
             }
@@ -195,6 +195,10 @@ impl Card {
             _ => return [first, facts, Line::default(), Line::default()],
         };
         [first, under, facts, Line::default()]
+    }
+
+    fn prompt(&self) -> Option<&String> {
+        self.prompt.as_ref().filter(|prompt| **prompt != self.title)
     }
 
     fn first_line(&self, width: usize) -> Line<'static> {
