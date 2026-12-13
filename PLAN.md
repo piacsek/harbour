@@ -91,7 +91,8 @@ file under `plans/`; its time and tokens are a row of [`plans/metrics.md`](plans
 | 81 | [An optional compact sidebar gives each session only the rows its state needs](plans/phase-81-compact-sidebar.md) | [v0.70.0](https://github.com/piacsek/harbour/releases/tag/v0.70.0) |
 | 82 | [Sidebar cards show the digit that jumps to them](plans/phase-82-jump-digits.md) | [v0.72.0](https://github.com/piacsek/harbour/releases/tag/v0.72.0) |
 | 83 | [The compact sidebar becomes the only sidebar](plans/phase-83-compact-only.md) | [v0.73.0](https://github.com/piacsek/harbour/releases/tag/v0.73.0) |
-| 84 | [The command-line help fits on one screen, with topics and a search by word](plans/phase-84-help-topics.md) | |
+| 84 | [The command-line help fits on one screen, with topics and a search by word](plans/phase-84-help-topics.md) | [v0.74.0](https://github.com/piacsek/harbour/releases/tag/v0.74.0) |
+| 85 | [Sidebar cards show a session's last prompt again](plans/phase-85-last-prompt.md), with the sweep of phases 81 to 84 | |
 
 ## Backlog
 
@@ -103,8 +104,6 @@ In this order unless a retro says otherwise.
   it.
 - What each session is doing, in the sidebar: its current step and its subagents.
 - Sessions that outlive harbour and are picked up again on the next start.
-- Show a session's last prompt again somewhere, or stop reading it: since phase 83 no card draws it,
-  yet the transcript and the rollout still read it.
 
 ### Fixes to weigh
 
