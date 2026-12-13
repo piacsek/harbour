@@ -378,6 +378,22 @@ fn codex_hook_given_its_shell_line_split_into_arguments_still_records_the_reques
 }
 
 #[test]
+fn codex_hook_run_from_a_card_records_which_conversation_that_cards_codex_is_on() {
+    let scratch = tempfile::tempdir().unwrap();
+    let id = "7c9e2f41-3b8a-4d6e-9f05-000000000003";
+    let card = "3d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a";
+    let input = format!(r#"{{"session_id":"{id}","hook_event_name":"Stop"}}"#);
+
+    let output = hooked_for(scratch.path(), card, input.as_bytes());
+
+    let statuses = scratch.path().join("state/harbour/codex");
+    assert!(output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(output.stderr.is_empty());
+    assert_eq!(hook::card(&statuses, card).as_deref(), Some(id));
+}
+
+#[test]
 fn codex_hook_reads_its_input_to_the_end_however_long() {
     let scratch = tempfile::tempdir().unwrap();
     let input = vec![b' '; 20 * 1024 * 1024];
@@ -564,12 +580,29 @@ fn hooked(home: &std::path::Path, input: &[u8]) -> Output {
 }
 
 fn hooked_with(home: &std::path::Path, args: &[&str], input: &[u8]) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_harbour"))
+    hook_run(hook_command(home, args), input)
+}
+
+fn hooked_for(home: &std::path::Path, card: &str, input: &[u8]) -> Output {
+    let mut command = hook_command(home, &[]);
+    command.env(hook::CARD, card);
+    hook_run(command, input)
+}
+
+fn hook_command(home: &std::path::Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_harbour"));
+    command
         .arg("codex-hook")
         .args(args)
         .env("HOME", home)
         .env_remove("XDG_CONFIG_HOME")
-        .env("XDG_STATE_HOME", home.join("state"))
+        .env_remove(hook::CARD)
+        .env("XDG_STATE_HOME", home.join("state"));
+    command
+}
+
+fn hook_run(mut command: Command, input: &[u8]) -> Output {
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

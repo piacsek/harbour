@@ -5,7 +5,7 @@ use ratatui::style::Stylize;
 use ratatui::text::Line;
 
 use super::previous::{NO_PREVIOUS, PREVIOUS_ENDED};
-use super::{App, Entry, refusal, user_home};
+use super::{App, Entry, hook, refusal, user_home};
 use crate::agent::Agent;
 use crate::memory::{Memory, Remembered};
 use crate::registry;
@@ -90,6 +90,7 @@ impl App {
                 kept: None,
                 why: STOPPED,
                 reservation: None,
+                card: None,
             });
         }
     }
@@ -203,6 +204,7 @@ impl App {
         let command = agent.resume(&self.command_of(agent), &id);
         let hook_failure = self.install_codex_hook(agent);
         self.forget_codex_wait(agent, &id);
+        let card = hook::new_card(agent);
         let started_at = SystemTime::now();
         let entry = &mut self.sessions[self.selected];
         let transcript = match agent {
@@ -218,7 +220,7 @@ impl App {
         };
         match Session::start(
             self.transport,
-            Role::Agent,
+            card.as_deref().map_or(Role::Agent, Role::Card),
             &command,
             &entry.directory,
             self.pane.height,
@@ -237,6 +239,7 @@ impl App {
                 entry.seen = entry.directory.clone();
                 entry.followed = false;
                 entry.reservation = reservation;
+                entry.card = card;
                 entry.on_editor = false;
                 self.failed = None;
                 self.pane_focused = true;

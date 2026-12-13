@@ -341,6 +341,34 @@ pub fn record(statuses: &Path, input: &[u8]) {
     }
 }
 
+pub const CARD: &str = "HARBOUR_CARD";
+
+pub fn record_card(statuses: &Path, card: &str, input: &[u8]) {
+    let Ok(Value::Object(fields)) = serde_json::from_slice::<Value>(input) else {
+        return;
+    };
+    let Some(id) = fields.get("session_id").and_then(Value::as_str) else {
+        return;
+    };
+    if plain(card) && plain(id) {
+        let on = serde_json::json!({ "session_id": id });
+        let _ = written(statuses, &card_file(card), &on);
+    }
+}
+
+pub fn card(statuses: &Path, card: &str) -> Option<String> {
+    if !plain(card) {
+        return None;
+    }
+    let (fields, _) = read(&statuses.join(format!("{}.json", card_file(card))))?;
+    let id = fields.get("session_id")?.as_str()?;
+    plain(id).then(|| id.to_string())
+}
+
+fn card_file(card: &str) -> String {
+    format!("card-{card}")
+}
+
 fn swept(statuses: &Path) {
     let Ok(entries) = fs::read_dir(statuses) else {
         return;
@@ -359,36 +387,40 @@ fn swept(statuses: &Path) {
 }
 
 fn status_written(statuses: &Path, id: &str, event: &str) -> io::Result<()> {
+    let at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| {
+            u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
+        });
+    written(
+        statuses,
+        id,
+        &serde_json::json!({ "event": event, "at": at }),
+    )
+}
+
+fn written(statuses: &Path, name: &str, fields: &Value) -> io::Result<()> {
     DirBuilder::new()
         .recursive(true)
         .mode(0o700)
         .create(statuses)?;
-    let staged = statuses.join(format!("{id}.{}.tmp", std::process::id()));
-    let written = status_staged(&staged, event)
-        .and_then(|()| fs::rename(&staged, statuses.join(format!("{id}.json"))));
+    let staged = statuses.join(format!("{name}.{}.tmp", std::process::id()));
+    let written = staged_fields(&staged, fields)
+        .and_then(|()| fs::rename(&staged, statuses.join(format!("{name}.json"))));
     if written.is_err() {
         let _ = fs::remove_file(&staged);
     }
     written
 }
 
-fn status_staged(staged: &Path, event: &str) -> io::Result<()> {
+fn staged_fields(staged: &Path, fields: &Value) -> io::Result<()> {
     let mut file = OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
         .mode(NEW_FILE)
         .open(staged)?;
-    let at = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
-        });
-    file.write_all(
-        serde_json::json!({ "event": event, "at": at })
-            .to_string()
-            .as_bytes(),
-    )
+    file.write_all(fields.to_string().as_bytes())
 }
 
 pub fn forget(statuses: &Path, id: &str) {
@@ -401,18 +433,7 @@ pub fn waiting(statuses: &Path, id: &str, activity: Option<SystemTime>) -> Optio
     if !plain(id) {
         return None;
     }
-    let path = statuses.join(format!("{id}.json"));
-    if !fs::symlink_metadata(&path).ok()?.is_file() {
-        return None;
-    }
-    let file = File::open(&path).ok()?;
-    let meta = file.metadata().ok()?;
-    if !meta.is_file() {
-        return None;
-    }
-    let mut text = String::new();
-    file.take(LONGEST_STATUS).read_to_string(&mut text).ok()?;
-    let fields: Value = serde_json::from_str(&text).ok()?;
+    let (fields, meta) = read(&statuses.join(format!("{id}.json")))?;
     if fields.get("event")?.as_str()? != WAITS {
         return None;
     }
@@ -421,6 +442,20 @@ pub fn waiting(statuses: &Path, id: &str, activity: Option<SystemTime>) -> Optio
         None => meta.modified().ok()?,
     };
     (!activity.is_some_and(|activity| activity > asked)).then_some(asked)
+}
+
+fn read(path: &Path) -> Option<(Value, fs::Metadata)> {
+    if !fs::symlink_metadata(path).ok()?.is_file() {
+        return None;
+    }
+    let file = File::open(path).ok()?;
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    let mut text = String::new();
+    file.take(LONGEST_STATUS).read_to_string(&mut text).ok()?;
+    Some((serde_json::from_str(&text).ok()?, meta))
 }
 
 fn plain(id: &str) -> bool {

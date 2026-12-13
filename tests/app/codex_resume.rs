@@ -352,6 +352,56 @@ fn a_codex_card_that_moves_to_a_newer_rollout_keeps_the_first_remembered() {
 }
 
 #[test]
+fn a_codex_card_follows_a_conversation_resumed_inside_it_once_codexs_hook_names_it() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, OTHER_ID, "acme earlier task");
+    let card = codex.dir.path().join("card");
+    let mut screen = Screen::of(codex.carded_app(script(&format!(
+        "echo \"${}\" > '{}'; echo 'acme codex ready'; exec sleep 600",
+        hook::CARD,
+        card.display()
+    ))));
+    screen.press('n');
+    screen.wait_for("acme codex ready");
+    codex.rollout("2026/12/04", ID, TITLE);
+    screen.wait_for(TITLE);
+
+    let card = fs::read_to_string(&card).unwrap();
+    let stop = serde_json::json!({"session_id": OTHER_ID, "hook_event_name": "Stop"});
+    hook::record_card(&codex.statuses(), card.trim(), stop.to_string().as_bytes());
+
+    let shown = screen.wait_until("the resumed conversation alone", |shown| {
+        shown.contains("acme earlier task") && !shown.contains(TITLE)
+    });
+    assert!(shown.contains("acme earlier task"), "{shown}");
+    assert!(!shown.contains(TITLE), "{shown}");
+}
+
+#[test]
+fn a_resumed_codex_card_follows_another_conversation_once_codexs_hook_names_it() {
+    let codex = Codex::new();
+    codex.rollout(OLD_DAY, ID, TITLE);
+    codex.remember(ID, TITLE, 0);
+    codex.rollout(OLD_DAY, OTHER_ID, "acme earlier task");
+    let card = codex.dir.path().join("card");
+    let mut screen = Screen::of(codex.carded_app(script(&format!(
+        "echo \"${}\" > '{}'; echo 'acme codex resumed'; exec sleep 600",
+        hook::CARD,
+        card.display()
+    ))));
+    screen.wait_for(TITLE);
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.wait_for("acme codex resumed");
+
+    let card = fs::read_to_string(&card).unwrap();
+    let stop = serde_json::json!({"session_id": OTHER_ID, "hook_event_name": "Stop"});
+    hook::record_card(&codex.statuses(), card.trim(), stop.to_string().as_bytes());
+
+    let shown = screen.wait_for("acme earlier task");
+    assert!(shown.contains("acme earlier task"), "{shown}");
+}
+
+#[test]
 fn closing_a_codex_card_forgets_the_conversation_it_left_too() {
     let codex = Codex::new();
     let mut screen = Screen::of(codex.app(script("echo 'acme codex ready'; exec sleep 600")));
@@ -439,6 +489,15 @@ impl Codex {
             .with_agents(vec![(Agent::Codex, command)])
             .with_rollouts(self.sessions())
             .with_memory_of(Agent::Codex, self.memory())
+    }
+
+    fn carded_app(&self, command: Vec<String>) -> App {
+        let config = hook::config_file(&self.dir.path().join("codex"));
+        self.app(command).with_codex_hooks(config, self.statuses())
+    }
+
+    fn statuses(&self) -> PathBuf {
+        self.dir.path().join("state/harbour/codex")
     }
 
     fn remember(&self, id: &str, title: &str, position: usize) {

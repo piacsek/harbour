@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Map, Value};
 
@@ -318,20 +318,72 @@ fn first_line(path: &Path) -> Line {
 }
 
 fn opens_in(line: &Value, wanted: &Path) -> bool {
+    let cwd = line
+        .get("payload")
+        .and_then(|payload| payload.get("cwd"))
+        .and_then(Value::as_str)
+        .map(PathBuf::from);
+    interactive(line) && cwd.is_some_and(|cwd| fs::canonicalize(&cwd).unwrap_or(cwd) == wanted)
+}
+
+fn interactive(line: &Value) -> bool {
+    from(line, &["cli"])
+}
+
+fn from(line: &Value, sources: &[&str]) -> bool {
     let Some(payload) = line.get("payload").and_then(Value::as_object) else {
         return false;
     };
-    let interactive = match payload.get("source") {
+    let typed = match payload.get("source") {
         None => true,
-        Some(source) => source.as_str() == Some("cli"),
+        Some(source) => source
+            .as_str()
+            .is_some_and(|source| sources.contains(&source)),
     };
-    let cwd = payload
-        .get("cwd")
-        .and_then(Value::as_str)
-        .map(PathBuf::from);
-    line.get("type").and_then(Value::as_str) == Some("session_meta")
-        && interactive
-        && cwd.is_some_and(|cwd| fs::canonicalize(&cwd).unwrap_or(cwd) == wanted)
+    line.get("type").and_then(Value::as_str) == Some("session_meta") && typed
+}
+
+#[derive(Default)]
+pub(crate) struct Named {
+    wanted: Option<String>,
+    refused: Option<String>,
+    looked_at: Option<Instant>,
+    pub(crate) accepted: bool,
+}
+
+impl Named {
+    pub(crate) fn heard(&mut self, id: &str, followed: &str) {
+        if id == followed {
+            self.accepted = true;
+            self.wanted = None;
+        } else if self.refused.as_deref() != Some(id) && self.wanted.as_deref() != Some(id) {
+            self.wanted = Some(id.to_string());
+            self.looked_at = None;
+        }
+    }
+
+    pub(crate) fn hurry(&mut self) {
+        self.looked_at = None;
+    }
+
+    pub(crate) fn found(&mut self, sessions: &Path, every: Duration) -> Option<(String, PathBuf)> {
+        let id = self.wanted.clone()?;
+        if self.looked_at.is_some_and(|at| at.elapsed() < every) {
+            return None;
+        }
+        self.looked_at = Some(Instant::now());
+        let path = located(sessions, &id)?;
+        let Line::Whole(line) = first_line(&path) else {
+            return None;
+        };
+        self.wanted = None;
+        if !from(&line, &["cli", "vscode"]) {
+            self.refused = Some(id);
+            return None;
+        }
+        self.accepted = true;
+        Some((id, path))
+    }
 }
 
 fn utc(stamp: &str) -> Option<SystemTime> {

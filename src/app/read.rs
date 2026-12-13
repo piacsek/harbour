@@ -166,6 +166,9 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
             .filter(|directory| **directory == entry.directory)
             .count();
         transcript.alone(sharing <= 1);
+        if let (Some(card), Some(statuses)) = (&entry.card, &folders.codex_statuses) {
+            hook::heard(transcript, card, statuses);
+        }
     }
     follow(entry, reading);
     entry.record = entry.transcript.as_ref().and_then(Transcript::record);

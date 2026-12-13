@@ -78,6 +78,7 @@ pub struct Transcript {
     settled: u64,
     resumed: bool,
     followed: Vec<PathBuf>,
+    named: rollout::Named,
 }
 
 #[derive(Default)]
@@ -128,6 +129,7 @@ impl Transcript {
             settled: 0,
             resumed: false,
             followed: Vec::new(),
+            named: rollout::Named::default(),
         }
     }
 
@@ -170,6 +172,10 @@ impl Transcript {
             self.followed.push(path.clone());
         }
         self.path = Some(path);
+    }
+
+    pub fn heard(&mut self, id: &str) {
+        self.named.heard(id, &self.session_id);
     }
 
     pub fn followed(&self) -> &[PathBuf] {
@@ -253,6 +259,7 @@ impl Transcript {
 
     pub fn read_now(&mut self) {
         self.searched_at = None;
+        self.named.hurry();
         self.read();
     }
 
@@ -316,6 +323,13 @@ impl Transcript {
     }
 
     fn follow_rollout(&mut self) {
+        if let Some((id, path)) = self.named.found(&self.projects, SEARCH_EVERY) {
+            self.lost();
+            self.take(path);
+            self.session_id = id;
+            self.resumed = false;
+            return;
+        }
         if self.path.is_none() && !self.session_id.is_empty() {
             let lost = !self.followed.is_empty();
             if self.locate_resumed() || lost {
@@ -330,7 +344,9 @@ impl Transcript {
         let since = self.born.unwrap_or(self.since);
         let found = match self.path {
             None => search.first(since, &mut self.rejected),
-            Some(_) if self.alone => search.newer(since, &mut self.rejected),
+            Some(_) if self.alone && !self.named.accepted => {
+                search.newer(since, &mut self.rejected)
+            }
             Some(_) => None,
         };
         let Some(found) = found else {

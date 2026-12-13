@@ -172,7 +172,11 @@ fn codex_hook() {
         return;
     }
     if let Some(dir) = summary::directory_from_env() {
-        hook::record(&hook::statuses(&dir), &input);
+        let statuses = hook::statuses(&dir);
+        hook::record(&statuses, &input);
+        if let Ok(card) = std::env::var(hook::CARD) {
+            hook::record_card(&statuses, &card, &input);
+        }
     }
 }
 

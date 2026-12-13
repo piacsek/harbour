@@ -193,15 +193,26 @@ good; a finding on one still counts as must when it shows new impact.
 - **The help tells keys after the prefix from keys pressed alone by the accent colour only**, so
   an accent close to the default foreground (white) or a monochrome terminal shows them alike
   (`plans/phase-58-help-overlay.md`).
-- **A Codex card is tied to its rollout by directory and time only**: Codex has no flag, variable
-  or `session_meta` field harbour could use to name its own session. Any Codex in the card's
-  directory whose rollout is first saved after the card started can be taken as the card's,
+- **A Codex card is tied to its rollout by directory and time until Codex's hook first names
+  its conversation**: Codex has no flag, variable or `session_meta` field harbour could use to
+  name its own session, so harbour starts each Codex card with a card id in `HARBOUR_CARD` and
+  its hook records which conversation that card's Codex is on. Before the hook's first run in
+  the card (the end of its first turn or its first tool call, never without a trusted hook), any
+  Codex in the card's directory whose rollout is first saved after the card started can be taken as the card's,
   one started in another terminal included, even one opened before the card that saves its
   first turn later. Two cards started in one directory before either rollout is written take
   them in start order, so the one whose `codex` wrote first goes to the card started first.
-  A card moves to a newer rollout of its directory (`/new`, a resume inside its pane) only
+  A card moves to a newer rollout of its directory (`/new`) only
   while it is the only running Codex card there; two cards sharing a directory keep the
-  rollouts they first took (`plans/phase-62-codex-cards.md`).
+  rollouts they first took (`plans/phase-62-codex-cards.md`). Once the card follows a conversation
+  the hook named, it moves only to what the hook names next.
+- **A Codex card shows the conversation it had until the first hook event after a resume inside
+  it**: `/resume`, or `codex resume --last` as the session command, switches the card at the end
+  of the resumed conversation's first turn or at its first tool call, the first hook events
+  harbour installs, and up to 5 s later when its rollout was not written yet; a conversation of a
+  source other than `cli` or `vscode` (such as a `codex exec` run from inside the card, which
+  inherits `HARBOUR_CARD`) is never followed, and each card's record stays in the hook's status
+  folder until 30 days untouched.
 - **A Codex card whose rollout is moved or deleted while it runs stays without a conversation
   until it is restarted**: a card that lost its rollout looks for it again only by its id.
 - **Harbour cannot tell when a Codex conversation is open elsewhere**: Codex keeps no registry

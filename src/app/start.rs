@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::SystemTime;
 
-use super::{App, Entry, folder_name, refusal, remember, user_home};
+use super::{App, Entry, folder_name, hook, refusal, remember, user_home};
 use crate::agent::{Agent, claude};
 use crate::repo;
 use crate::session::{Role, Session};
@@ -31,9 +31,10 @@ impl App {
             command.extend(claude::start_arguments(transcript.session_id()));
         }
         let hook_failure = self.install_codex_hook(agent);
+        let card = hook::new_card(agent);
         match Session::start(
             self.transport,
-            Role::Agent,
+            card.as_deref().map_or(Role::Agent, Role::Card),
             &command,
             directory,
             self.pane.height,
@@ -67,6 +68,7 @@ impl App {
                     kept: None,
                     why: remember::STOPPED,
                     reservation: None,
+                    card,
                 });
                 self.selected = self.sessions.len() - 1;
                 self.started_in(directory);
