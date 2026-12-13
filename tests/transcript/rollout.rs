@@ -222,6 +222,34 @@ fn a_rollout_created_before_the_card_started_is_never_read() {
 }
 
 #[test]
+fn a_codex_tui_reporting_vscode_is_working_before_the_first_hook() {
+    let codex = Codex::new();
+    let meta = codex
+        .meta("vscode", None)
+        .replace(r#""originator":"acme""#, r#""originator":"codex-tui""#);
+    codex.rollout("2026/12/04", FIRST, &[&meta, &event("task_started")]);
+    let mut transcript = codex.transcript();
+
+    transcript.read_now();
+
+    assert_eq!(
+        transcript.record().map(|record| record.status),
+        Some(Status::Busy)
+    );
+}
+
+#[test]
+fn an_editor_rollout_is_ignored_without_a_hook() {
+    let codex = Codex::new();
+    codex.rollout("2026/12/04", FIRST, &[&codex.meta("vscode", None)]);
+    let mut transcript = codex.transcript();
+
+    transcript.read_now();
+
+    assert!(!transcript.is_found());
+}
+
+#[test]
 fn a_rollout_of_a_run_that_is_not_the_interactive_codex_is_never_read() {
     let codex = Codex::new();
     codex.rollout("2026/12/04", FIRST, &[&codex.meta("exec", None)]);

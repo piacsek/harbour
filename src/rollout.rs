@@ -328,6 +328,7 @@ fn opens_in(line: &Value, wanted: &Path) -> bool {
 
 fn interactive(line: &Value) -> bool {
     from(line, &["cli"])
+        || (from(line, &["vscode"]) && line["payload"]["originator"].as_str() == Some("codex-tui"))
 }
 
 fn from(line: &Value, sources: &[&str]) -> bool {
