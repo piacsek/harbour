@@ -10,7 +10,7 @@ use ratatui::widgets::{Block, BorderType, Clear, Paragraph, Wrap};
 use super::key::HelpQuery;
 use super::{App, FOCUSED_BORDER, Question, UNFOCUSED_BORDER, remember, user_home};
 use crate::agent::Agent;
-use crate::card::{self, Card, Ended};
+use crate::card::{self, Card, Ended, Layout};
 use crate::editor::Changes;
 use crate::footer;
 use crate::help;
@@ -137,7 +137,8 @@ impl App {
             .sessions
             .iter()
             .zip(notes)
-            .map(|(entry, note)| {
+            .enumerate()
+            .map(|(index, (entry, note))| {
                 let card = Card::new(
                     &entry.name,
                     note,
@@ -147,6 +148,10 @@ impl App {
                     entry.transcript.as_ref().map(Transcript::facts),
                 )
                 .renamed(entry.given.as_deref());
+                let card = match self.layout {
+                    Layout::Cards => card,
+                    Layout::Compact => card.compact(index == self.selected),
+                };
                 if self.nerd_font {
                     card.with_icons()
                 } else {

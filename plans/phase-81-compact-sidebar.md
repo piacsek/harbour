@@ -70,6 +70,22 @@ rows its state needs; the default, `"cards"`, is today's sidebar, untouched.
 
 ## Outcome
 
+- `sidebar = "compact"` in the config file draws each unselected card in the rows its state
+  needs: idle, ended or unknown 1, working 2 (its facts joined on one line), waiting 3 (what it
+  waits for in red between the title and the facts). The selected card keeps today's 4 rows, and
+  a blank row separates repositories, not cards. `"cards"`, the default, `--demo` and
+  `docs/details.png` are unchanged.
+- `Card::compact` is the second way to draw a card, beside `lines`; `facts::joined` builds the
+  facts row; the sidebar's `items` puts the blank row before a heading in the compact layout.
+  The scroll needed no change: it already keeps the selected card whole whatever the heights.
+- `card::Layout` carries the setting from `src/config/sidebar.rs` to `App::with_layout`;
+  `harbour config` reports it and `harbour --help` lists it, so `docs/help.png` is rerendered.
+- Small choices the issue left open: rows follow the state alone (a working card with no fact
+  keeps a blank facts row, a waiting card with no reason a blank middle row), the facts row uses
+  ` · ` as lines 3 and 4 do (the issue's drawing shows two spaces between branch and pull
+  request), an unknown state takes 1 row, and no jump digits (#364).
+
 ## Hurdles
 
-- none recorded
+- `test-seam` The first expectations of the joined facts row were written at 40 columns, where that line is cut; those two tests draw at 48 → none
+- `process` The brief expected no screenshot change, but `harbour --help` names the new setting, so `docs/help.png` was rerendered, twice once the paragraph was reflowed → none

@@ -14,6 +14,21 @@ use ratatui::text::{Line, Span};
 const FULL: usize = 4;
 const INDENT: &str = "  ";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Cards,
+    Compact,
+}
+
+impl Layout {
+    pub fn name(self) -> &'static str {
+        match self {
+            Layout::Cards => "cards",
+            Layout::Compact => "compact",
+        }
+    }
+}
+
 pub enum Ended {
     Exited(String),
     Stopped(&'static str),
