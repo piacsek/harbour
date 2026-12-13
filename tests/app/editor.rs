@@ -207,7 +207,7 @@ fn a_session_with_an_editor_keeps_its_card_and_counts_once() {
         "{shown}"
     );
     assert_eq!(shown.matches("acme-home 1").count(), 1, "{shown}");
-    assert_eq!(card_text(&shown), "acme-home", "{shown}");
+    assert_eq!(card_text(&shown), "", "{shown}");
 }
 
 #[test]
@@ -273,12 +273,10 @@ fn with_icons_a_card_shows_no_neovim_glyph_while_its_editor_is_open() {
             .with_nerd_font(),
     );
 
-    let shown = screen.wait_until("the card's repository", |shown| {
-        card_text(shown).contains(REPOSITORY)
-    });
+    let shown = screen.wait_until("the card", |shown| card(shown).contains("acme-home 1"));
 
-    let card = card_text(&shown);
-    assert!(card.contains(REPOSITORY), "{shown}");
+    let card = card(&shown);
+    assert!(card.contains("acme-home 1"), "{shown}");
     assert!(!card.contains(NEOVIM), "{shown}");
 }
 
@@ -302,7 +300,7 @@ fn without_icons_a_card_with_neovim_open_is_drawn_as_before() {
 
     let shown = screen.draw();
 
-    assert_eq!(card_text(&shown), "acme-home", "{shown}");
+    assert_eq!(card_text(&shown), "", "{shown}");
 }
 
 pub(crate) fn editor_open() -> Screen {
@@ -322,10 +320,19 @@ fn editor_open_in(app: App) -> Screen {
 fn card_line(shown: &str) -> String {
     shown
         .lines()
-        .nth(3)
+        .nth(4)
         .unwrap()
         .chars()
         .take(SIDEBAR_COLUMNS)
+        .collect()
+}
+
+fn card(shown: &str) -> String {
+    shown
+        .lines()
+        .skip(1)
+        .take(5)
+        .flat_map(|line| line.chars().take(SIDEBAR_COLUMNS))
         .collect()
 }
 
@@ -371,4 +378,3 @@ const SIDEBAR_COLUMNS: usize = 40;
 const BORDER_FILL: usize = 58;
 const SPARKLE: &str = "\u{F0674}";
 const NEOVIM: &str = "\u{E6AE}";
-const REPOSITORY: &str = "\u{F401}";

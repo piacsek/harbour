@@ -17,11 +17,11 @@ fn cards_of_unequal_heights_land_one_below_another_and_the_selected_one_scrolls_
 
     let first = scrolled(&mut sidebar, &cards, 0);
 
-    assert_eq!(first[0], format!("▌ ○ one{}3m", " ".repeat(21)));
-    assert_eq!(first[1], "▌");
-    assert_eq!(first[2], "");
-    assert_eq!(first[3], format!("  ○ two{}3m", " ".repeat(21)));
-    assert_eq!(first[4], "");
+    assert_eq!(first[0], format!("  acme-api {}", "─".repeat(19)));
+    assert_eq!(first[1], format!("▌ ○ one{}3m", " ".repeat(21)));
+    assert_eq!(first[2], "▌");
+    assert_eq!(first[3], "");
+    assert_eq!(first[4], format!("  ○ two{}3m", " ".repeat(21)));
 
     let last = scrolled(&mut sidebar, &cards, 3);
 
@@ -29,13 +29,13 @@ fn cards_of_unequal_heights_land_one_below_another_and_the_selected_one_scrolls_
     assert_eq!(last[1], "");
     assert_eq!(last[2], format!("▌ ○ four{}3m", " ".repeat(20)));
     assert_eq!(last[3], "▌");
-    assert_eq!(last[4], "▌   acme-api");
+    assert_eq!(last[4], "▌");
 
     let back = scrolled(&mut sidebar, &cards, 1);
 
     assert_eq!(back[0], format!("▌ ○ two{}3m", " ".repeat(21)));
     assert_eq!(back[1], "▌");
-    assert_eq!(back[2], "▌   acme-api");
+    assert_eq!(back[2], "▌");
     assert_eq!(back[3], "▌");
     assert_eq!(back[4], "");
 }

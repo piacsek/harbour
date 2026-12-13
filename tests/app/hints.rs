@@ -7,7 +7,7 @@ use harbour::picker::Picker;
 use ratatui::style::{Color, Modifier};
 use ratatui::text::Line;
 
-use crate::{Screen, directory, reading_agent, region, script};
+use crate::{Screen, reading_agent, region, script};
 
 const ACCENT: Color = Color::Magenta;
 
@@ -197,10 +197,7 @@ fn without_hints_the_cards_draw_on_the_sidebars_last_row() {
     screen.resize(120, 5);
 
     let shown = screen.draw();
-    assert!(
-        row(&region(&shown, 0, 40), 3).contains(&directory()),
-        "{shown}"
-    );
+    assert!(row(&region(&shown, 0, 40), 3).contains('▌'), "{shown}");
 }
 
 fn started(app: App) -> Screen {

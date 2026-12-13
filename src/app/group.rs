@@ -17,13 +17,6 @@ impl App {
         }
     }
 
-    pub(super) fn members(&self) -> Vec<group::Member> {
-        let repositories = self.repositories();
-        (0..repositories.len())
-            .map(|at| group::member(&repositories, at))
-            .collect()
-    }
-
     fn repositories(&self) -> Vec<&str> {
         self.sessions
             .iter()

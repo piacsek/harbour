@@ -29,7 +29,6 @@ pub struct Card {
     iconed: bool,
     age: Option<String>,
     repository: String,
-    header: bool,
     rows: usize,
 }
 
@@ -62,19 +61,12 @@ impl Card {
                 .map(|prompt| (prompt, Style::default().add_modifier(Modifier::DIM))),
             _ => None,
         };
-        let shown = Place {
-            repository: place.repository.clone(),
-            branch: facts
-                .and_then(|facts| facts.branch.clone())
-                .or_else(|| place.branch.clone()),
-        };
+        let branch = facts
+            .and_then(|facts| facts.branch.as_ref())
+            .or(place.branch.as_ref());
         let number = facts.and_then(|facts| facts.pull_request);
         let parts = [
-            Some((Kind::Repository, clean(&shown.repository))),
-            shown
-                .branch
-                .as_ref()
-                .map(|branch| (Kind::Branch, clean(branch))),
+            branch.map(|branch| (Kind::Branch, clean(branch))),
             number.map(|number| (Kind::PullRequest, format!("#{number}"))),
         ]
         .into_iter()
@@ -110,7 +102,6 @@ impl Card {
             iconed: false,
             age: elapsed.map(age),
             repository: clean(&place.repository),
-            header: false,
             rows: FULL,
         }
     }
@@ -129,12 +120,6 @@ impl Card {
 
     pub fn with_rows(mut self, rows: usize) -> Card {
         self.rows = rows;
-        self
-    }
-
-    pub fn in_group(mut self, first: bool) -> Card {
-        self.parts.retain(|(kind, _)| *kind != Kind::Repository);
-        self.header = first;
         self
     }
 
@@ -290,7 +275,10 @@ fn items(cards: &[Card]) -> Vec<Item> {
     let mut items = Vec::new();
     let mut top = 0;
     for (card, shown) in cards.iter().enumerate() {
-        if shown.header {
+        let heads = card
+            .checked_sub(1)
+            .is_none_or(|above| cards[above].repository != shown.repository);
+        if heads {
             items.push(Item {
                 top,
                 rows: 1,

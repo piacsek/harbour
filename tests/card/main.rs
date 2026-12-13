@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use harbour::card::{Card, Ended, Sidebar, age};
-use harbour::icons::{BRANCH, PULL_REQUEST, REPOSITORY};
+use harbour::icons::{BRANCH, PULL_REQUEST};
 use harbour::registry::{Record, Status};
 use harbour::repo::Place;
 use harbour::text::columns;
@@ -43,73 +43,73 @@ fn a_card_of_emoji_at_the_narrowest_sidebar_keeps_every_line_inside_it() {
 
     let rows = drawn(&facts, 20);
 
-    assert_eq!(rows[0], "  ● ⚠\u{fe0f} ship ⚠\u{fe0f} t… 3m");
-    assert_eq!(rows[1], "    ✔\u{fe0f} run 🇧🇷 the c…");
-    assert_eq!(rows[2], "    acme-api · fix-…");
+    assert_eq!(rows[1], "  ● ⚠\u{fe0f} ship ⚠\u{fe0f} t… 3m");
+    assert_eq!(rows[2], "    ✔\u{fe0f} run 🇧🇷 the c…");
+    assert_eq!(rows[3], "    fix-⚠\u{fe0f}-東京-🇧🇷-…");
 }
 
 #[test]
 fn a_cjk_prompt_at_the_narrowest_sidebar_is_cut_between_wide_characters() {
     let (rows, _) = sidebar(&[working("東京の テストを 直して"), idle()], 1, 20);
 
-    assert_eq!(rows[1], "    東京の テストを…");
+    assert_eq!(rows[2], "    東京の テストを…");
 }
 
 #[test]
 fn an_unselected_working_card_shows_its_last_prompt_dimmed() {
     let (rows, buffer) = sidebar(&[working("fix the flaky retry test"), idle()], 1, 40);
 
-    assert_eq!(rows[1], "    fix the flaky retry test");
-    assert!(buffer[(4, 1)].modifier.contains(Modifier::DIM));
+    assert_eq!(rows[2], "    fix the flaky retry test");
+    assert!(buffer[(4, 2)].modifier.contains(Modifier::DIM));
 }
 
 #[test]
 fn a_selected_working_card_shows_no_second_line() {
     let (rows, _) = sidebar(&[working("fix the flaky retry test"), idle()], 0, 40);
 
-    assert_eq!(rows[1], "▌");
+    assert_eq!(rows[2], "▌");
 }
 
 #[test]
 fn a_selected_blocked_card_still_shows_what_it_waits_for() {
     let (rows, _) = sidebar(&[blocked(), idle()], 0, 40);
 
-    assert_eq!(rows[1], "▌   permission prompt");
+    assert_eq!(rows[2], "▌   permission prompt");
 }
 
 #[test]
 fn an_unselected_blocked_card_shows_what_it_waits_for() {
     let (rows, _) = sidebar(&[blocked(), idle()], 1, 40);
 
-    assert_eq!(rows[1], "    permission prompt");
+    assert_eq!(rows[2], "    permission prompt");
 }
 
 #[test]
 fn a_selected_exited_card_still_shows_its_exit() {
     let (rows, _) = sidebar(&[exited(), idle()], 0, 40);
 
-    assert_eq!(rows[1], "▌   exited 1");
+    assert_eq!(rows[2], "▌   exited 1");
 }
 
 #[test]
 fn an_unselected_exited_card_shows_its_exit() {
     let (rows, _) = sidebar(&[exited(), idle()], 1, 40);
 
-    assert_eq!(rows[1], "    exited 1");
+    assert_eq!(rows[2], "    exited 1");
 }
 
 #[test]
 fn a_selected_stopped_card_still_shows_why_it_cannot_resume() {
     let (rows, _) = sidebar(&[stopped(), idle()], 0, 40);
 
-    assert_eq!(rows[1], "▌   directory gone");
+    assert_eq!(rows[2], "▌   directory gone");
 }
 
 #[test]
 fn an_unselected_stopped_card_shows_why_it_cannot_resume() {
     let (rows, _) = sidebar(&[stopped(), idle()], 1, 40);
 
-    assert_eq!(rows[1], "    directory gone");
+    assert_eq!(rows[2], "    directory gone");
 }
 
 #[test]
@@ -120,7 +120,7 @@ fn a_selected_idle_card_shows_no_second_line() {
     };
     let (rows, _) = sidebar(&[card(Status::Idle, None, &facts), blocked()], 0, 40);
 
-    assert_eq!(rows[1], "▌");
+    assert_eq!(rows[2], "▌");
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn a_working_card_with_no_prompt_read_yet_shows_no_second_line() {
         40,
     );
 
-    assert_eq!(rows[1], "");
+    assert_eq!(rows[2], "");
 }
 
 #[test]
@@ -139,15 +139,8 @@ fn a_card_below_starts_on_the_same_row_whichever_card_above_is_selected() {
     let (above, _) = sidebar(&[working("fix the retry"), idle()], 0, 40);
     let (below, _) = sidebar(&[working("fix the retry"), idle()], 1, 40);
 
-    assert_eq!(above[5], "  ○ acme-api 1                        3m");
-    assert_eq!(below[5], "▌ ○ acme-api 1                        3m");
-}
-
-#[test]
-fn with_icons_a_card_with_only_its_repository_shows_its_glyph() {
-    let line = third(idle().with_icons(), 40);
-
-    assert_eq!(line, format!("    {REPOSITORY} acme-api"));
+    assert_eq!(above[6], "  ○ acme-api 1                        3m");
+    assert_eq!(below[6], "▌ ○ acme-api 1                        3m");
 }
 
 #[test]
@@ -159,10 +152,7 @@ fn with_icons_the_branch_gets_its_glyph_instead_of_a_dot() {
 
     let line = third(card(Status::Idle, None, &facts).with_icons(), 40);
 
-    assert_eq!(
-        line,
-        format!("    {REPOSITORY} acme-api {BRANCH} fix-retry")
-    );
+    assert_eq!(line, format!("    {BRANCH} fix-retry"));
 }
 
 #[test]
@@ -174,27 +164,21 @@ fn with_icons_the_pull_request_gets_its_glyph_instead_of_a_dot() {
 
     let line = third(card(Status::Idle, None, &facts).with_icons(), 40);
 
-    assert_eq!(
-        line,
-        format!("    {REPOSITORY} acme-api {PULL_REQUEST} #40")
-    );
+    assert_eq!(line, format!("    {PULL_REQUEST} #40"));
 }
 
 #[test]
 fn with_icons_a_glyph_never_shows_without_a_column_of_its_text() {
-    let line = third(every_fact(&place()), 30);
+    let line = third(every_fact(&place()), 18);
 
-    assert_eq!(
-        line,
-        format!("    {REPOSITORY} acme-api {BRANCH} fix-retry …")
-    );
+    assert_eq!(line, format!("    {BRANCH} fix-retry …"));
 }
 
 #[test]
 fn with_icons_at_the_narrowest_sidebar_the_branch_is_cut_beside_its_glyph() {
-    let line = third(every_fact(&place()), 20);
+    let line = third(every_fact(&place()), 13);
 
-    assert_eq!(line, format!("    {REPOSITORY} acme-api {BRANCH} fi…"));
+    assert_eq!(line, format!("    {BRANCH} fix-re…"));
 }
 
 #[test]
@@ -204,21 +188,21 @@ fn with_icons_a_cjk_branch_at_the_narrowest_sidebar_is_cut_at_a_whole_character(
         ..Facts::default()
     };
 
-    let line = third(card(Status::Idle, None, &facts).with_icons(), 20);
+    let line = third(card(Status::Idle, None, &facts).with_icons(), 13);
 
-    assert_eq!(line, format!("    {REPOSITORY} acme-api {BRANCH} 修…"));
+    assert_eq!(line, format!("    {BRANCH} 修正-…"));
 }
 
 #[test]
-fn with_icons_a_cjk_repository_at_the_narrowest_sidebar_drops_a_branch_glyph_with_no_room() {
+fn with_icons_a_cjk_branch_drops_the_pull_request_glyph_with_no_room() {
     let place = Place {
-        repository: "日本語-acme".to_string(),
+        repository: "acme-api".to_string(),
         branch: None,
     };
 
-    let line = third(every_fact(&place), 20);
+    let line = third(every_fact_on(&place, "日本語-acme"), 20);
 
-    assert_eq!(line, format!("    {REPOSITORY} 日本語-acme …"));
+    assert_eq!(line, format!("    {BRANCH} 日本語-acme …"));
 }
 
 fn drawn(facts: &Facts, width: u16) -> Vec<String> {
@@ -241,10 +225,10 @@ fn drawn(facts: &Facts, width: u16) -> Vec<String> {
         Some(Duration::from_secs(180)),
         Some(facts),
     );
-    let area = Rect::new(0, 0, width, 3);
+    let area = Rect::new(0, 0, width, 4);
     let mut buffer = Buffer::empty(area);
     Sidebar::default().draw(&[card], 1, Color::Cyan, area, &mut buffer);
-    (0..3).map(|y| row(&buffer, y, width)).collect()
+    (0..4).map(|y| row(&buffer, y, width)).collect()
 }
 
 fn row(buffer: &Buffer, y: u16, width: u16) -> String {
@@ -259,10 +243,10 @@ fn row(buffer: &Buffer, y: u16, width: u16) -> String {
 }
 
 fn sidebar(cards: &[Card], selected: usize, width: u16) -> (Vec<String>, Buffer) {
-    let area = Rect::new(0, 0, width, 9);
+    let area = Rect::new(0, 0, width, 10);
     let mut buffer = Buffer::empty(area);
     Sidebar::default().draw(cards, selected, Color::Cyan, area, &mut buffer);
-    let rows = (0..9).map(|y| row(&buffer, y, width)).collect();
+    let rows = (0..10).map(|y| row(&buffer, y, width)).collect();
     (rows, buffer)
 }
 
@@ -340,21 +324,25 @@ fn with_icons_a_branch_starting_with_a_combining_mark_drops_its_glyph_with_no_co
         ..Facts::default()
     };
 
-    let line = third(card(Status::Idle, None, &facts).with_icons(), 18);
+    let line = third(card(Status::Idle, None, &facts).with_icons(), 7);
 
-    assert_eq!(line, format!("    {REPOSITORY} acme-api …"));
+    assert_eq!(line, "    …");
 }
 
 fn third(card: Card, width: u16) -> String {
-    let area = Rect::new(0, 0, width, 3);
+    let area = Rect::new(0, 0, width, 4);
     let mut buffer = Buffer::empty(area);
     Sidebar::default().draw(&[card], 1, Color::Cyan, area, &mut buffer);
-    row(&buffer, 2, width)
+    row(&buffer, 3, width)
 }
 
 fn every_fact(place: &Place) -> Card {
+    every_fact_on(place, "fix-retry")
+}
+
+fn every_fact_on(place: &Place, branch: &str) -> Card {
     let facts = Facts {
-        branch: Some("fix-retry".to_string()),
+        branch: Some(branch.to_string()),
         pull_request: Some(40),
         subagents: 2,
         ..Facts::default()
@@ -387,7 +375,7 @@ fn all_facts() -> Facts {
 }
 
 fn alone(card: Card, width: u16) -> Buffer {
-    let area = Rect::new(0, 0, width, 3);
+    let area = Rect::new(0, 0, width, 4);
     let mut buffer = Buffer::empty(area);
     Sidebar::default().draw(&[card], 1, Color::Cyan, area, &mut buffer);
     buffer

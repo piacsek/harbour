@@ -1,4 +1,4 @@
-use harbour::group::{Member, member, order, step};
+use harbour::group::{order, step};
 
 #[test]
 fn no_cards_have_no_order() {
@@ -86,19 +86,4 @@ fn the_last_group_does_not_move_down() {
 #[test]
 fn a_card_past_the_end_does_not_move() {
     assert_eq!(step(&["api", "web"], 2, false), None);
-}
-
-#[test]
-fn a_card_alone_in_its_repository_is_in_no_group() {
-    assert_eq!(member(&["api", "web", "web"], 0), Member::Alone);
-}
-
-#[test]
-fn the_first_card_of_a_group_heads_it() {
-    assert_eq!(member(&["api", "web", "web"], 1), Member::First);
-}
-
-#[test]
-fn a_later_card_of_a_group_follows_its_head() {
-    assert_eq!(member(&["api", "web", "web"], 2), Member::Later);
 }
