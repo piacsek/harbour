@@ -114,6 +114,10 @@ row. The owner decided in advance that every finding becomes an issue and that n
   and `an_idle_card_whose_last_prompt_is_its_title_keeps_one_row` failed first (`left: "    fix
   the flaky retry test"`); `a_renamed_card_shows_the_last_prompt_its_old_title_repeated`, green
   first, was made red by comparing with the transcript's title in `Card::new`, then restored.
+- Review round 2: one should, fixed in one commit: the first `### Sweep` left phase 84 to the
+  next sweep, which starts after this one and would never read it. Once phase 84 (#381) merged,
+  `origin/main` was merged in, the sweep rerun over 81 to 84, and phase 84's row backfilled.
+- Review round 3 was clean, at 22:11:47Z: 1 h 5 min 9 s from build start, 3 rounds.
 - `a_heading_counts_only_its_own_groups_sessions` reads the second heading a row lower: its
   working card has a prompt, so it takes 3 rows.
 - The backlog line "Show a session's last prompt again somewhere, or stop reading it" is
