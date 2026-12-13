@@ -83,7 +83,7 @@ have, a single session included, and no card carries the repository on its third
   a lone card is an `Item` of 1 row like a group's.
 - Review round 1: one should, fixed in one commit: `harbour --help` and `src/AGENTS.md` still
   said the `[colors]` table colours a card's repository; the help now says `repository` colours
-  the zoomed headline and Mission Control, and `docs/help.png` is rerendered.
+  the zoomed headline and Mission Control, and `docs/help.png` is rerendered. Round 2 was clean.
 
 ## Hurdles
 
