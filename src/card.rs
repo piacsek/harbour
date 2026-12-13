@@ -11,8 +11,7 @@ use crate::transcript::Facts;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 
-pub const HEIGHT: usize = 4;
-const STEP: usize = HEIGHT + 1;
+const FULL: usize = 4;
 const INDENT: &str = "  ";
 
 pub enum Ended {
@@ -31,6 +30,7 @@ pub struct Card {
     age: Option<String>,
     repository: String,
     header: bool,
+    rows: usize,
 }
 
 impl Card {
@@ -111,6 +111,7 @@ impl Card {
             age: elapsed.map(age),
             repository: clean(&place.repository),
             header: false,
+            rows: FULL,
         }
     }
 
@@ -123,6 +124,11 @@ impl Card {
 
     pub fn with_icons(mut self) -> Card {
         self.iconed = true;
+        self
+    }
+
+    pub fn with_rows(mut self, rows: usize) -> Card {
+        self.rows = rows;
         self
     }
 
@@ -142,7 +148,7 @@ impl Card {
         Line::styled(text, Modifier::DIM)
     }
 
-    fn lines(&self, width: usize, selected: bool, colors: &Colors) -> [Line<'static>; HEIGHT] {
+    fn lines(&self, width: usize, selected: bool, colors: &Colors) -> [Line<'static>; FULL] {
         let room = width.saturating_sub(INDENT.len());
         let first = self.first_line(width);
         let second = match self.doing.as_ref().filter(|_| !(selected && self.moves)) {
@@ -226,7 +232,8 @@ impl Sidebar {
                 continue;
             }
             let chosen = index == selected;
-            for (line_index, line) in card.lines(width, chosen, &self.colors).iter().enumerate() {
+            let lines = card.lines(width, chosen, &self.colors);
+            for (line_index, line) in lines.iter().take(card.rows).enumerate() {
                 let Some(row) = u16::try_from(top + line_index)
                     .ok()
                     .filter(|row| *row < area.height)
@@ -260,12 +267,12 @@ impl Sidebar {
         } else {
             shown
         };
-        let bottom = items[shown].top + HEIGHT;
+        let bottom = items[shown].top + items[shown].rows;
         self.offset = self.offset.min(start);
         while self.offset < shown && bottom - items[self.offset].top > height {
             self.offset += 1;
         }
-        let end = items.last().map_or(0, |item| item.top + HEIGHT);
+        let end = items.last().map_or(0, |item| item.top + item.rows);
         while self.offset > 0 && end - items[self.offset - 1].top <= height {
             self.offset -= 1;
         }
@@ -274,6 +281,7 @@ impl Sidebar {
 
 struct Item {
     top: usize,
+    rows: usize,
     card: usize,
     header: bool,
 }
@@ -285,6 +293,7 @@ fn items(cards: &[Card]) -> Vec<Item> {
         if shown.header {
             items.push(Item {
                 top,
+                rows: 1,
                 card,
                 header: true,
             });
@@ -292,12 +301,17 @@ fn items(cards: &[Card]) -> Vec<Item> {
         }
         items.push(Item {
             top,
+            rows: shown.rows,
             card,
             header: false,
         });
-        top += STEP;
+        top += shown.rows + 1;
     }
     items
+}
+
+pub fn needed(cards: &[Card], selected: usize) -> usize {
+    cards.get(selected).map_or(FULL, |card| card.rows)
 }
 
 pub fn exited(note: &str) -> (String, Style) {

@@ -76,51 +76,6 @@ impl App {
         if let Some(summary) = &mut self.summary {
             summary.publish(counts);
         }
-        let title = state::sidebar_title(
-            counts,
-            usize::from(sidebar.width.saturating_sub(2)),
-            self.nerd_font,
-            self.accent,
-        );
-        let mut sidebar_block = bordered(!self.pane_focused, self.accent).title(title);
-        let room = sidebar.width.saturating_sub(2);
-        let sidebar_mark = if pane.is_empty() {
-            self.bordered_mark()
-        } else {
-            None
-        };
-        let inside = sidebar_block.inner(sidebar);
-        let hint_row = (self.hints && usize::from(inside.height) > card::HEIGHT).then(|| Rect {
-            y: inside.bottom() - 1,
-            height: 1,
-            ..inside
-        });
-        let covered = self.asking.is_some()
-            || self.failed.is_some()
-            || self.renaming()
-            || self.new_session_open()
-            || self.picking.is_some()
-            || self.usage_open();
-        let hint_bar = hint_row.filter(|_| !covered);
-        let newer = self.update.available();
-        let bottoms = match sidebar_mark {
-            Some(mark) => vec![mark],
-            None => footer::fitted(
-                self.help_hint().filter(|_| hint_bar.is_none()),
-                footer::version(newer.unwrap_or(env!("CARGO_PKG_VERSION"))),
-                newer.is_some(),
-                self.accent,
-                usize::from(room),
-            ),
-        };
-        for bottom in bottoms {
-            sidebar_block = sidebar_block.title_bottom(bottom);
-        }
-        let below_rows = sidebar_block.inner(sidebar);
-        let card_rows = Rect {
-            height: below_rows.height - u16::from(hint_row.is_some()),
-            ..below_rows
-        };
         let beside = self
             .halves(frame.area())
             .map_or(Rect::default(), |[_, editor]| editor);
@@ -207,6 +162,53 @@ impl App {
                 }
             })
             .collect();
+        let title = state::sidebar_title(
+            counts,
+            usize::from(sidebar.width.saturating_sub(2)),
+            self.nerd_font,
+            self.accent,
+        );
+        let mut sidebar_block = bordered(!self.pane_focused, self.accent).title(title);
+        let room = sidebar.width.saturating_sub(2);
+        let sidebar_mark = if pane.is_empty() {
+            self.bordered_mark()
+        } else {
+            None
+        };
+        let inside = sidebar_block.inner(sidebar);
+        let hint_row = (self.hints
+            && usize::from(inside.height) > card::needed(&cards, self.selected))
+        .then(|| Rect {
+            y: inside.bottom() - 1,
+            height: 1,
+            ..inside
+        });
+        let covered = self.asking.is_some()
+            || self.failed.is_some()
+            || self.renaming()
+            || self.new_session_open()
+            || self.picking.is_some()
+            || self.usage_open();
+        let hint_bar = hint_row.filter(|_| !covered);
+        let newer = self.update.available();
+        let bottoms = match sidebar_mark {
+            Some(mark) => vec![mark],
+            None => footer::fitted(
+                self.help_hint().filter(|_| hint_bar.is_none()),
+                footer::version(newer.unwrap_or(env!("CARGO_PKG_VERSION"))),
+                newer.is_some(),
+                self.accent,
+                usize::from(room),
+            ),
+        };
+        for bottom in bottoms {
+            sidebar_block = sidebar_block.title_bottom(bottom);
+        }
+        let below_rows = sidebar_block.inner(sidebar);
+        let card_rows = Rect {
+            height: below_rows.height - u16::from(hint_row.is_some()),
+            ..below_rows
+        };
         let exited = self.sessions.get_mut(self.selected).is_some_and(|entry| {
             !entry.on_editor && entry.session.is_some() && entry.exited_at.is_some()
         });
