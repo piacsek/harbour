@@ -84,6 +84,8 @@ dimmed, in the column the selected card's accent bar uses.
   its own copy of the `9` rule over a page's tiles, left alone since #368 leaves Mission Control
   out of scope; the help line `jump to card (9 = last)` and `harbour --help` unchanged, since both
   still hold.
+- Review round 1 was clean: 27 min 39 s from build start (19:35:54Z) to the end of the clean
+  round (20:03:33Z).
 
 ## Hurdles
 
