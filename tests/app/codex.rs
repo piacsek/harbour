@@ -21,6 +21,54 @@ const CODEX_AGENT: &str = concat!(
 );
 
 #[test]
+fn a_codex_rollout_with_no_visible_turn_line_can_still_show_work() {
+    let codex = tempfile::tempdir().unwrap();
+    let program = "echo '• Working (12s • esc to interrupt)'; echo '› Ask Codex'; exec sleep 600";
+    let mut screen = Screen::of(codex_app(codex.path(), program));
+    screen.press('n');
+    screen.wait_for("› Ask Codex");
+    rollout(codex.path(), FIRST, "acme long turn");
+
+    screen.wait_for("acme long turn");
+    let shown = screen.wait_for_stable();
+    assert!(
+        shown.contains(&format!("{} acme long turn", State::Working.glyph())),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_finished_reply_after_a_working_line_is_not_current_activity() {
+    let codex = tempfile::tempdir().unwrap();
+    let program = "echo '• Working (12s • esc to interrupt)'; echo 'Done'; echo '› Ask Codex'; exec sleep 600";
+    let mut screen = Screen::of(codex_app(codex.path(), program));
+    screen.press('n');
+    screen.wait_for("› Ask Codex");
+
+    let shown = screen.wait_for_stable();
+
+    assert!(
+        shown.contains(&format!("{} {} 1", State::Unknown.glyph(), directory())),
+        "{shown}"
+    );
+}
+
+#[test]
+fn an_unmatched_codex_card_works_only_while_the_pane_shows_the_working_indicator() {
+    let codex = tempfile::tempdir().unwrap();
+    let program = r"echo '• Working (3m 47s • esc to interrupt)'; echo '  └ Tip: acme'; echo '› Ask Codex'; dd bs=1 count=1 >/dev/null 2>&1; printf '\033[2J\033[H› Ask Codex'; exec sleep 600";
+    let mut screen = Screen::of(codex_app(codex.path(), program));
+    screen.press('n');
+
+    screen.wait_for(&format!("{} {} 1", State::Working.glyph(), directory()));
+    assert_eq!(screen.cell(3, 2).fg, Color::Yellow);
+    screen.prefixed('l');
+    screen.press('d');
+
+    screen.wait_for(&format!("{} {} 1", State::Unknown.glyph(), directory()));
+}
+
+#[test]
 fn a_codex_session_shows_its_rollouts_title_and_works_once_its_task_starts() {
     let codex = tempfile::tempdir().unwrap();
     let mut screen = Screen::of(codex_app(codex.path(), CODEX_AGENT));

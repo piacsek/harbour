@@ -179,8 +179,52 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
     ) {
         hook::waited(record, transcript, statuses);
     }
+    if let Some(session) = &entry.session {
+        let record = entry.record.as_ref();
+        let waiting = record.is_some_and(|r| r.status == registry::Status::Waiting);
+        if (waiting || record.is_none_or(|r| r.status_since.is_none()))
+            && codex_working(&session.text(), waiting)
+        {
+            entry.record = Some(registry::Record {
+                status: registry::Status::Busy,
+                waiting_for: None,
+                status_since: None,
+                session_id: None,
+                cwd: None,
+            });
+        }
+    }
     folders.followed.extend(rollouts_of(entry).iter().cloned());
     entry.place = repo::place(&entry.seen, user_home().as_deref());
+}
+
+fn codex_working(screen: &str, review_only: bool) -> bool {
+    let mut rows = screen
+        .lines()
+        .rev()
+        .map(str::trim)
+        .filter(|row| !row.is_empty());
+    if !rows.any(|row| row.starts_with('›')) {
+        return false;
+    }
+    let mut status = rows.next();
+    if status.is_some_and(|row| row.starts_with("└ Tip:") || row.starts_with("Tip:")) {
+        status = rows.next();
+    }
+    if status.is_some_and(|row| row.starts_with("└ ")) {
+        status = rows.next();
+    }
+    let Some(line) = status.and_then(|row| row.strip_suffix(" • esc to interrupt)")) else {
+        return false;
+    };
+    let active = |label| {
+        line.split_once(label).is_some_and(|(spinner, elapsed)| {
+            spinner.trim().chars().count() <= 1
+                && elapsed.starts_with(|c: char| c.is_ascii_digit())
+                && elapsed.ends_with('s')
+        })
+    };
+    active("Reviewing approval request (") || (!review_only && active("Working ("))
 }
 
 fn rollouts_of(entry: &Entry) -> &[PathBuf] {

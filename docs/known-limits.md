@@ -206,6 +206,13 @@ good; a finding on one still counts as must when it shows new impact.
   while it is the only running Codex card there; two cards sharing a directory keep the
   rollouts they first took (`plans/phase-62-codex-cards.md`). Once the card follows a conversation
   the hook named, it moves only to what the hook names next.
+- **A shared Codex server can send hook events with an earlier card’s id.** After a resume
+  inside Codex, the conversation may predate the card and escape discovery by directory and
+  time. When no turn is known, Harbour recognizes the English
+  `Working` line with its timer and `esc to interrupt` above the prompt, allowing a detail
+  and a tip. While `Reviewing approval request` shows there, a permission hook counts as
+  working. A hidden review can still show waiting. A hidden or wrapped indicator
+  can leave the card unknown. This fallback supplies no conversation id, title or approval state.
 - **A Codex card shows the conversation it had until the first hook event after a resume inside
   it**: `/resume`, or `codex resume --last` as the session command, switches the card at the end
   of the resumed conversation's first turn or at its first tool call, the first hook events

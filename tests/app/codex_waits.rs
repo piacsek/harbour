@@ -22,6 +22,33 @@ const FILE_CLOCK_TICK: Duration = Duration::from_millis(100);
 const VERSION_PATIENCE: Duration = Duration::from_secs(2);
 
 #[test]
+fn a_codex_approval_review_works_until_it_hands_the_decision_to_the_user() {
+    let codex = tempfile::tempdir().unwrap();
+    let command = vec![
+        "/usr/bin/env".to_string(),
+        format!("CODEX_HOME={}", codex.path().display()),
+        "ACME_REVIEW=1".to_string(),
+        CODEX.to_string(),
+    ];
+    let mut screen = Screen::of(hooked(codex.path(), command));
+    screen.press('n');
+    screen.wait_for_all(&[&titled(State::Working), "Reviewing approval request"]);
+    told(codex.path(), "PermissionRequest");
+
+    let shown = screen.wait_for_stable();
+    assert!(shown.contains(&titled(State::Working)), "{shown}");
+    assert!(!shown.contains(hook::WAITING_FOR), "{shown}");
+
+    screen.prefixed('l');
+    screen.press('d');
+    screen.wait_for_all(&[
+        "Approve this action?",
+        &titled(State::Blocked),
+        hook::WAITING_FOR,
+    ]);
+}
+
+#[test]
 fn a_codex_session_waiting_on_a_permission_shows_the_waiting_dot_and_what_it_waits_for() {
     let codex = tempfile::tempdir().unwrap();
     let mut screen = Screen::of(hooked_app(codex.path()));

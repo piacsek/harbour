@@ -55,6 +55,22 @@ fn the_demo_shows_a_codex_card_beside_claude_codes() {
 
 #[test]
 #[ignore]
+fn an_unmatched_codex_session_shows_work_in_the_sidebar() {
+    let home = tempfile::tempdir().unwrap();
+    codex_on_path(home.path());
+    let server = Server::start("codex-unmatched", 160, 20);
+    server.run(home.path(), &[("ACME_UNMATCHED", "1")], &[]);
+    server.wait_for_screen("press n to start one");
+
+    server.send_keys(&["n"]);
+
+    let count = format!(" {} {} 1 ", sidebar_name(), State::Working.glyph());
+    let screen = server.wait_for_screen(&count);
+    assert!(sidebar(&screen).contains(&count), "{screen}");
+}
+
+#[test]
+#[ignore]
 fn with_only_codex_on_path_n_starts_codex_and_shows_its_rollouts_title() {
     let home = tempfile::tempdir().unwrap();
     let codex = home.path().join("acme-codex");
