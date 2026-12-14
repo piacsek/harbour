@@ -12,6 +12,34 @@ const SECOND: &str = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9";
 const THIRD: &str = "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d";
 
 #[test]
+fn a_codex_tui_reporting_vscode_is_working_before_the_first_hook() {
+    let codex = Codex::new();
+    let meta = codex
+        .meta("vscode", None)
+        .replace(r#""originator":"acme""#, r#""originator":"codex-tui""#);
+    codex.rollout("2026/12/04", FIRST, &[&meta, &event("task_started")]);
+    let mut transcript = codex.transcript();
+
+    transcript.read_now();
+
+    assert_eq!(
+        transcript.record().map(|record| record.status),
+        Some(Status::Busy)
+    );
+}
+
+#[test]
+fn an_editor_rollout_is_ignored_without_a_hook() {
+    let codex = Codex::new();
+    codex.rollout("2026/12/04", FIRST, &[&codex.meta("vscode", None)]);
+    let mut transcript = codex.transcript();
+
+    transcript.read_now();
+
+    assert!(!transcript.is_found());
+}
+
+#[test]
 fn a_card_that_lost_its_rollout_looks_for_it_only_by_its_id() {
     let codex = Codex::new();
     let mine = codex.rollout("2026/12/04", FIRST, &[&meta(&codex, FIRST), &user("mine")]);
