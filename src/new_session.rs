@@ -4,7 +4,7 @@ use ratatui::style::{Color, Stylize};
 use ratatui::text::{Line, Span};
 
 use crate::agent::Agent;
-use crate::text::{columns, fit, fit_end};
+use crate::text::{columns, fit_end};
 
 pub const TITLE: &str = " ✦ new session ";
 const NERD_TITLE: &str = " \u{F075C} new session ";
@@ -24,46 +24,12 @@ const MARGIN: usize = 2;
 const GAP: usize = 2;
 const NARROWEST_PATH: usize = 12;
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum Checkout {
-    Unknown,
-    Clean(String),
-    Changed(String),
-    NotRepository,
-    Unreadable,
-}
-
 pub struct Form<'a> {
     pub directory: Option<&'a str>,
-    pub checkout: &'a Checkout,
     pub agents: &'a [(Agent, &'a str)],
     pub chosen: usize,
     pub on_agents: bool,
     pub folder: &'a str,
-}
-
-pub fn checkout(success: bool, stdout: &str, stderr: &str) -> Checkout {
-    if !success && stderr.contains("not a git repository") {
-        return Checkout::NotRepository;
-    }
-    if !success {
-        return Checkout::Unreadable;
-    }
-    let mut lines = stdout.lines();
-    let Some(head) = lines.next().and_then(|line| line.strip_prefix("## ")) else {
-        return Checkout::Unreadable;
-    };
-    let head = head.strip_prefix("No commits yet on ").unwrap_or(head);
-    let branch = if head.starts_with("HEAD (no branch)") {
-        "detached"
-    } else {
-        head.split("...").next().unwrap_or(head)
-    };
-    if lines.any(|line| !line.is_empty()) {
-        Checkout::Changed(branch.to_string())
-    } else {
-        Checkout::Clean(branch.to_string())
-    }
 }
 
 pub fn label(directory: &Path, home: Option<&Path>) -> String {
@@ -93,7 +59,6 @@ pub fn lines(form: &Form, width: usize, accent: Color) -> Vec<Line<'static>> {
     vec![
         Line::default(),
         directory_row(form, width, accent),
-        checkout_row(form, width, accent),
         Line::default(),
         agent_row(form, width, accent),
         Line::default(),
@@ -131,34 +96,6 @@ fn directory_row(form: &Form, width: usize, accent: Color) -> Line<'static> {
         spans.push(Span::raw(PICK).dim());
         spans.push(Span::raw(" ".repeat(MARGIN)));
     }
-    shown(focused, spans)
-}
-
-fn checkout_row(form: &Form, width: usize, accent: Color) -> Line<'static> {
-    if form.directory.is_none() {
-        return Line::default();
-    }
-    let said = match form.checkout {
-        Checkout::Unknown => "…".to_string(),
-        Checkout::Clean(branch) => format!("{branch} · clean"),
-        Checkout::Changed(branch) => format!("{branch} · changed"),
-        Checkout::NotRepository => "not a git repository".to_string(),
-        Checkout::Unreadable => return Line::default(),
-    };
-    let focused = !form.on_agents;
-    let label = if labelled(form, width) {
-        DIRECTORY
-    } else {
-        " "
-    };
-    let indent = columns(label) + 2;
-    let mut spans = edge(focused, accent);
-    let room = width.saturating_sub(EDGE + indent + MARGIN);
-    spans.push(Span::raw(format!(
-        "{}{}",
-        " ".repeat(indent),
-        fit(&said, room)
-    )));
     shown(focused, spans)
 }
 

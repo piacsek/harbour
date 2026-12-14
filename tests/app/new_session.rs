@@ -209,47 +209,6 @@ fn a_picked_directory_starts_the_chosen_agent_there_at_once() {
 }
 
 #[test]
-fn the_checkout_shows_an_ellipsis_until_git_answers() {
-    let mut screen = started(both().with_git(script("exec sleep 600")));
-
-    screen.press('n');
-
-    let shown = screen.wait_for(new_session::TITLE);
-    assert!(below_path(&shown).contains('…'), "{shown}");
-}
-
-#[test]
-fn the_checkout_shows_the_branch_git_reads() {
-    let mut screen = started(both().with_git(script("printf '## acme-fix\\n M a.rs\\n'")));
-
-    screen.press('n');
-
-    let shown = screen.wait_for("acme-fix · changed");
-    assert!(shown.contains("acme-fix · changed"), "{shown}");
-}
-
-#[test]
-fn git_runs_in_the_directory_shown() {
-    let mut screen = started(both().with_git(script("printf '## %s\\n' \"${PWD##*/}\"")));
-
-    screen.press('n');
-
-    let shown = screen.wait_for(&format!("{} · clean", directory()));
-    assert!(shown.contains("· clean"), "{shown}");
-}
-
-#[test]
-fn a_directory_outside_a_repository_says_so() {
-    let mut screen =
-        started(both().with_git(script("echo 'fatal: not a git repository' >&2; exit 128")));
-
-    screen.press('n');
-
-    let shown = screen.wait_for("not a git repository");
-    assert!(shown.contains("not a git repository"), "{shown}");
-}
-
-#[test]
 fn the_window_starts_on_the_agent_last_started_with() {
     let state = tempfile::tempdir().unwrap();
     fs::write(state.path().join("agent"), "codex\n").unwrap();
@@ -298,26 +257,24 @@ fn starting_with_codex_writes_it_as_the_last_agent() {
 }
 
 #[test]
-fn the_demo_offers_both_agents_and_a_clean_checkout_whatever_is_on_path() {
+fn the_demo_offers_both_agents_whatever_is_on_path() {
     let scratch = tempfile::tempdir().unwrap();
     let registry = harbour::demo::Registry::create_in(scratch.path()).unwrap();
     let mut screen = Screen::wide(App::demo(registry.path().to_path_buf()));
 
     screen.press('n');
 
-    let shown = screen.wait_for("· clean");
+    let shown = screen.wait_for(new_session::TITLE);
     assert!(in_order(&shown, &["claude", "codex"]), "{shown}");
 }
 
 #[test]
 fn enter_gives_the_new_session_the_focus() {
     crate::needs_a_terminal();
-    let app = App::new(crate::reading_agent())
-        .with_agents(vec![
-            (Agent::ClaudeCode, crate::reading_agent()),
-            (Agent::Codex, codex()),
-        ])
-        .with_git(script("exec sleep 600"));
+    let app = App::new(crate::reading_agent()).with_agents(vec![
+        (Agent::ClaudeCode, crate::reading_agent()),
+        (Agent::Codex, codex()),
+    ]);
     let mut screen = Screen::of(app);
     screen.press('n');
     screen.wait_for(new_session::TITLE);
@@ -333,30 +290,6 @@ fn enter_gives_the_new_session_the_focus() {
 
     let shown = screen.wait_for("acme agent got: hello");
     assert!(shown.contains("acme agent got: hello"), "{shown}");
-}
-
-#[test]
-fn opening_the_window_again_while_git_still_reads_starts_no_second_git() {
-    let scratch = tempfile::tempdir().unwrap();
-    let count = scratch.path().join("count");
-    let git = script(&format!(
-        "echo read >> '{}'; exec sleep 600",
-        count.display()
-    ));
-    let mut screen = started(both().with_git(git));
-    screen.press('n');
-    screen.wait_for(new_session::TITLE);
-    screen.wait_until("git read once", |_| reads(&count) == 1);
-    screen.key(KeyCode::Esc, KeyModifiers::NONE);
-    screen.wait_until("the window closed", |shown| {
-        !shown.contains(new_session::TITLE)
-    });
-
-    screen.press('n');
-    screen.wait_for(new_session::TITLE);
-
-    settled(&mut screen, |_| reads(&count) > 1);
-    assert_eq!(reads(&count), 1);
 }
 
 #[test]
@@ -426,12 +359,10 @@ fn a_screen_shrunk_too_narrow_for_the_box_closes_the_window() {
 #[test]
 fn l_without_a_picker_gives_the_new_session_the_focus() {
     crate::needs_a_terminal();
-    let app = App::new(crate::reading_agent())
-        .with_agents(vec![
-            (Agent::ClaudeCode, crate::reading_agent()),
-            (Agent::Codex, codex()),
-        ])
-        .with_git(script("exec sleep 600"));
+    let app = App::new(crate::reading_agent()).with_agents(vec![
+        (Agent::ClaudeCode, crate::reading_agent()),
+        (Agent::Codex, codex()),
+    ]);
     let mut screen = Screen::of(app);
     screen.press('n');
     screen.wait_for(new_session::TITLE);
@@ -482,15 +413,15 @@ fn j_from_the_directory_lands_on_the_agents_whatever_the_directories_file_holds(
 }
 
 #[test]
-fn the_window_is_ten_rows_tall_on_a_tall_screen() {
+fn the_window_is_nine_rows_tall_on_a_tall_screen() {
     let state = tempfile::tempdir().unwrap();
     let mut screen = started(both().with_agent_place(Some(with_directories(state.path()))));
     screen.resize(120, 40);
 
     screen.press('n');
 
-    let shown = settled(&mut screen, |shown| window_height(shown) != 10);
-    assert_eq!(window_height(&shown), 10, "{shown}");
+    let shown = settled(&mut screen, |shown| window_height(shown) != 9);
+    assert_eq!(window_height(&shown), 9, "{shown}");
 }
 
 #[test]
@@ -503,9 +434,7 @@ fn a_start_writes_no_directories_file() {
 }
 
 fn both() -> App {
-    App::new(claude())
-        .with_agents(vec![(Agent::ClaudeCode, claude()), (Agent::Codex, codex())])
-        .with_git(script("exec sleep 600"))
+    App::new(claude()).with_agents(vec![(Agent::ClaudeCode, claude()), (Agent::Codex, codex())])
 }
 
 fn started(app: App) -> Screen {
@@ -534,25 +463,9 @@ fn line_with(shown: &str, text: &str) -> String {
         .to_string()
 }
 
-fn below_path(shown: &str) -> String {
-    let lines: Vec<&str> = shown.lines().collect();
-    let at = lines
-        .iter()
-        .position(|line| line.contains("l pick ›"))
-        .unwrap();
-    lines[at + 1].to_string()
-}
-
 fn mode(folder: &Path) -> u32 {
     use std::os::unix::fs::PermissionsExt;
     fs::metadata(folder).unwrap().permissions().mode() & 0o777
-}
-
-fn reads(count: &Path) -> usize {
-    fs::read_to_string(count)
-        .unwrap_or_default()
-        .lines()
-        .count()
 }
 
 fn with_directories(state: &Path) -> PathBuf {

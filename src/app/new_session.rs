@@ -1,9 +1,6 @@
 use std::fs::{self, DirBuilder};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::{Arc, OnceLock};
-use std::thread;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
@@ -14,12 +11,12 @@ use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
 
 use super::{App, draw, refusal, user_home};
 use crate::agent::Agent;
-use crate::new_session::{self, Checkout, Form};
+use crate::new_session::{self, Form};
 use crate::picker::Pick;
 use crate::text::columns;
 
 const WIDEST: u16 = 62;
-const TALLEST: u16 = 10;
+const TALLEST: u16 = 9;
 const LONGEST_FILE: usize = 64;
 
 pub(super) struct NewSession {
@@ -29,15 +26,12 @@ pub(super) struct NewSession {
     last_directory: Option<PathBuf>,
     last_agent: Option<Agent>,
     place: Option<PathBuf>,
-    git: Vec<String>,
-    reading: Option<(PathBuf, Arc<OnceLock<Checkout>>)>,
 }
 
 struct Open {
     directory: Option<PathBuf>,
     chosen: usize,
     on_agents: bool,
-    checkout: Arc<OnceLock<Checkout>>,
 }
 
 impl NewSession {
@@ -49,8 +43,6 @@ impl NewSession {
             last_directory: None,
             last_agent: None,
             place: None,
-            git: vec!["git".to_string()],
-            reading: None,
         }
     }
 }
@@ -76,11 +68,6 @@ impl App {
 
     pub fn with_notice(mut self, notice: Option<String>) -> App {
         self.failed = notice;
-        self
-    }
-
-    pub fn with_git(mut self, program: Vec<String>) -> App {
-        self.new_session.git = program;
         self
     }
 
@@ -128,29 +115,12 @@ impl App {
             .get(self.selected)
             .map(|entry| entry.directory.clone())
             .or_else(|| self.new_session.last_directory.clone());
-        let checkout = match &directory {
-            Some(directory) => self.checkout_of(directory),
-            None => Arc::new(OnceLock::new()),
-        };
         self.failed = None;
         self.new_session.open = Some(Open {
             directory,
             chosen,
             on_agents: false,
-            checkout,
         });
-    }
-
-    fn checkout_of(&mut self, directory: &Path) -> Arc<OnceLock<Checkout>> {
-        if let Some((read, checkout)) = &self.new_session.reading
-            && read == directory
-            && checkout.get().is_none()
-        {
-            return Arc::clone(checkout);
-        }
-        let checkout = read_checkout(&self.new_session.git, directory);
-        self.new_session.reading = Some((directory.to_path_buf(), Arc::clone(&checkout)));
-        checkout
     }
 
     pub(super) fn new_session_open(&self) -> bool {
@@ -303,10 +273,8 @@ impl App {
             .directory
             .as_deref()
             .map(|directory| new_session::label(directory, user_home().as_deref()));
-        let checkout = open.checkout.get().cloned().unwrap_or(Checkout::Unknown);
         let form = Form {
             directory: label.as_deref(),
-            checkout: &checkout,
             agents: &glyphs,
             chosen: open.chosen,
             on_agents: open.on_agents,
@@ -324,34 +292,6 @@ fn box_size(screen: Rect) -> Option<(u16, u16)> {
     let width = WIDEST.min(screen.width.saturating_sub(4));
     let height = TALLEST.min(screen.height);
     (width >= 3 && height >= 3).then_some((width, height))
-}
-
-fn read_checkout(git: &[String], directory: &Path) -> Arc<OnceLock<Checkout>> {
-    let checkout = Arc::new(OnceLock::new());
-    let answer = Arc::clone(&checkout);
-    let git = git.to_vec();
-    let directory = directory.to_path_buf();
-    thread::spawn(move || {
-        let Some((program, arguments)) = git.split_first() else {
-            return;
-        };
-        let read = Command::new(program)
-            .args(arguments)
-            .args(["--no-optional-locks", "status", "--porcelain", "--branch"])
-            .current_dir(&directory)
-            .env("LC_ALL", "C")
-            .stdin(Stdio::null())
-            .output();
-        let _ = answer.set(match read {
-            Ok(output) => new_session::checkout(
-                output.status.success(),
-                &String::from_utf8_lossy(&output.stdout),
-                &String::from_utf8_lossy(&output.stderr),
-            ),
-            Err(_) => Checkout::Unreadable,
-        });
-    });
-    checkout
 }
 
 fn last_agent(place: &Path) -> Option<Agent> {
