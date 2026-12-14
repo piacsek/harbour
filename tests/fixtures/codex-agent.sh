@@ -30,5 +30,13 @@ if [ -n "$ACME_PERMISSION" ]; then
     printf '{"session_id":"%s","hook_event_name":"PermissionRequest","tool_name":"Bash"}' "$id" | /bin/sh -c "$hook"
   fi
 fi
+if [ -n "$ACME_REVIEW" ]; then
+  echo '• Reviewing approval request (8m 55s • esc to interrupt)'
+  echo '  └ MCP acme'
+  echo '  └ Tip: acme'
+  echo '› Ask Codex'
+  dd bs=1 count=1 >/dev/null 2>&1
+  printf '\033[2J\033[HApprove this action?'
+fi
 echo "acme codex ready"
 exec sleep 600
