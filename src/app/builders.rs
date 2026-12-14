@@ -139,8 +139,7 @@ impl App {
             .with_agents(vec![
                 (Agent::ClaudeCode, demo::fresh()),
                 (Agent::Codex, demo::fresh()),
-            ])
-            .with_git(demo::git());
+            ]);
         app.start_with(&demo::working(&registry));
         app.start_with(&demo::blocked(&registry));
         app.start_with(&demo::idle(&registry));
