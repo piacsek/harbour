@@ -179,8 +179,43 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
     ) {
         hook::waited(record, transcript, statuses);
     }
+    if entry.record.is_none()
+        && let Some(session) = &entry.session
+        && codex_working(&session.text())
+    {
+        entry.record = Some(registry::Record {
+            status: registry::Status::Busy,
+            waiting_for: None,
+            status_since: None,
+            session_id: None,
+            cwd: None,
+        });
+    }
     folders.followed.extend(rollouts_of(entry).iter().cloned());
     entry.place = repo::place(&entry.seen, user_home().as_deref());
+}
+
+fn codex_working(screen: &str) -> bool {
+    let mut rows = screen
+        .lines()
+        .rev()
+        .map(str::trim)
+        .filter(|row| !row.is_empty());
+    if !rows.any(|row| row.starts_with('›')) {
+        return false;
+    }
+    let mut status = rows.next();
+    if status.is_some_and(|row| row.starts_with("└ Tip:") || row.starts_with("Tip:")) {
+        status = rows.next();
+    }
+    status
+        .and_then(|row| row.strip_suffix(" • esc to interrupt)"))
+        .and_then(|text| text.split_once("Working ("))
+        .is_some_and(|(spinner, elapsed)| {
+            spinner.trim().chars().count() <= 1
+                && elapsed.starts_with(|c: char| c.is_ascii_digit())
+                && elapsed.ends_with('s')
+        })
 }
 
 fn rollouts_of(entry: &Entry) -> &[PathBuf] {
