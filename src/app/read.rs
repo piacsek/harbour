@@ -186,7 +186,7 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
         let record = entry.record.as_ref();
         let waiting = record.is_some_and(|r| r.status == registry::Status::Waiting);
         if (waiting || record.is_none_or(|r| r.status_since.is_none()))
-            && codex_working(&session.text(), waiting)
+            && codex_working(&session.text())
         {
             entry.record = Some(registry::Record {
                 status: registry::Status::Busy,
@@ -201,12 +201,12 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
     entry.place = repo::place(&entry.seen, user_home().as_deref());
 }
 
-fn codex_working(screen: &str, review_only: bool) -> bool {
+fn codex_working(screen: &str) -> bool {
     let mut rows = screen
         .lines()
         .rev()
         .map(str::trim)
-        .filter(|row| !row.is_empty());
+        .filter(|row| !row.is_empty() && !row.chars().all(|c| c == '─'));
     if !rows.any(|row| row.starts_with('›')) {
         return false;
     }
@@ -227,7 +227,7 @@ fn codex_working(screen: &str, review_only: bool) -> bool {
                 && elapsed.ends_with('s')
         })
     };
-    active("Reviewing approval request (") || (!review_only && active("Working ("))
+    active("Reviewing approval request (") || active("Working (")
 }
 
 fn rollouts_of(entry: &Entry) -> &[PathBuf] {

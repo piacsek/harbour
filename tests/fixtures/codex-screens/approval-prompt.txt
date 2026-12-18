@@ -1,0 +1,30 @@
+│ https://github.com/openai/codex/releases/latest │
+╰─────────────────────────────────────────────────╯
+
+
+  >_ OpenAI Codex (v0.177.1)
+     /home/acme/widgets
+
+
+› Run exactly this shell command and nothing else: touch x
+
+
+• I’ll run only touch x.
+
+    ▸ Running touch x
+
+
+  Would you like to run the following command?
+
+  Environment: local
+
+  Reason: The workspace is read-only. Allow touch x to create x or update its timestamps?
+
+  $ touch x
+
+
+› 1. Yes, proceed (y)
+  2. Yes, and don't ask again for commands that start with `touch x` (p)
+  3. No, and tell Codex what to do differently (esc)
+
+  Press enter to confirm or esc to cancel

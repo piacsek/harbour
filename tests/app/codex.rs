@@ -14,6 +14,7 @@ use crate::{Screen, directory, home, script, settled};
 const FILE_CLOCK_TICK: Duration = Duration::from_millis(100);
 const FIRST: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const SECOND: &str = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9";
+const SCREENS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/codex-screens");
 const CODEX_AGENT: &str = concat!(
     "exec '",
     env!("CARGO_MANIFEST_DIR"),
@@ -33,6 +34,38 @@ fn a_codex_rollout_with_no_visible_turn_line_can_still_show_work() {
     let shown = screen.wait_for_stable();
     assert!(
         shown.contains(&format!("{} acme long turn", State::Working.glyph())),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_codex_pane_running_a_command_shows_work() {
+    let codex = tempfile::tempdir().unwrap();
+    let program = format!("cat '{SCREENS}/working.txt'; exec sleep 600");
+    let mut screen = Screen::of(codex_app(codex.path(), &program));
+    screen.press('n');
+    screen.wait_for("Working (");
+
+    let shown = screen.wait_for_stable();
+
+    assert!(
+        shown.contains(&format!("{} {} 1", State::Working.glyph(), directory())),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_codex_pane_asking_for_approval_is_not_current_activity() {
+    let codex = tempfile::tempdir().unwrap();
+    let program = format!("cat '{SCREENS}/approval-prompt.txt'; exec sleep 600");
+    let mut screen = Screen::of(codex_app(codex.path(), &program));
+    screen.press('n');
+    screen.wait_for("Would you like to run");
+
+    let shown = screen.wait_for_stable();
+
+    assert!(
+        shown.contains(&format!("{} {} 1", State::Unknown.glyph(), directory())),
         "{shown}"
     );
 }

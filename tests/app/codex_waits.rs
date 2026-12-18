@@ -19,6 +19,14 @@ const CODEX: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/codex-bin/codex"
 );
+const WORKING_SCREEN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/codex-screens/working.txt"
+);
+const PROMPT_SCREEN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/codex-screens/approval-prompt.txt"
+);
 const TITLE: &str = "Fix the flaky login test";
 const FILE_CLOCK_TICK: Duration = Duration::from_millis(100);
 const VERSION_PATIENCE: Duration = Duration::from_secs(2);
@@ -48,6 +56,36 @@ fn a_codex_approval_review_works_until_it_hands_the_decision_to_the_user() {
         &titled(State::Blocked),
         hook::WAITING_FOR,
     ]);
+}
+
+#[test]
+fn a_waiting_codex_card_whose_pane_runs_a_command_keeps_the_working_dot() {
+    let codex = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(screened(codex.path(), WORKING_SCREEN));
+    screen.press('n');
+    screen.wait_for_all(&[&titled(State::Working), "Working ("]);
+
+    told(codex.path(), "PermissionRequest");
+
+    let shown = settled(&mut screen, |shown| shown.contains(&titled(State::Blocked)));
+    assert!(shown.contains(&titled(State::Working)), "{shown}");
+    assert!(!shown.contains(hook::WAITING_FOR), "{shown}");
+}
+
+#[test]
+fn a_waiting_codex_card_whose_pane_shows_codexs_approval_prompt_shows_waiting() {
+    let codex = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(screened(codex.path(), PROMPT_SCREEN));
+    screen.press('n');
+    screen.wait_for_all(&[&titled(State::Working), "Would you like to run"]);
+
+    told(codex.path(), "PermissionRequest");
+
+    let waiting = titled(State::Blocked);
+    let shown = screen.wait_until(&waiting, |shown| {
+        below(shown, &waiting).contains(hook::WAITING_FOR)
+    });
+    assert_eq!(below(&shown, &waiting), hook::WAITING_FOR);
 }
 
 #[test]
@@ -380,6 +418,16 @@ fn hooked_app(codex: &Path) -> App {
     let command = vec![
         "/usr/bin/env".to_string(),
         format!("CODEX_HOME={}", codex.display()),
+        CODEX.to_string(),
+    ];
+    hooked(codex, command)
+}
+
+fn screened(codex: &Path, screen: &str) -> App {
+    let command = vec![
+        "/usr/bin/env".to_string(),
+        format!("CODEX_HOME={}", codex.display()),
+        format!("ACME_SCREEN={screen}"),
         CODEX.to_string(),
     ];
     hooked(codex, command)

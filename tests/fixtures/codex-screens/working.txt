@@ -1,0 +1,30 @@
+╭─────────────────────────────────────────────────╮
+│ ✨ Update available! 0.177.1 -> 0.178.0         │
+│ Run brew upgrade --cask codex to update.        │
+│                                                 │
+│ See full release notes:                         │
+│ https://github.com/openai/codex/releases/latest │
+╰─────────────────────────────────────────────────╯
+
+
+  >_ OpenAI Codex (v0.177.1)
+     /home/acme/widgets
+
+
+› Run exactly this shell command and nothing else, as one command: sleep 25 && touch y
+
+
+• I’ll run the command exactly as given.
+
+    ▸ Running sleep 25 && touch y
+
+
+
+
+• Working (18s • esc to interrupt)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+› Ask Codex to do anything
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  acme-model medium · /home/acme/widgets · Run delayed touch command
+  ← for agents · ? for shortcuts                                           ⚠ 1 warning · f2 to view
