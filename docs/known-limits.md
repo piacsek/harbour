@@ -247,6 +247,11 @@ good; a finding on one still counts as must when it shows new impact.
   `PermissionRequest` before its automatic reviewer decides, so harbour keeps the card working for
   `GRACE` (5 s, `src/agent/codex/hook.rs`) after the request and shows waiting only if no later
   hook event or rollout line ended the wait by then; the wait is still timed from the request.
+- **A command Codex approves by itself that runs longer than 5 seconds shows waiting**: from 5
+  seconds after the request until its output line, since only a later hook event or a rollout
+  line of a tool's output or the turn's end ends the wait, and the screen check covers only
+  `Reviewing approval request`; whether Codex writes a rollout line when its reviewer approves is
+  not checked without running Codex.
 - **A trust Codex writes to `config.toml` while harbour installs its hook can be lost**: harbour
   reads the file again just before renaming its edit over it, but a write in the moment between
   that read and the rename is overwritten. Harbour takes no lock, since Codex takes none either.

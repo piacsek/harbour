@@ -71,9 +71,13 @@ fn a_codex_permission_request_keeps_the_working_dot_until_its_grace_ends() {
     let codex = tempfile::tempdir().unwrap();
     let late = Rc::new(Cell::new(false));
     let clock = Rc::clone(&late);
+    let started = SystemTime::now();
     let app = hooked_app(codex.path()).with_codex_clock(Box::new(move || {
-        let now = SystemTime::now();
-        if clock.get() { now + hook::GRACE } else { now }
+        if clock.get() {
+            SystemTime::now() + hook::GRACE
+        } else {
+            started
+        }
     }));
     let mut screen = Screen::of(app);
     screen.press('n');
