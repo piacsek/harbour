@@ -1,0 +1,30 @@
+│ See full release notes:                         │
+│ https://github.com/openai/codex/releases/latest │
+╰─────────────────────────────────────────────────╯
+
+
+  >_ OpenAI Codex (v0.177.1)
+     /home/acme/widgets
+
+
+› Using apply_patch only (no shell), append the line "acme" to README.md. Do nothing else.
+
+
+• I’ll use only apply_patch to append acme to README.md.
+
+• Edited README.md (+1 -0)
+    2 +acme
+    + Show details
+
+
+  Would you like to make the following edits?
+
+  Description: Apply proposed file edits
+  Destination: /home/acme/widgets/README.md
+
+
+› 1. Yes, proceed (y)
+  2. Yes, and don't ask again for these files (a)
+  3. No, and tell Codex what to do differently (esc)
+
+  Press enter to confirm or esc to cancel

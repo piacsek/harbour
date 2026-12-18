@@ -38,5 +38,9 @@ if [ -n "$ACME_REVIEW" ]; then
   dd bs=1 count=1 >/dev/null 2>&1
   printf '\033[2J\033[HApprove this action?'
 fi
+if [ -n "$ACME_SCREEN" ]; then
+  cat "$ACME_SCREEN"
+  exec sleep 600
+fi
 echo "acme codex ready"
 exec sleep 600

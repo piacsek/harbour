@@ -209,9 +209,10 @@ good; a finding on one still counts as must when it shows new impact.
 - **A shared Codex server can send hook events with an earlier card’s id.** After a resume
   inside Codex, the conversation may predate the card and escape discovery by directory and
   time. When no turn is known, Harbour recognizes the English
-  `Working` line with its timer and `esc to interrupt` above the prompt, allowing a detail
-  and a tip. While `Reviewing approval request` shows there, a permission hook counts as
-  working. A review hidden for more than 5 seconds can still show waiting. A hidden or wrapped indicator
+  `Working` or `Reviewing approval request` line with its timer and `esc to interrupt` above
+  the prompt, allowing a detail, a tip and the prompt's rules. While either shows there, a
+  permission hook counts as working. A review or command hidden for more than 5 seconds can
+  still show waiting. A hidden or wrapped indicator
   can leave the card unknown. This fallback supplies no conversation id, title or approval state.
 - **A Codex card shows the conversation it had until the first hook event after a resume inside
   it**: `/resume`, or `codex resume --last` as the session command, switches the card at the end
@@ -247,11 +248,12 @@ good; a finding on one still counts as must when it shows new impact.
   `PermissionRequest` before its automatic reviewer decides, so harbour keeps the card working for
   `GRACE` (5 s, `src/agent/codex/hook.rs`) after the request and shows waiting only if no later
   hook event or rollout line ended the wait by then; the wait is still timed from the request.
-- **A command Codex approves by itself that runs longer than 5 seconds shows waiting**: from 5
-  seconds after the request until its output line, since only a later hook event or a rollout
-  line of a tool's output or the turn's end ends the wait, and the screen check covers only
-  `Reviewing approval request`; whether Codex writes a rollout line when its reviewer approves is
-  not checked without running Codex.
+- **A Codex card counts its pane's `Working` line as working even while a permission hook
+  waits**: codex-cli 0.177.1, run in a 100 by 30 tmux pane, showed `Working` above the prompt
+  while a command its automatic reviewer approved ran, and no status line above its own
+  approval prompts for a shell command and a patch (`tests/fixtures/codex-screens/`); other
+  prompt layouts, such as an MCP tool's, are not checked without running Codex. A later Codex that keeps `Working` on
+  screen under its prompt would hide the wait until the prompt's answer.
 - **A trust Codex writes to `config.toml` while harbour installs its hook can be lost**: harbour
   reads the file again just before renaming its edit over it, but a write in the moment between
   that read and the rename is overwritten. Harbour takes no lock, since Codex takes none either.
