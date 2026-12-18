@@ -29,6 +29,11 @@ fn a_session_waits_for_a_permission_prompt() {
 }
 
 #[test]
+fn a_permission_request_waits_five_seconds_before_it_shows() {
+    assert_eq!(hook::GRACE, Duration::from_secs(5));
+}
+
+#[test]
 fn a_finished_tool_ends_the_wait() {
     let state = tempfile::tempdir().unwrap();
     hook::record(state.path(), event("PermissionRequest", ID).as_bytes());

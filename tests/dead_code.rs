@@ -10,6 +10,7 @@ const SEAMS: &[&str] = &[
     "with_tidy_every",
     "with_transport",
     "with_tidy_clock",
+    "with_codex_clock",
     "with_slow_frame",
     "lives_checked",
     "sending",

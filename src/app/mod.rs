@@ -135,6 +135,7 @@ pub struct App {
     tidy_clock: Box<dyn Fn() -> SystemTime>,
     transcript_paths: HashMap<String, PathBuf>,
     codex_hooks: Option<hook::CodexHooks>,
+    codex_clock: Box<dyn Fn() -> SystemTime>,
     update: crate::update::Update,
 }
 
@@ -299,6 +300,7 @@ impl App {
             tidy_clock: Box::new(SystemTime::now),
             transcript_paths: HashMap::new(),
             codex_hooks: None,
+            codex_clock: Box::new(SystemTime::now),
             update: Default::default(),
         }
     }

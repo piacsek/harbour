@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
+use std::time::SystemTime;
 
 use super::App;
 use crate::agent::Agent;
@@ -52,6 +53,11 @@ impl CodexHooks {
 impl App {
     pub fn with_rollouts(mut self, sessions: PathBuf) -> App {
         self.rollouts = Some(sessions);
+        self
+    }
+
+    pub fn with_codex_clock(mut self, clock: Box<dyn Fn() -> SystemTime>) -> App {
+        self.codex_clock = clock;
         self
     }
 
@@ -146,8 +152,18 @@ pub(super) fn heard(transcript: &mut Transcript, card: &str, statuses: &Path) {
     }
 }
 
-pub(super) fn waited(record: &mut Record, transcript: &Transcript, statuses: &Path) {
-    if let Some(at) = hook::waiting(statuses, transcript.session_id(), transcript.moved_on()) {
+pub(super) fn waited(
+    record: &mut Record,
+    transcript: &Transcript,
+    statuses: &Path,
+    now: SystemTime,
+) {
+    let asked = hook::waiting(statuses, transcript.session_id(), transcript.moved_on());
+    if let Some(at) = asked.filter(|at| {
+        now.duration_since(*at)
+            .ok()
+            .is_none_or(|waited| waited >= hook::GRACE)
+    }) {
         record.status = Status::Waiting;
         record.waiting_for = Some(hook::WAITING_FOR.to_string());
         record.status_since = Some(at);

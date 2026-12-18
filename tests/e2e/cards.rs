@@ -10,6 +10,7 @@ use harbour::{demo, footer, new_session};
 
 use super::{AGENT, Server, in_order, tools};
 use crate::sidebar_name;
+use crate::timing::deadline;
 
 const CODEX_AGENT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -137,7 +138,10 @@ fn a_codex_session_asking_for_a_permission_shows_it_waits_through_harbours_hook(
     server.send_keys(&["n"]);
 
     let waiting = format!("{} Fix the flaky login test", State::Blocked.glyph());
-    let screen = server.wait_for_screen_all(&[&waiting, hook::WAITING_FOR]);
+    let screen =
+        server.wait_until_within("the waiting card", hook::GRACE + 5 * deadline(), |screen| {
+            screen.contains(&waiting) && screen.contains(hook::WAITING_FOR)
+        });
     assert!(
         in_order(&screen, &[&waiting, hook::WAITING_FOR]),
         "{screen}"

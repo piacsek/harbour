@@ -1,8 +1,10 @@
+use std::cell::Cell;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use harbour::agent::Agent;
 use harbour::agent::codex::hook;
@@ -52,6 +54,51 @@ fn a_codex_approval_review_works_until_it_hands_the_decision_to_the_user() {
 fn a_codex_session_waiting_on_a_permission_shows_the_waiting_dot_and_what_it_waits_for() {
     let codex = tempfile::tempdir().unwrap();
     let mut screen = Screen::of(hooked_app(codex.path()));
+    screen.press('n');
+    screen.wait_for(&titled(State::Working));
+
+    told(codex.path(), "PermissionRequest");
+
+    let waiting = titled(State::Blocked);
+    let shown = screen.wait_until(&waiting, |shown| {
+        below(shown, &waiting).contains(hook::WAITING_FOR)
+    });
+    assert_eq!(below(&shown, &waiting), hook::WAITING_FOR);
+}
+
+#[test]
+fn a_codex_permission_request_keeps_the_working_dot_until_its_grace_ends() {
+    let codex = tempfile::tempdir().unwrap();
+    let frozen = Rc::new(Cell::new(None));
+    let clock = Rc::clone(&frozen);
+    let app = hooked_app(codex.path()).with_codex_clock(Box::new(move || {
+        clock.get().unwrap_or_else(SystemTime::now)
+    }));
+    let mut screen = Screen::of(app);
+    screen.press('n');
+    screen.wait_for(&titled(State::Working));
+    told(codex.path(), "PermissionRequest");
+    let asked = SystemTime::now();
+    frozen.set(Some(asked));
+
+    let shown = settled(&mut screen, |shown| shown.contains(&titled(State::Blocked)));
+    assert!(shown.contains(&titled(State::Working)), "{shown}");
+    assert!(!shown.contains(hook::WAITING_FOR), "{shown}");
+
+    frozen.set(Some(asked + hook::GRACE));
+
+    let waiting = titled(State::Blocked);
+    let shown = screen.wait_until(&waiting, |shown| {
+        below(shown, &waiting).contains(hook::WAITING_FOR)
+    });
+    assert_eq!(below(&shown, &waiting), hook::WAITING_FOR);
+}
+
+#[test]
+fn a_codex_permission_request_timed_after_the_clock_shows_waiting() {
+    let codex = tempfile::tempdir().unwrap();
+    let app = hooked_app(codex.path()).with_codex_clock(Box::new(|| UNIX_EPOCH));
+    let mut screen = Screen::of(app);
     screen.press('n');
     screen.wait_for(&titled(State::Working));
 
@@ -320,6 +367,7 @@ fn hooked(codex: &Path, command: Vec<String>) -> App {
 fn with_hooks(codex: &Path, app: App) -> App {
     app.with_rollouts(codex.join("sessions"))
         .with_codex_hooks(config(codex), statuses(codex))
+        .with_codex_clock(Box::new(|| SystemTime::now() + hook::GRACE))
 }
 
 fn config(codex: &Path) -> PathBuf {

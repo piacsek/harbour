@@ -567,7 +567,16 @@ impl Server {
     }
 
     fn wait_until(&self, what: &str, done: impl Fn(&str) -> bool) -> String {
-        let deadline = Instant::now() + 5 * deadline();
+        self.wait_until_within(what, 5 * deadline(), done)
+    }
+
+    fn wait_until_within(
+        &self,
+        what: &str,
+        budget: Duration,
+        done: impl Fn(&str) -> bool,
+    ) -> String {
+        let deadline = Instant::now() + budget;
         loop {
             let screen = self.screen();
             if done(&screen) {
