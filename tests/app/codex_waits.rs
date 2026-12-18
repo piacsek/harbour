@@ -114,11 +114,15 @@ fn a_codex_permission_request_timed_after_the_clock_shows_waiting() {
 #[test]
 fn a_codex_permission_request_timed_just_after_the_clock_keeps_the_working_dot() {
     let codex = tempfile::tempdir().unwrap();
-    let behind = SystemTime::now() - Duration::from_millis(10);
-    let app = hooked_app(codex.path()).with_codex_clock(Box::new(move || behind));
+    let frozen = Rc::new(Cell::new(None));
+    let clock = Rc::clone(&frozen);
+    let app = hooked_app(codex.path()).with_codex_clock(Box::new(move || {
+        clock.get().unwrap_or_else(SystemTime::now)
+    }));
     let mut screen = Screen::of(app);
     screen.press('n');
     screen.wait_for(&titled(State::Working));
+    frozen.set(Some(SystemTime::now() - Duration::from_millis(10)));
 
     told(codex.path(), "PermissionRequest");
 

@@ -243,10 +243,13 @@ good; a finding on one still counts as must when it shows new impact.
   when nothing ends the wait sooner. The tool's call line comes
   before the request, so it cannot end the wait; which hooks Codex runs is not checked without
   running Codex.
-- **A real Codex permission prompt shows waiting up to 5 seconds late**: Codex sends
-  `PermissionRequest` before its automatic reviewer decides, so harbour keeps the card working for
-  `GRACE` (5 s, `src/agent/codex/hook.rs`) after the request and shows waiting only if no later
-  hook event or rollout line ended the wait by then; the wait is still timed from the request.
+- **A real Codex permission prompt shows waiting up to 5 seconds late, or up to 10 if the system
+  clock steps back during the wait**: Codex sends `PermissionRequest` before its automatic
+  reviewer decides, so harbour keeps the card working for `GRACE` (5 s,
+  `src/agent/codex/hook.rs`) after the request and shows waiting only if no later hook event or
+  rollout line ended the wait by then; the wait is still timed from the request. A request up to
+  `GRACE` ahead of harbour's clock counts as inside the grace, so a step back of up to 5 seconds
+  adds that much; a request further ahead shows waiting at once.
 - **A command Codex approves by itself that runs longer than 5 seconds shows waiting**: from 5
   seconds after the request until its output line, since only a later hook event or a rollout
   line of a tool's output or the turn's end ends the wait, and the screen check covers only
