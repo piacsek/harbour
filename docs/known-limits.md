@@ -211,7 +211,7 @@ good; a finding on one still counts as must when it shows new impact.
   time. When no turn is known, Harbour recognizes the English
   `Working` line with its timer and `esc to interrupt` above the prompt, allowing a detail
   and a tip. While `Reviewing approval request` shows there, a permission hook counts as
-  working. A hidden review can still show waiting. A hidden or wrapped indicator
+  working. A review hidden for more than 5 seconds can still show waiting. A hidden or wrapped indicator
   can leave the card unknown. This fallback supplies no conversation id, title or approval state.
 - **A Codex card shows the conversation it had until the first hook event after a resume inside
   it**: `/resume`, or `codex resume --last` as the session command, switches the card at the end
@@ -239,9 +239,14 @@ good; a finding on one still counts as must when it shows new impact.
   (`plans/phase-70-codex-waiting.md`).
 - **A tool the user's own hook approves may still show waiting until it finishes**: if another
   `PermissionRequest` hook approves the call, Codex shows no prompt, yet harbour's hook (if Codex
-  runs it too) marks the card waiting until the tool's output line. The tool's call line comes
+  runs it too) marks the card waiting from 5 seconds after the request until the tool's output line
+  when nothing ends the wait sooner. The tool's call line comes
   before the request, so it cannot end the wait; which hooks Codex runs is not checked without
   running Codex.
+- **A real Codex permission prompt shows waiting up to 5 seconds late**: Codex sends
+  `PermissionRequest` before its automatic reviewer decides, so harbour keeps the card working for
+  `GRACE` (5 s, `src/agent/codex/hook.rs`) after the request and shows waiting only if no later
+  hook event or rollout line ended the wait by then; the wait is still timed from the request.
 - **A trust Codex writes to `config.toml` while harbour installs its hook can be lost**: harbour
   reads the file again just before renaming its edit over it, but a write in the moment between
   that read and the rename is overwritten. Harbour takes no lock, since Codex takes none either.

@@ -1,8 +1,10 @@
+use std::cell::Cell;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use harbour::agent::Agent;
 use harbour::agent::codex::hook;
@@ -56,6 +58,33 @@ fn a_codex_session_waiting_on_a_permission_shows_the_waiting_dot_and_what_it_wai
     screen.wait_for(&titled(State::Working));
 
     told(codex.path(), "PermissionRequest");
+
+    let waiting = titled(State::Blocked);
+    let shown = screen.wait_until(&waiting, |shown| {
+        below(shown, &waiting).contains(hook::WAITING_FOR)
+    });
+    assert_eq!(below(&shown, &waiting), hook::WAITING_FOR);
+}
+
+#[test]
+fn a_codex_permission_request_keeps_the_working_dot_until_its_grace_ends() {
+    let codex = tempfile::tempdir().unwrap();
+    let late = Rc::new(Cell::new(false));
+    let clock = Rc::clone(&late);
+    let app = hooked_app(codex.path()).with_codex_clock(Box::new(move || {
+        let now = SystemTime::now();
+        if clock.get() { now + hook::GRACE } else { now }
+    }));
+    let mut screen = Screen::of(app);
+    screen.press('n');
+    screen.wait_for(&titled(State::Working));
+    told(codex.path(), "PermissionRequest");
+
+    let shown = settled(&mut screen, |shown| shown.contains(&titled(State::Blocked)));
+    assert!(shown.contains(&titled(State::Working)), "{shown}");
+    assert!(!shown.contains(hook::WAITING_FOR), "{shown}");
+
+    late.set(true);
 
     let waiting = titled(State::Blocked);
     let shown = screen.wait_until(&waiting, |shown| {
@@ -320,6 +349,7 @@ fn hooked(codex: &Path, command: Vec<String>) -> App {
 fn with_hooks(codex: &Path, app: App) -> App {
     app.with_rollouts(codex.join("sessions"))
         .with_codex_hooks(config(codex), statuses(codex))
+        .with_codex_clock(Box::new(|| SystemTime::now() + hook::GRACE))
 }
 
 fn config(codex: &Path) -> PathBuf {

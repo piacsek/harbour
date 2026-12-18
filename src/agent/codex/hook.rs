@@ -16,6 +16,7 @@ use toml_edit::{
 
 pub const COMMAND: &str = "harbour codex-hook >/dev/null 2>&1 || cat >/dev/null";
 pub const WAITING_FOR: &str = "permission prompt";
+pub const GRACE: Duration = Duration::from_secs(5);
 
 const EVENTS: [&str; 4] = ["PermissionRequest", "PostToolUse", "Stop", "Interrupt"];
 const WAITS: &str = "PermissionRequest";
