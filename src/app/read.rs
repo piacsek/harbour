@@ -188,13 +188,18 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
         if (waiting || record.is_none_or(|r| r.status_since.is_none()))
             && codex_working(&session.text())
         {
-            entry.record = Some(registry::Record {
+            let turn = entry
+                .transcript
+                .as_ref()
+                .and_then(Transcript::record)
+                .filter(|r| r.status == registry::Status::Busy && r.status_since.is_some());
+            entry.record = Some(turn.unwrap_or(registry::Record {
                 status: registry::Status::Busy,
                 waiting_for: None,
                 status_since: None,
                 session_id: None,
                 cwd: None,
-            });
+            }));
         }
     }
     folders.followed.extend(rollouts_of(entry).iter().cloned());

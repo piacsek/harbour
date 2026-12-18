@@ -73,6 +73,19 @@ fn a_waiting_codex_card_whose_pane_runs_a_command_keeps_the_working_dot() {
 }
 
 #[test]
+fn a_waiting_codex_card_whose_pane_runs_a_command_keeps_its_turns_age() {
+    let codex = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(screened(codex.path(), WORKING_SCREEN));
+    screen.press('n');
+    screen.wait_for_all(&[&titled(State::Working), "Working ("]);
+
+    told(codex.path(), "PermissionRequest");
+
+    let shown = settled(&mut screen, |shown| !card_line(shown).ends_with("<1m"));
+    assert!(card_line(&shown).ends_with("<1m"), "{shown}");
+}
+
+#[test]
 fn a_waiting_codex_card_whose_pane_shows_codexs_approval_prompt_shows_waiting() {
     let codex = tempfile::tempdir().unwrap();
     let mut screen = Screen::of(screened(codex.path(), PROMPT_SCREEN));
@@ -450,6 +463,16 @@ fn config(codex: &Path) -> PathBuf {
 
 fn statuses(codex: &Path) -> PathBuf {
     codex.join("acme-state/codex")
+}
+
+fn card_line(shown: &str) -> String {
+    shown
+        .lines()
+        .map(crate::inside)
+        .find(|line| line.contains(TITLE))
+        .unwrap_or_default()
+        .trim_end()
+        .to_string()
 }
 
 fn titled(state: State) -> String {
