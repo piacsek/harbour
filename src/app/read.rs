@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::{Instant, SystemTime};
 
 use super::{App, Entry, READ_EVERY, hook, user_home};
@@ -70,7 +71,7 @@ pub(super) struct Folders {
     followed: Vec<PathBuf>,
     codex_directories: Vec<PathBuf>,
     codex_statuses: Option<PathBuf>,
-    codex_now: SystemTime,
+    codex_clock: Rc<dyn Fn() -> SystemTime>,
 }
 
 impl App {
@@ -94,7 +95,7 @@ impl App {
                 .map(|entry| entry.directory.clone())
                 .collect(),
             codex_statuses: self.codex_statuses(),
-            codex_now: (self.codex_clock)(),
+            codex_clock: Rc::clone(&self.codex_clock),
         }
     }
 
@@ -179,7 +180,7 @@ fn read_rollout(entry: &mut Entry, folders: &mut Folders, reading: Reading) {
         entry.transcript.as_ref(),
         folders.codex_statuses.as_ref(),
     ) {
-        hook::waited(record, transcript, statuses, folders.codex_now);
+        hook::waited(record, transcript, statuses, &*folders.codex_clock);
     }
     if let Some(session) = &entry.session {
         let record = entry.record.as_ref();
