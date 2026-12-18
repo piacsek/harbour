@@ -251,7 +251,8 @@ good; a finding on one still counts as must when it shows new impact.
 - **A Codex card counts its pane's `Working` line as working even while a permission hook
   waits**: codex-cli 0.177.1, run in a 100 by 30 tmux pane, showed `Working` above the prompt
   while a command its automatic reviewer approved ran, and no status line above its own
-  approval prompt (`tests/fixtures/codex-screens/`). A later Codex that keeps `Working` on
+  approval prompts for a shell command and a patch (`tests/fixtures/codex-screens/`); other
+  prompt layouts, such as an MCP tool's, are not checked without running Codex. A later Codex that keeps `Working` on
   screen under its prompt would hide the wait until the prompt's answer.
 - **A trust Codex writes to `config.toml` while harbour installs its hook can be lost**: harbour
   reads the file again just before renaming its edit over it, but a write in the moment between

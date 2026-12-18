@@ -27,6 +27,10 @@ const PROMPT_SCREEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/codex-screens/approval-prompt.txt"
 );
+const PATCH_SCREEN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/codex-screens/patch-prompt.txt"
+);
 const TITLE: &str = "Fix the flaky login test";
 const FILE_CLOCK_TICK: Duration = Duration::from_millis(100);
 const VERSION_PATIENCE: Duration = Duration::from_secs(2);
@@ -91,6 +95,22 @@ fn a_waiting_codex_card_whose_pane_shows_codexs_approval_prompt_shows_waiting() 
     let mut screen = Screen::of(screened(codex.path(), PROMPT_SCREEN));
     screen.press('n');
     screen.wait_for_all(&[&titled(State::Working), "Would you like to run"]);
+
+    told(codex.path(), "PermissionRequest");
+
+    let waiting = titled(State::Blocked);
+    let shown = screen.wait_until(&waiting, |shown| {
+        below(shown, &waiting).contains(hook::WAITING_FOR)
+    });
+    assert_eq!(below(&shown, &waiting), hook::WAITING_FOR);
+}
+
+#[test]
+fn a_waiting_codex_card_whose_pane_shows_codexs_patch_prompt_shows_waiting() {
+    let codex = tempfile::tempdir().unwrap();
+    let mut screen = Screen::of(screened(codex.path(), PATCH_SCREEN));
+    screen.press('n');
+    screen.wait_for_all(&[&titled(State::Working), "make the following edits"]);
 
     told(codex.path(), "PermissionRequest");
 
