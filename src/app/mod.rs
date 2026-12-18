@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime};
 
 use crossterm::event::{MouseEvent, MouseEventKind};
@@ -135,7 +136,7 @@ pub struct App {
     tidy_clock: Box<dyn Fn() -> SystemTime>,
     transcript_paths: HashMap<String, PathBuf>,
     codex_hooks: Option<hook::CodexHooks>,
-    codex_clock: Box<dyn Fn() -> SystemTime>,
+    codex_clock: Rc<dyn Fn() -> SystemTime>,
     update: crate::update::Update,
 }
 
@@ -300,7 +301,7 @@ impl App {
             tidy_clock: Box::new(SystemTime::now),
             transcript_paths: HashMap::new(),
             codex_hooks: None,
-            codex_clock: Box::new(SystemTime::now),
+            codex_clock: Rc::new(SystemTime::now),
             update: Default::default(),
         }
     }

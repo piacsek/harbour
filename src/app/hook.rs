@@ -57,7 +57,7 @@ impl App {
     }
 
     pub fn with_codex_clock(mut self, clock: Box<dyn Fn() -> SystemTime>) -> App {
-        self.codex_clock = clock;
+        self.codex_clock = clock.into();
         self
     }
 
@@ -156,9 +156,10 @@ pub(super) fn waited(
     record: &mut Record,
     transcript: &Transcript,
     statuses: &Path,
-    now: SystemTime,
+    clock: &dyn Fn() -> SystemTime,
 ) {
     let asked = hook::waiting(statuses, transcript.session_id(), transcript.moved_on());
+    let now = clock();
     if let Some(at) = asked.filter(|at| {
         now.duration_since(*at)
             .ok()
