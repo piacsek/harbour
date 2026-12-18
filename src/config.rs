@@ -16,7 +16,7 @@ use crate::editor::EditorDir;
 use crate::facts::Colors;
 use crate::icons::{ClaudeIcon, CodexIcon};
 use crate::keymap::{self, ACTIONS, Action, Keymap};
-use crate::tui::{DIR_PICKER, EDITOR, SESSION_COMMAND};
+use crate::tui::{DIR_PICKER, EDITOR, LOG, SESSION_COMMAND};
 
 mod agent;
 mod report;
@@ -81,6 +81,7 @@ pub struct Config {
     codex_icon: Setting<CodexIcon>,
     prefix: Setting<char>,
     tidy_after: Setting<Option<Duration>>,
+    log: Setting<bool>,
     colors: [(&'static str, Setting<Color>); 3],
     bindings: Vec<Binding>,
     ignored: Vec<&'static str>,
@@ -189,6 +190,13 @@ impl Config {
             },
             None => written_tidy.map_or_else(|| default(Some(TIDY_AFTER)), from_file),
         };
+        let log = set(LOG).map_or_else(
+            || default(true),
+            |setting| Setting {
+                value: !(setting.value == "0" || setting.value.eq_ignore_ascii_case("off")),
+                source: setting.source,
+            },
+        );
         let command = set_text(SESSION_COMMAND)
             .or_else(|| session_command.map(from_file))
             .unwrap_or_else(|| default(vec!["claude".to_string()]));
@@ -240,6 +248,7 @@ impl Config {
                 .map_or_else(|| default(CodexIcon::Console), from_file),
             prefix,
             tidy_after,
+            log,
             colors,
             bindings,
             path,
@@ -314,6 +323,10 @@ impl Config {
 
     pub fn tidy_after(&self) -> &Setting<Option<Duration>> {
         &self.tidy_after
+    }
+
+    pub fn log(&self) -> &Setting<bool> {
+        &self.log
     }
 
     pub fn claude_icon(&self) -> &Setting<ClaudeIcon> {

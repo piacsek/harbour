@@ -108,6 +108,23 @@ fn every_setting_harbour_config_reports_has_an_entry() {
 }
 
 #[test]
+fn the_log_entry_says_it_is_on_by_default() {
+    assert!(
+        topic("config", false)
+            .contains("\n  log                  on, off, 0           on          HARBOUR_LOG\n")
+    );
+}
+
+#[test]
+fn the_log_entry_says_how_to_turn_it_off() {
+    assert!(
+        answer("HARBOUR_LOG", false)
+            .unwrap()
+            .contains("off or 0 turns it off")
+    );
+}
+
+#[test]
 fn every_action_has_an_entry_in_the_keys_topic() {
     assert_eq!(missing_actions(), Vec::<&str>::new());
 }
