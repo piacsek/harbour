@@ -112,6 +112,22 @@ fn a_codex_permission_request_timed_after_the_clock_shows_waiting() {
 }
 
 #[test]
+fn a_codex_permission_request_timed_just_after_the_clock_keeps_the_working_dot() {
+    let codex = tempfile::tempdir().unwrap();
+    let behind = SystemTime::now() - Duration::from_millis(10);
+    let app = hooked_app(codex.path()).with_codex_clock(Box::new(move || behind));
+    let mut screen = Screen::of(app);
+    screen.press('n');
+    screen.wait_for(&titled(State::Working));
+
+    told(codex.path(), "PermissionRequest");
+
+    let shown = settled(&mut screen, |shown| shown.contains(&titled(State::Blocked)));
+    assert!(shown.contains(&titled(State::Working)), "{shown}");
+    assert!(!shown.contains(hook::WAITING_FOR), "{shown}");
+}
+
+#[test]
 fn a_codex_session_goes_back_to_its_rollouts_dot_once_the_wait_ends() {
     let codex = tempfile::tempdir().unwrap();
     let mut screen = Screen::of(hooked_app(codex.path()));
