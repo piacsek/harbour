@@ -16,11 +16,11 @@ const TITLED_AGENT: &str = concat!(
 
 #[test]
 #[ignore]
-fn with_harbour_log_set_harbour_logs_its_start() {
+fn by_default_harbour_logs_its_start() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("log-on", 120, 20);
 
-    server.run(home.path(), &[("HARBOUR_LOG", "1")], &[]);
+    server.run(home.path(), &[], &[]);
 
     server.wait_for_screen("No session yet");
     let text = wait_for_log(home.path(), " start ");
@@ -29,10 +29,10 @@ fn with_harbour_log_set_harbour_logs_its_start() {
 
 #[test]
 #[ignore]
-fn with_harbour_log_empty_harbour_makes_no_log_folder() {
+fn with_harbour_log_off_harbour_makes_no_log_folder() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("log-off", 120, 20);
-    server.run(home.path(), &[("HARBOUR_LOG", "")], &[]);
+    server.run(home.path(), &[("HARBOUR_LOG", "off")], &[]);
     server.wait_for_screen("No session yet");
 
     server.send_keys(&["C-/", "q"]);

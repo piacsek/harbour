@@ -98,6 +98,11 @@ impl Config {
             &quoted(&tidy_name(self.tidy_after.value)),
             &self.tidy_after.source,
         )])
+        .chain([line(
+            "log",
+            if self.log.value { "on" } else { "off" },
+            &self.log.source,
+        )])
         .chain(self.colors.iter().map(|(fact, setting)| {
             line(
                 &format!("colors.{fact}"),

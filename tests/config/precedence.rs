@@ -2,7 +2,7 @@ use std::ffi::OsString;
 
 use harbour::config::Source;
 
-use crate::{read_with, words, write_config};
+use crate::{read_at, read_with, words, write_config};
 
 const FILE: &str = "editor = [\"nvim\", \"--clean\"]\npicker = [\"/opt/acme/pick\", \"--dirs\"]\nsession_command = [\"claude\", \"--model\", \"acme\"]\n";
 
@@ -105,4 +105,83 @@ fn a_variable_does_not_hide_a_bad_file() {
     });
 
     assert!(refused.is_err());
+}
+
+#[test]
+fn the_log_is_on_by_default() {
+    let home = tempfile::tempdir().unwrap();
+
+    let config = read_at(home.path(), None).unwrap();
+
+    assert!(config.log().value);
+    assert_eq!(config.log().source, Source::Default);
+}
+
+#[test]
+fn an_empty_log_variable_leaves_the_log_on_by_default() {
+    let home = tempfile::tempdir().unwrap();
+
+    let config = read_with(home.path(), &[("HARBOUR_LOG", "")]);
+
+    assert!(config.log().value);
+    assert_eq!(config.log().source, Source::Default);
+}
+
+#[test]
+fn the_log_variable_set_to_off_turns_the_log_off() {
+    let home = tempfile::tempdir().unwrap();
+
+    let config = read_with(home.path(), &[("HARBOUR_LOG", "off")]);
+
+    assert!(!config.log().value);
+    assert_eq!(config.log().source, Source::Variable("HARBOUR_LOG"));
+}
+
+#[test]
+fn the_log_variable_set_to_0_turns_the_log_off() {
+    let home = tempfile::tempdir().unwrap();
+
+    let config = read_with(home.path(), &[("HARBOUR_LOG", "0")]);
+
+    assert!(!config.log().value);
+}
+
+#[test]
+fn the_log_variable_reads_off_in_any_case() {
+    let home = tempfile::tempdir().unwrap();
+
+    let config = read_with(home.path(), &[("HARBOUR_LOG", "OFF")]);
+
+    assert!(!config.log().value);
+}
+
+#[test]
+fn the_log_variable_set_to_anything_else_keeps_the_log_on() {
+    let home = tempfile::tempdir().unwrap();
+
+    let config = read_with(home.path(), &[("HARBOUR_LOG", "1")]);
+
+    assert!(config.log().value);
+    assert_eq!(config.log().source, Source::Variable("HARBOUR_LOG"));
+}
+
+#[test]
+fn the_report_says_the_log_is_on_by_default() {
+    let home = tempfile::tempdir().unwrap();
+
+    let report = read_at(home.path(), None).unwrap().report();
+
+    assert!(report.contains("\nlog = on  (default)\n"), "{report}");
+}
+
+#[test]
+fn the_report_says_the_variable_turned_the_log_off() {
+    let home = tempfile::tempdir().unwrap();
+
+    let report = read_with(home.path(), &[("HARBOUR_LOG", "off")]).report();
+
+    assert!(
+        report.contains("\nlog = off  (variable HARBOUR_LOG)\n"),
+        "{report}"
+    );
 }

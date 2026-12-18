@@ -219,13 +219,14 @@ pub(super) const SETTINGS: &[Setting] = &[
 
 pub(super) const LOG: Setting = (
     "log",
-    "anything but empty",
-    "off",
+    "on, off, 0",
+    "on",
     "HARBOUR_LOG",
     &[
-        "from the environment only: a private log of what harbour saw and decided, \
-         never what was typed, pasted or printed; one file a run under its state \
-         folder, removed after 7 days; harbour log prints the newest one's path:",
+        "from the environment only, where off or 0 turns it off: a private log of \
+         what harbour saw and decided, never what was typed, pasted or printed; one \
+         file a run under its state folder, removed after 7 days; harbour log prints \
+         the newest one's path:",
         "tail -f \"$(harbour log)\"",
     ],
 );

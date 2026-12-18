@@ -119,7 +119,7 @@ pub fn run(config: Config) -> io::Result<()> {
     if let Some(tmux) = Tmux::from_env() {
         app = app.with_tmux(tmux);
     }
-    let log = logging();
+    let log = logging(config.log().value);
     if let Some(log) = &log {
         app = app.with_log(log.clone());
     }
@@ -427,8 +427,10 @@ pub fn on_path(config: &Config) -> Vec<(Agent, Vec<String>)> {
         .collect()
 }
 
-fn logging() -> Option<Log> {
-    std::env::var_os(LOG).filter(|value| !value.is_empty())?;
+fn logging(on: bool) -> Option<Log> {
+    if !on {
+        return None;
+    }
     log::directory_from_env().map(|dir| Log::open(&dir))
 }
 
