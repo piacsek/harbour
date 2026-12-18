@@ -161,7 +161,8 @@ pub(super) fn waited(
     let asked = hook::waiting(statuses, transcript.session_id(), transcript.moved_on());
     if let Some(at) = asked.filter(|at| {
         now.duration_since(*at)
-            .is_ok_and(|waited| waited >= hook::GRACE)
+            .ok()
+            .is_none_or(|waited| waited >= hook::GRACE)
     }) {
         record.status = Status::Waiting;
         record.waiting_for = Some(hook::WAITING_FOR.to_string());
