@@ -138,8 +138,10 @@ fn a_codex_session_asking_for_a_permission_shows_it_waits_through_harbours_hook(
     server.send_keys(&["n"]);
 
     let waiting = format!("{} Fix the flaky login test", State::Blocked.glyph());
-    let screen = server
-        .wait_for_screen_all_within(&[&waiting, hook::WAITING_FOR], hook::GRACE + 5 * deadline());
+    let screen =
+        server.wait_until_within("the waiting card", hook::GRACE + 5 * deadline(), |screen| {
+            screen.contains(&waiting) && screen.contains(hook::WAITING_FOR)
+        });
     assert!(
         in_order(&screen, &[&waiting, hook::WAITING_FOR]),
         "{screen}"

@@ -534,11 +534,7 @@ impl Server {
     }
 
     fn wait_for_screen_all(&self, needles: &[&str]) -> String {
-        self.wait_for_screen_all_within(needles, 5 * deadline())
-    }
-
-    fn wait_for_screen_all_within(&self, needles: &[&str], budget: Duration) -> String {
-        self.wait_until_within(&format!("{needles:?}"), budget, |screen| {
+        self.wait_until(&format!("{needles:?}"), |screen| {
             needles.iter().all(|needle| screen.contains(needle))
         })
     }
