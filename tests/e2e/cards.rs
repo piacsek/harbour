@@ -24,6 +24,26 @@ const RESUMABLE_AGENT: &str = concat!(
 
 #[test]
 #[ignore]
+fn ctrl_c_after_the_focused_session_ended_quits_harbour() {
+    let home = tempfile::tempdir().unwrap();
+    let server = Server::start("ended-focus", 160, 20);
+    server.run(home.path(), &[(SESSION_COMMAND, "/bin/cat")], &[]);
+    server.send_keys(&["n"]);
+    server.wait_for_screen(&format!("{} · 1", sidebar_name()));
+    server.send_keys(&["Enter"]);
+    server.send_keys(&["acme line", "Enter"]);
+    server.wait_for_screen("acme line");
+    server.send_keys(&["C-d"]);
+    server.wait_for_screen("exited");
+
+    server.send_keys(&["C-c"]);
+
+    let quit = server.wait_for_screen("harbour exited 0");
+    assert!(quit.contains("harbour exited 0"), "{quit}");
+}
+
+#[test]
+#[ignore]
 fn capital_g_selects_the_demos_last_card_and_gg_its_first() {
     let home = tempfile::tempdir().unwrap();
     let server = Server::start("demo-first-last", 160, 30);

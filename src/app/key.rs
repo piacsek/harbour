@@ -71,6 +71,7 @@ impl App {
         if self.sidebar.is_empty() && !self.sessions.is_empty() {
             self.failed = None;
         }
+        self.leave_ended();
         if self.prefix_key(key) {
             return;
         }
@@ -124,7 +125,7 @@ impl App {
         }
         let typing = KeyModifiers::SHIFT.contains(acted.modifiers);
         match acted.code {
-            _ if is_ctrl(acted, 'l') => self.focus_or_resume(),
+            _ if is_ctrl(acted, 'l') => self.focus_resume_or_edit(),
             _ if is_ctrl(acted, 'm') => self.focus_or_resume(),
             _ if is_ctrl(key, 'c') => self.quit(),
             KeyCode::Enter => self.focus_or_resume(),
@@ -208,6 +209,34 @@ impl App {
         self.warn(warning);
     }
 
+    fn focus_resume_or_edit(&mut self) {
+        let Some(entry) = self
+            .sessions
+            .get_mut(self.selected)
+            .filter(|entry| entry.ended())
+            .filter(|entry| entry.remembered.is_none() || entry.editor().is_some())
+        else {
+            self.focus_or_resume();
+            return;
+        };
+        if entry.editor().is_none() {
+            self.edit_ended();
+            return;
+        }
+        entry.on_editor = true;
+        self.pane_focused = true;
+        self.touch();
+    }
+
+    fn edit_ended(&mut self) {
+        self.open_editor();
+        self.touch();
+        self.pane_focused = self
+            .sessions
+            .get(self.selected)
+            .is_some_and(|entry| entry.showing_editor().is_some());
+    }
+
     pub(super) fn focus_or_start(&mut self) -> Option<String> {
         match self.resume() {
             Resumed::Not => {
@@ -235,6 +264,9 @@ impl App {
             return;
         };
         if entry.editors.is_empty() {
+            if entry.session.is_some() && entry.ended() {
+                self.edit_ended();
+            }
             return;
         }
         let next = entry

@@ -261,10 +261,7 @@ impl App {
         if !self.side_by_side {
             return;
         }
-        if entry.ended() {
-            self.side_by_side = false;
-            self.sessions[self.selected].on_editor = false;
-        } else if !self.pane_focused {
+        if entry.ended() || !self.pane_focused {
             self.side_by_side = false;
         } else if entry.editor().is_none() {
             self.side_by_side = false;

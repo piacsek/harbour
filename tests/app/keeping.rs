@@ -3,11 +3,13 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyModifiers};
+use harbour::editor::Program;
 use harbour::memory::{Memory, Remembered};
 
 use crate::deadline;
+use crate::directory::{cwd, repository};
 use crate::remembering::{ID, OTHER_ID, Scratch, TITLE};
-use crate::{Screen, home, script};
+use crate::{Screen, home, needs_a_terminal, script};
 
 #[test]
 fn a_running_session_is_remembered_once_its_transcript_exists() {
@@ -116,6 +118,72 @@ fn a_remembered_session_that_exits_resumes_with_enter() {
 }
 
 #[test]
+fn the_prefix_then_e_on_an_exited_remembered_session_opens_its_editor() {
+    let scratch = Scratch::new();
+    let mut screen = exited_and_remembered(&scratch);
+
+    screen.prefixed('e');
+
+    let shown = screen.wait_for("acme editor ready");
+    assert!(shown.contains("acme editor ready"), "{shown}");
+}
+
+#[test]
+fn ctrl_l_goes_back_to_the_editor_of_an_exited_remembered_session() {
+    let scratch = Scratch::new();
+    let mut screen = exited_and_remembered(&scratch);
+    screen.prefixed('e');
+    screen.wait_for("acme editor ready");
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+    screen.wait_for("acme agent");
+
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for("acme editor ready");
+    assert!(shown.contains("acme editor ready"), "{shown}");
+    assert!(shown.contains("exited"), "{shown}");
+}
+
+#[test]
+fn ctrl_l_resumes_an_exited_remembered_session_whose_last_shown_editor_quit() {
+    needs_a_terminal();
+    let scratch = Scratch::new();
+    let one = repository(scratch.dir.path(), "acme-one");
+    let two = repository(scratch.dir.path(), "acme-two");
+    let stop = scratch.dir.path().join("stop");
+    scratch.transcript(ID, &titled(TITLE));
+    let agent = script(&format!(
+        "printf '%s' '{{\"status\":\"busy\",\"sessionId\":\"{ID}\"}}' > '{}'/$$.json; \
+         echo \"acme agent:$1\"; while [ ! -e '{}' ]; do sleep 0.05; done",
+        scratch.sessions().display(),
+        stop.display()
+    ));
+    let editor = script("echo \"acme editor at ${PWD##*/}\"; read -r line; exit 0");
+    let app = scratch.app(agent);
+    let mut screen = Screen::of(app.with_editor(Program::new("acme-edit", editor)));
+    screen.press('n');
+    let kept = remembered_soon(&mut screen, &scratch.memory(), ID, TITLE);
+    assert_eq!(kept.len(), 1);
+    scratch.transcript(ID, &cwd(&one));
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    screen.wait_for("acme editor at acme-one");
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+    scratch.transcript(ID, &cwd(&two));
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    screen.wait_for("acme editor at acme-two");
+    std::fs::write(&stop, "").unwrap();
+    screen.wait_for("exited");
+    screen.type_text("quit\r");
+    screen.wait_for("acme agent:");
+
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for(&format!("acme agent:{ID}"));
+    assert!(shown.contains(&format!("acme agent:{ID}")), "{shown}");
+}
+
+#[test]
 fn x_on_an_exited_remembered_session_forgets_it() {
     let scratch = Scratch::new();
     scratch.transcript(ID, &titled(TITLE));
@@ -133,6 +201,23 @@ fn x_on_an_exited_remembered_session_forgets_it() {
     screen.press('x');
 
     assert_eq!(scratch.memory().recall(), Vec::new());
+}
+
+fn exited_and_remembered(scratch: &Scratch) -> Screen {
+    scratch.transcript(ID, &titled(TITLE));
+    let agent = script(&format!(
+        "printf '%s' '{{\"status\":\"busy\",\"sessionId\":\"{ID}\"}}' > '{}'/$$.json; \
+         echo 'acme agent'; sleep 1; exit 0",
+        scratch.sessions().display()
+    ));
+    let editor = script("echo 'acme editor ready'; exec sleep 600");
+    let app = scratch.app(agent);
+    let mut screen = Screen::of(app.with_editor(Program::new("acme-edit", editor)));
+    screen.press('n');
+    let kept = remembered_soon(&mut screen, &scratch.memory(), ID, TITLE);
+    assert_eq!(kept.len(), 1);
+    screen.wait_for("exited");
+    screen
 }
 
 pub(crate) fn titled(title: &str) -> String {
