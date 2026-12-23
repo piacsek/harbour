@@ -51,6 +51,13 @@ impl App {
         }
     }
 
+    pub(super) fn settle_focus(&mut self) {
+        self.pane_focused &= self
+            .sessions
+            .get(self.selected)
+            .is_none_or(|entry| !entry.ended() || entry.showing_editor().is_some());
+    }
+
     pub(super) fn settle_all(&mut self) {
         let mut folders = self.folders();
         for at in self.by_start() {

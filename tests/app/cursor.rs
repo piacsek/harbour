@@ -284,11 +284,7 @@ fn an_exited_session_shows_no_cursor() {
     ));
     focused_on_the_pane(&mut screen);
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
-    screen.wait_until("the ended agent with the sidebar unfocused", |shown| {
-        shown.contains("exited")
-            && shown.contains("acme agent done")
-            && unfocused_title(shown).starts_with(&sidebar_name())
-    });
+    screen.wait_for_all(&["exited", "acme agent done"]);
 
     assert_eq!(screen.cursor(), None);
 }

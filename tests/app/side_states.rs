@@ -9,7 +9,7 @@ use ratatui::style::{Color, Modifier};
 use crate::directory::{cwd, following, repository, write_named_transcript, write_registry};
 use crate::finding::FINDER;
 use crate::side::{agent, editing, editor, side};
-use crate::{Screen, needs_a_terminal, pane_corner, region, script};
+use crate::{Screen, focused, needs_a_terminal, pane_corner, region, script};
 
 #[test]
 fn the_prefix_then_backslash_with_the_editor_already_running_puts_that_editor_beside_with_claude_code_focused()
@@ -200,24 +200,69 @@ fn a_jump_away_and_back_side_by_side_still_shows_the_editor_chosen_with_e() {
 }
 
 #[test]
-fn the_session_exiting_while_its_editor_has_focus_shows_its_exited_screen_dimmed() {
+fn the_session_exiting_while_its_editor_beside_it_has_focus_leaves_the_editor_with_the_keys() {
+    needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
     let stop = scratch.path().join("stop");
-    let agent = script(&format!(
-        "echo 'acme agent 1'; while [ ! -e '{stop}' ]; do sleep 0.05; done",
-        stop = stop.display()
-    ));
-    let mut screen = split_of(App::new(agent).with_editor(Program::new("acme-edit", editor())));
+    let mut screen = split_of(stopping(&stop, reading_editor()));
     screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+
+    std::fs::write(&stop, "").unwrap();
+    let shown = screen.wait_for("exited");
+    screen.type_text("hi\r");
+
+    assert_eq!(pane_corner(&shown), 40, "{shown}");
+    assert!(!shown.contains("acme agent 1"), "{shown}");
+    let typed = screen.wait_for("acme editor got: hi");
+    assert!(typed.contains("acme editor got: hi"), "{typed}");
+}
+
+#[test]
+fn the_editor_of_an_exited_session_exiting_gives_the_focus_to_the_sidebar() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let stop = scratch.path().join("stop");
+    let mut screen = split_of(stopping(&stop, reading_editor()));
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    std::fs::write(&stop, "").unwrap();
+    screen.wait_for("exited");
+
+    screen.type_text("quit\r");
+
+    let shown = screen.wait_for("acme agent 1");
+    assert!(focused(screen.cell(0, 0).symbol()), "{shown}");
+    assert_eq!(screen.cell(41, 1).symbol(), "a");
+    assert!(screen.cell(41, 1).modifier.contains(Modifier::DIM));
+}
+
+#[test]
+fn the_session_exiting_beside_its_editor_gives_the_focus_to_the_sidebar() {
+    let scratch = tempfile::tempdir().unwrap();
+    let stop = scratch.path().join("stop");
+    let mut screen = split_of(stopping(&stop, reading_editor()));
 
     std::fs::write(&stop, "").unwrap();
 
     let shown = screen.wait_for("exited");
+    assert!(focused(screen.cell(0, 0).symbol()), "{shown}");
     assert_eq!(pane_corner(&shown), 40, "{shown}");
     assert!(region(&shown, 40, 80).contains("acme agent 1"), "{shown}");
     assert!(!shown.contains("acme editor ready"), "{shown}");
-    assert_eq!(screen.cell(41, 1).symbol(), "a");
-    assert!(screen.cell(41, 1).modifier.contains(Modifier::DIM));
+}
+
+fn stopping(stop: &Path, editor: Vec<String>) -> App {
+    let agent = script(&format!(
+        "echo 'acme agent 1'; while [ ! -e '{stop}' ]; do sleep 0.05; done",
+        stop = stop.display()
+    ));
+    App::new(agent).with_editor(Program::new("acme-edit", editor))
+}
+
+fn reading_editor() -> Vec<String> {
+    script(
+        "echo 'acme editor ready'; while read -r line; do \
+         [ \"$line\" = quit ] && exit 0; echo \"acme editor got: $line\"; done",
+    )
 }
 
 fn split_of(app: App) -> Screen {

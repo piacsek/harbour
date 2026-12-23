@@ -47,6 +47,7 @@ impl App {
         self.tidy();
         self.serve();
         self.follow_selected();
+        self.settle_focus();
         self.screen = frame.area();
         self.log_changes();
         self.settle_side();

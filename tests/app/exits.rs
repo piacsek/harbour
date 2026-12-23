@@ -1,7 +1,9 @@
 use crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::style::{Color, Modifier};
 
-use crate::{Screen, below, directory, focused, needs_a_terminal, pane_corner, region, script};
+use crate::{
+    Screen, below, directory, focused, needs_a_terminal, pane_corner, region, script, unfocused,
+};
 
 #[test]
 fn a_session_that_exited_with_zero_shows_a_hollow_dot_and_exited() {
@@ -46,7 +48,7 @@ fn an_exited_session_keeps_its_last_screen_dimmed() {
 }
 
 #[test]
-fn an_exited_session_keeps_the_cyan_border_undimmed_while_its_pane_has_focus() {
+fn a_session_that_exits_while_its_pane_has_focus_gives_the_focus_to_the_sidebar() {
     needs_a_terminal();
     let mut screen = Screen::new(script("read -r line; exit 0"));
     screen.press('n');
@@ -56,9 +58,9 @@ fn an_exited_session_keeps_the_cyan_border_undimmed_while_its_pane_has_focus() {
     let shown = screen.wait_for("exited");
 
     let pane = pane_corner(&shown);
-    assert!(focused(screen.cell(pane, 0).symbol()));
-    assert_eq!(screen.cell(pane, 0).fg, Color::Cyan);
-    assert!(!screen.cell(pane, 0).modifier.contains(Modifier::DIM));
+    assert!(focused(screen.cell(0, 0).symbol()));
+    assert_eq!(screen.cell(0, 0).fg, Color::Cyan);
+    assert!(unfocused(screen.cell(pane, 0).symbol()));
 }
 
 #[test]
@@ -158,7 +160,7 @@ fn a_command_that_cannot_start_names_the_cause() {
 }
 
 #[test]
-fn a_session_that_exits_while_its_pane_has_focus_still_lets_ctrl_h_back() {
+fn the_next_key_after_the_focused_session_exits_reaches_the_sidebar() {
     needs_a_terminal();
     let mut screen = Screen::new(script("read -r line; exit 0"));
     screen.press('n');
@@ -166,14 +168,52 @@ fn a_session_that_exits_while_its_pane_has_focus_still_lets_ctrl_h_back() {
     screen.type_text("bye\r");
     screen.wait_for("exited");
 
-    screen.type_text("typed after the exit\r");
-    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
     screen.press('n');
 
     let row = format!("{} 2", directory());
     let shown = screen.wait_for(&row);
     assert!(shown.contains(&row), "{shown}");
-    screen.press('k');
-    let shown = screen.wait_for("exited");
-    assert_eq!(below(&shown, &format!("○ {} 1", directory())), "exited");
+    assert!(shown.contains(&format!("○ {} 1", directory())), "{shown}");
+}
+
+#[test]
+fn enter_on_an_exited_session_with_nothing_to_resume_leaves_the_keys_on_the_sidebar() {
+    let mut screen = Screen::new(script("exit 0"));
+    screen.press('n');
+    screen.wait_for("exited");
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.draw();
+    screen.press('n');
+
+    let row = format!("{} 2", directory());
+    let shown = screen.wait_for(&row);
+    assert!(shown.contains(&row), "{shown}");
+}
+
+#[test]
+fn a_session_that_exits_in_the_background_leaves_the_keys_with_the_focused_one() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let stop = scratch.path().join("stop");
+    let count = scratch.path().join("count");
+    let mut screen = Screen::new(script(&format!(
+        "if [ ! -e '{count}' ]; then : > '{count}'; echo 'acme agent 1'; \
+         while [ ! -e '{stop}' ]; do sleep 0.05; done; exit 0; fi; \
+         echo 'acme agent 2'; while read -r line; do echo \"acme agent 2 got: $line\"; done",
+        count = count.display(),
+        stop = stop.display()
+    )));
+    screen.press('n');
+    screen.wait_for("acme agent 1");
+    screen.press('n');
+    screen.wait_for("acme agent 2");
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    std::fs::write(&stop, "").unwrap();
+    screen.wait_for(&format!("○ {} 1", directory()));
+    screen.type_text("hi\r");
+
+    let shown = screen.wait_for("acme agent 2 got: hi");
+    assert!(shown.contains("acme agent 2 got: hi"), "{shown}");
 }

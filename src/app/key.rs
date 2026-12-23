@@ -124,7 +124,7 @@ impl App {
         }
         let typing = KeyModifiers::SHIFT.contains(acted.modifiers);
         match acted.code {
-            _ if is_ctrl(acted, 'l') => self.focus_or_resume(),
+            _ if is_ctrl(acted, 'l') => self.focus_resume_or_edit(),
             _ if is_ctrl(acted, 'm') => self.focus_or_resume(),
             _ if is_ctrl(key, 'c') => self.quit(),
             KeyCode::Enter => self.focus_or_resume(),
@@ -206,6 +206,23 @@ impl App {
     pub(super) fn focus_or_resume(&mut self) {
         let warning = self.focus_or_start();
         self.warn(warning);
+    }
+
+    fn focus_resume_or_edit(&mut self) {
+        let nothing_to_resume = self
+            .sessions
+            .get(self.selected)
+            .is_some_and(|entry| entry.ended() && entry.remembered.is_none());
+        if !nothing_to_resume {
+            self.focus_or_resume();
+            return;
+        }
+        self.open_editor();
+        self.touch();
+        self.pane_focused = self
+            .sessions
+            .get(self.selected)
+            .is_some_and(|entry| entry.showing_editor().is_some());
     }
 
     pub(super) fn focus_or_start(&mut self) -> Option<String> {

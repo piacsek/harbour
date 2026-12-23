@@ -30,7 +30,6 @@ fn the_editor_of_an_exited_session_is_not_dimmed() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = with_exited_agent(scratch.path());
-    screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
     screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
 
@@ -47,7 +46,6 @@ fn an_exited_session_shows_its_exit_beside_its_editor() {
     needs_a_terminal();
     let scratch = tempfile::tempdir().unwrap();
     let mut screen = with_exited_agent(scratch.path());
-    screen.key(KeyCode::Enter, KeyModifiers::NONE);
 
     screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
 
