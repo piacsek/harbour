@@ -2,7 +2,8 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::style::{Color, Modifier};
 
 use crate::{
-    Screen, below, directory, focused, needs_a_terminal, pane_corner, region, script, unfocused,
+    Screen, below, directory, focused, needs_a_terminal, pane_corner, region, script, sidebar_name,
+    unfocused,
 };
 
 #[test]
@@ -216,4 +217,36 @@ fn a_session_that_exits_in_the_background_leaves_the_keys_with_the_focused_one()
 
     let shown = screen.wait_for("acme agent 2 got: hi");
     assert!(shown.contains("acme agent 2 got: hi"), "{shown}");
+}
+
+#[test]
+fn a_session_that_exits_on_a_narrow_terminal_shows_the_sidebar() {
+    needs_a_terminal();
+    let mut screen = Screen::new(script("echo 'acme agent up'; read -r line; exit 3"));
+    screen.resize(50, 20);
+    screen.press('n');
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.wait_for("acme agent up");
+
+    screen.type_text("bye\r");
+
+    let shown = screen.wait_for("exited 3");
+    assert!(shown.contains(&sidebar_name()), "{shown}");
+    assert!(!shown.contains("acme agent up"), "{shown}");
+}
+
+#[test]
+fn enter_on_a_narrow_terminal_shows_the_last_screen_of_an_exited_session() {
+    let mut screen = Screen::new(script("echo 'acme agent failed'; exit 3"));
+    screen.resize(50, 20);
+    screen.press('n');
+    screen.wait_for("exited 3");
+
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+
+    let shown = screen.wait_for("acme agent failed");
+    assert!(shown.contains("acme agent failed"), "{shown}");
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+    let back = screen.wait_for("exited 3");
+    assert!(back.contains("exited 3"), "{back}");
 }

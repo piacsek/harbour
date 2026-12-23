@@ -3,6 +3,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyModifiers};
+use harbour::editor::Program;
 use harbour::memory::{Memory, Remembered};
 
 use crate::deadline;
@@ -113,6 +114,32 @@ fn a_remembered_session_that_exits_resumes_with_enter() {
         shown.contains(&format!("acme agent resumed:{ID}")),
         "{shown}"
     );
+}
+
+#[test]
+fn the_prefix_then_e_on_an_exited_remembered_session_opens_its_editor() {
+    let scratch = Scratch::new();
+    scratch.transcript(ID, &titled(TITLE));
+    let agent = script(&format!(
+        "printf '%s' '{{\"status\":\"busy\",\"sessionId\":\"{ID}\"}}' > '{}'/$$.json; \
+         echo 'acme agent'; sleep 1; exit 0",
+        scratch.sessions().display()
+    ));
+    let editor = script("echo 'acme editor ready'; exec sleep 600");
+    let mut screen = Screen::of(
+        scratch
+            .app(agent)
+            .with_editor(Program::new("acme-edit", editor)),
+    );
+    screen.press('n');
+    let kept = remembered_soon(&mut screen, &scratch.memory(), ID, TITLE);
+    assert_eq!(kept.len(), 1);
+    screen.wait_for("exited");
+
+    screen.prefixed('e');
+
+    let shown = screen.wait_for("acme editor ready");
+    assert!(shown.contains("acme editor ready"), "{shown}");
 }
 
 #[test]

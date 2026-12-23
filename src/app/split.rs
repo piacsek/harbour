@@ -11,7 +11,7 @@ impl App {
             (Rect::default(), claude)
         } else if self.zoomed || self.side_by_side {
             (Rect::default(), area)
-        } else if area.width >= NARROW {
+        } else if shows_both(area.width) {
             two_columns(area, self.sidebar_width)
         } else {
             self.one_side(area)
@@ -40,6 +40,10 @@ impl App {
             (area, Rect::default())
         }
     }
+}
+
+pub(super) fn shows_both(width: u16) -> bool {
+    width >= NARROW
 }
 
 fn two_columns(area: Rect, width: Option<u16>) -> (Rect, Rect) {

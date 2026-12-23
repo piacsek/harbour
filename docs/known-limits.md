@@ -80,6 +80,11 @@ good; a finding on one still counts as must when it shows new impact.
   just before shows the group has members. A group number reused inside that 5 ms window is
   accepted as unreachable in practice, because keeping the command unreaped instead makes every
   quit on Linux wait the full grace.
+- **Keys typed as a session dies act on the sidebar**: once the focused session ends, the next key
+  is the sidebar's, so typing into a session that crashes can move the selection, remove its card
+  (`x`) or quit harbour (C-c). No grace period: the owner
+  decided it for C-c (#394), and the other keys follow it. A removed card
+  loses only harbour's memory of it: the conversation stays on disk and the agent still resumes it.
 - **Harbour keeps its working directory in the selected session's directory**, an exited
   session's too, so it can keep a volume busy until another session is selected or harbour
   quits (`plans/phase-11-follow-selected-session.md`).

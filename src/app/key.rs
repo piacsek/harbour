@@ -217,6 +217,10 @@ impl App {
             self.focus_or_resume();
             return;
         }
+        self.edit_ended();
+    }
+
+    fn edit_ended(&mut self) {
         self.open_editor();
         self.touch();
         self.pane_focused = self
@@ -252,6 +256,9 @@ impl App {
             return;
         };
         if entry.editors.is_empty() {
+            if entry.session.is_some() && entry.ended() {
+                self.edit_ended();
+            }
             return;
         }
         let next = entry

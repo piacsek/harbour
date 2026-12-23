@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Instant, SystemTime};
 
-use super::{App, Entry, READ_EVERY, hook, user_home};
+use super::{App, Entry, READ_EVERY, hook, split, user_home};
 use crate::agent::Agent;
 use crate::registry;
 use crate::repo;
@@ -49,9 +49,22 @@ impl App {
                 entry.reservation = None;
             }
         }
+        if self
+            .sessions
+            .get(self.selected)
+            .is_some_and(|entry| settling.contains(&entry.id))
+        {
+            self.leave_ended();
+        }
     }
 
-    pub(super) fn settle_focus(&mut self) {
+    pub(super) fn settle_focus(&mut self, width: u16) {
+        if split::shows_both(width) {
+            self.leave_ended();
+        }
+    }
+
+    fn leave_ended(&mut self) {
         self.pane_focused &= self
             .sessions
             .get(self.selected)
