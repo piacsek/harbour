@@ -7,8 +7,9 @@ use harbour::editor::Program;
 use harbour::memory::{Memory, Remembered};
 
 use crate::deadline;
+use crate::directory::{cwd, repository};
 use crate::remembering::{ID, OTHER_ID, Scratch, TITLE};
-use crate::{Screen, home, script};
+use crate::{Screen, home, needs_a_terminal, script};
 
 #[test]
 fn a_running_session_is_remembered_once_its_transcript_exists() {
@@ -141,6 +142,45 @@ fn ctrl_l_goes_back_to_the_editor_of_an_exited_remembered_session() {
     let shown = screen.wait_for("acme editor ready");
     assert!(shown.contains("acme editor ready"), "{shown}");
     assert!(shown.contains("exited"), "{shown}");
+}
+
+#[test]
+fn ctrl_l_resumes_an_exited_remembered_session_whose_last_shown_editor_quit() {
+    needs_a_terminal();
+    let scratch = Scratch::new();
+    let one = repository(scratch.dir.path(), "acme-one");
+    let two = repository(scratch.dir.path(), "acme-two");
+    let stop = scratch.dir.path().join("stop");
+    scratch.transcript(ID, &titled(TITLE));
+    let agent = script(&format!(
+        "printf '%s' '{{\"status\":\"busy\",\"sessionId\":\"{ID}\"}}' > '{}'/$$.json; \
+         echo \"acme agent:$1\"; while [ ! -e '{}' ]; do sleep 0.05; done",
+        scratch.sessions().display(),
+        stop.display()
+    ));
+    let editor = script("echo \"acme editor at ${PWD##*/}\"; read -r line; exit 0");
+    let app = scratch.app(agent);
+    let mut screen = Screen::of(app.with_editor(Program::new("acme-edit", editor)));
+    screen.press('n');
+    let kept = remembered_soon(&mut screen, &scratch.memory(), ID, TITLE);
+    assert_eq!(kept.len(), 1);
+    scratch.transcript(ID, &cwd(&one));
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    screen.wait_for("acme editor at acme-one");
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+    scratch.transcript(ID, &cwd(&two));
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    screen.wait_for("acme editor at acme-two");
+    std::fs::write(&stop, "").unwrap();
+    screen.wait_for("exited");
+    screen.type_text("quit\r");
+    screen.wait_for("acme agent:");
+
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for(&format!("acme agent:{ID}"));
+    assert!(shown.contains(&format!("acme agent:{ID}")), "{shown}");
 }
 
 #[test]

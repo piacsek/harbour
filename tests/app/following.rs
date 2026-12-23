@@ -194,6 +194,28 @@ fn ctrl_l_from_the_sidebar_goes_back_to_the_editor_an_exited_session_shows() {
     assert!(!shown.contains("acme editor at acme-two"), "{shown}");
 }
 
+#[test]
+fn ctrl_l_over_the_last_screen_on_a_narrow_terminal_goes_back_to_the_editor_last_shown() {
+    let scratch = tempfile::tempdir().unwrap();
+    let one = repository(scratch.path(), "acme-one");
+    let two = repository(scratch.path(), "acme-two");
+    let mut screen = following(scratch.path(), &[&cwd(&one)]);
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    screen.wait_for("acme editor at acme-one");
+    write_transcript(scratch.path(), &[&cwd(&two)]);
+    end_agent(scratch.path());
+    screen.wait_for("exited");
+    screen.resize(50, 20);
+    screen.key(KeyCode::Char('h'), KeyModifiers::CONTROL);
+    screen.wait_for("acme agent ready");
+
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+
+    let shown = screen.wait_for("acme editor at");
+    assert!(shown.contains("acme editor at acme-one"), "{shown}");
+    assert!(!shown.contains("acme editor at acme-two"), "{shown}");
+}
+
 fn editor_at(screen: &mut Screen) -> String {
     screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
     let shown = screen.wait_for("acme editor at");

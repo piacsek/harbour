@@ -71,6 +71,7 @@ impl App {
         if self.sidebar.is_empty() && !self.sessions.is_empty() {
             self.failed = None;
         }
+        self.leave_ended();
         if self.prefix_key(key) {
             return;
         }
@@ -182,7 +183,6 @@ impl App {
     }
 
     pub(super) fn forward(&mut self, key: KeyEvent) -> bool {
-        self.leave_ended();
         let on_editor = self
             .sessions
             .get(self.selected)
@@ -214,7 +214,7 @@ impl App {
             .sessions
             .get_mut(self.selected)
             .filter(|entry| entry.ended())
-            .filter(|entry| entry.remembered.is_none() || !entry.editors.is_empty())
+            .filter(|entry| entry.remembered.is_none() || entry.editor().is_some())
         else {
             self.focus_or_resume();
             return;
