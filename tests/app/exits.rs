@@ -220,9 +220,9 @@ fn a_session_that_exits_in_the_background_leaves_the_keys_with_the_focused_one()
 }
 
 #[test]
-fn a_session_that_exits_on_a_narrow_terminal_shows_the_sidebar() {
+fn a_session_that_exits_with_zero_on_a_narrow_terminal_shows_the_sidebar() {
     needs_a_terminal();
-    let mut screen = Screen::new(script("echo 'acme agent up'; read -r line; exit 3"));
+    let mut screen = Screen::new(script("echo 'acme agent up'; read -r line; exit 0"));
     screen.resize(50, 20);
     screen.press('n');
     screen.key(KeyCode::Enter, KeyModifiers::NONE);
@@ -230,9 +230,30 @@ fn a_session_that_exits_on_a_narrow_terminal_shows_the_sidebar() {
 
     screen.type_text("bye\r");
 
-    let shown = screen.wait_for("exited 3");
+    let shown = screen.wait_for("exited");
     assert!(shown.contains(&sidebar_name()), "{shown}");
     assert!(!shown.contains("acme agent up"), "{shown}");
+}
+
+#[test]
+fn a_session_that_fails_on_a_narrow_terminal_keeps_its_last_screen_until_the_next_key() {
+    needs_a_terminal();
+    let mut screen = Screen::new(script(
+        "echo 'acme agent up'; read -r line; echo 'acme agent failed'; exit 3",
+    ));
+    screen.resize(50, 20);
+    screen.press('n');
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.wait_for("acme agent up");
+
+    screen.type_text("bye\r");
+
+    screen.wait_for("acme agent failed");
+    let shown = screen.wait_for_stable();
+    assert!(shown.contains("acme agent failed"), "{shown}");
+    screen.press('j');
+    let back = screen.wait_for("exited 3");
+    assert!(back.contains(&sidebar_name()), "{back}");
 }
 
 #[test]

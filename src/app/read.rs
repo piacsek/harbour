@@ -49,11 +49,13 @@ impl App {
                 entry.reservation = None;
             }
         }
-        if self
+        let succeeded = self
             .sessions
-            .get(self.selected)
-            .is_some_and(|entry| settling.contains(&entry.id))
-        {
+            .get_mut(self.selected)
+            .filter(|entry| settling.contains(&entry.id))
+            .and_then(|entry| entry.session.as_mut()?.exit())
+            .is_some_and(|status| status.success());
+        if succeeded {
             self.leave_ended();
         }
     }

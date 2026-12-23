@@ -210,14 +210,22 @@ impl App {
     }
 
     fn focus_resume_or_edit(&mut self) {
-        let nothing_to_resume = self.sessions.get(self.selected).is_some_and(|entry| {
-            entry.ended() && entry.remembered.is_none() && entry.showing_editor().is_none()
-        });
-        if !nothing_to_resume {
+        let Some(entry) = self
+            .sessions
+            .get_mut(self.selected)
+            .filter(|entry| entry.ended())
+            .filter(|entry| entry.remembered.is_none() || !entry.editors.is_empty())
+        else {
             self.focus_or_resume();
             return;
+        };
+        if entry.editor().is_none() {
+            self.edit_ended();
+            return;
         }
-        self.edit_ended();
+        entry.on_editor = true;
+        self.pane_focused = true;
+        self.touch();
     }
 
     fn edit_ended(&mut self) {
