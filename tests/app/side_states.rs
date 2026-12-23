@@ -236,6 +236,25 @@ fn the_editor_of_an_exited_session_exiting_gives_the_focus_to_the_sidebar() {
 }
 
 #[test]
+fn keys_after_the_editor_of_an_exited_session_exits_on_a_narrow_terminal_act_on_the_sidebar() {
+    needs_a_terminal();
+    let scratch = tempfile::tempdir().unwrap();
+    let stop = scratch.path().join("stop");
+    let mut screen = split_of(stopping(&stop, reading_editor()));
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    std::fs::write(&stop, "").unwrap();
+    screen.wait_for("exited");
+    screen.resize(50, 20);
+    screen.type_text("quit\r");
+    screen.wait_for("acme agent 1");
+
+    screen.press('x');
+
+    let shown = screen.wait_for("No session yet");
+    assert!(shown.contains("No session yet"), "{shown}");
+}
+
+#[test]
 fn the_session_exiting_beside_its_editor_gives_the_focus_to_the_sidebar() {
     let scratch = tempfile::tempdir().unwrap();
     let stop = scratch.path().join("stop");

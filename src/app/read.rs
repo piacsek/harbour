@@ -64,7 +64,7 @@ impl App {
         }
     }
 
-    fn leave_ended(&mut self) {
+    pub(super) fn leave_ended(&mut self) {
         self.pane_focused &= self
             .sessions
             .get(self.selected)

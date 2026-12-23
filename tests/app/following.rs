@@ -3,10 +3,10 @@ use std::path::Path;
 
 use crossterm::event::{KeyCode, KeyModifiers};
 
-use crate::Screen;
 use crate::directory::{
     cwd, end_agent, following, repository, write_named_transcript, write_registry, write_transcript,
 };
+use crate::{Screen, settled};
 
 #[test]
 fn without_a_registry_a_transcript_with_no_directory_leaves_the_start_directory() {
@@ -170,6 +170,28 @@ fn after_claude_code_exits_a_new_directory_in_its_transcript_is_not_read() {
     let shown = editor_at(&mut screen);
 
     assert!(shown.contains("acme editor at acme-one"), "{shown}");
+}
+
+#[test]
+fn ctrl_l_from_the_sidebar_goes_back_to_the_editor_an_exited_session_shows() {
+    let scratch = tempfile::tempdir().unwrap();
+    let one = repository(scratch.path(), "acme-one");
+    let two = repository(scratch.path(), "acme-two");
+    let mut screen = following(scratch.path(), &[&cwd(&one)]);
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    screen.wait_for("acme editor at acme-one");
+    write_transcript(scratch.path(), &[&cwd(&two)]);
+    end_agent(scratch.path());
+    screen.wait_for("exited");
+    screen.prefixed('h');
+
+    screen.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+
+    let shown = settled(&mut screen, |shown| {
+        shown.contains("acme editor at acme-two")
+    });
+    assert!(shown.contains("acme editor at acme-one"), "{shown}");
+    assert!(!shown.contains("acme editor at acme-two"), "{shown}");
 }
 
 fn editor_at(screen: &mut Screen) -> String {

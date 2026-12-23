@@ -250,3 +250,18 @@ fn enter_on_a_narrow_terminal_shows_the_last_screen_of_an_exited_session() {
     let back = screen.wait_for("exited 3");
     assert!(back.contains("exited 3"), "{back}");
 }
+
+#[test]
+fn a_key_over_the_last_screen_of_an_exited_session_on_a_narrow_terminal_acts_on_the_sidebar() {
+    let mut screen = Screen::new(script("echo 'acme agent failed'; exit 3"));
+    screen.resize(50, 20);
+    screen.press('n');
+    screen.wait_for("exited 3");
+    screen.key(KeyCode::Enter, KeyModifiers::NONE);
+    screen.wait_for("acme agent failed");
+
+    screen.press('x');
+
+    let shown = screen.wait_for("No session yet");
+    assert!(shown.contains("No session yet"), "{shown}");
+}

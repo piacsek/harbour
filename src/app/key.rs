@@ -182,6 +182,7 @@ impl App {
     }
 
     pub(super) fn forward(&mut self, key: KeyEvent) -> bool {
+        self.leave_ended();
         let on_editor = self
             .sessions
             .get(self.selected)
@@ -209,10 +210,9 @@ impl App {
     }
 
     fn focus_resume_or_edit(&mut self) {
-        let nothing_to_resume = self
-            .sessions
-            .get(self.selected)
-            .is_some_and(|entry| entry.ended() && entry.remembered.is_none());
+        let nothing_to_resume = self.sessions.get(self.selected).is_some_and(|entry| {
+            entry.ended() && entry.remembered.is_none() && entry.showing_editor().is_none()
+        });
         if !nothing_to_resume {
             self.focus_or_resume();
             return;
